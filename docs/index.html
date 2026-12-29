@@ -6074,7 +6074,7 @@ V.projets = () => { const A = pro(), att = p => [...attend(), ...quest()].some(t
           ['Au repos', A.filter(p => !att(p) && !vieux && !p.vieux && !actif(p)).sort((a, b) => der(b) - der(a))],
           ['À vérifier', A.filter(p => !att(p) && (vieux || p.vieux))]];
   const l = G.map(([t, L], n) => L.length || !n && S1.length ? sec(t, `<div class="lps ps-liste">${L.map(p => { const Q1 = t === 'Attend ta réponse' ? aToi().filter(q => q.k === p.id) : [], q = Q1[0]; return suiviStudio.ligne(p, q, Q1.length) }).join('')}${n ? '' : S1.map(q => `<button class="lp" data-p="" data-g="${q.id}" data-k="sp${q.id}">${tuile(pT(q.k))}<span class="lt"><b>${e(noms(pT(q.k)))}</b><span class="lh pres">${e(maj(sansP(dit1(q), pT(q.k))))}</span></span><span class="lq">${ic('dr')}</span></button>`).join('')}</div>`) : '').join('') + sec('Outils', `<div class="lps">${ligneP(P('coulisses'))}</div>`);
-  return tete('<h1>Projets</h1>', '') + (large() ? pro().some(p => p.img?.length) ? `<div class="paire app"><div>${l}</div><div>${imagesSec(8, '')}</div></div>` : `<div class="large col2p">${l}</div>` : imagesSec(6) + l) };
+  return tete('<h1>Projets</h1>', '') + (large() ? pro().some(p => p.img?.length) ? `<div class="paire app"><div>${l}</div><div>${imagesSec(innerWidth<1400?8:7, '')}</div></div>` : `<div class="large col2p">${l}</div>` : imagesSec(6) + l) };
  
 const sortieR = p => { const R = D.res, L = p.pts?.l || []; if (!R?.l?.length || !L.length) return sortieListe(); const dit = x => L.some(q => { const a = cleD(q.h); return a && cleD(x).startsWith(a) }), l = R.l.map(b => ({ ...b, l: b.l.filter(x => !dit(x.x)) })).filter(b => b.l.length); D.res = { ...R, l }; try { return sortieListe() } finally { D.res = R } };
 projet = function (p) {
@@ -6090,8 +6090,8 @@ projet = function (p) {
   const L = L0.filter(v => !ditD.some(h => memeD(v.h, h))), nou = `<section data-k="nou"><header><h2>Ce qui s’est passé</h2></header>${S.length > 1 ? `<div class="seg">${S.map(x => `<button data-s="${x[0]}" aria-pressed="${x[0] === sg}">${x[1]}</button>`).join('')}</div>` : ''}${L.length ? nouvelles(L, p, max) + (L.length > max ? `<button class="b plusw" data-o="${k}">Voir la suite</button>` : '') : `<p class="vide">${L0.length ? 'Rien d’autre' : 'Rien'} depuis 24 heures.</p>`}</section>`;
   const im = iris.fichiersProjet(p), da = dates.length ? sec('Dates', dates.map(ligneA).join('') && `<div class="lps">${dates.map(ligneA).join('')}</div>`, '<button data-p="agenda">Agenda</button>') : '', dec = (D.ob?.p?.[p.id] || []).filter(x => x.s === 'decision').slice(0, 3), od = sec('Décisions notées', dec.length ? `<div class="lps">${dec.map((x, i) => `<a class="lp sans" href="${adr(x.o)}" data-k="od${i}"><span class="lt"><span class="mot plie">${e(maj(x.h.replace(/^\d{1,2} h(?: \d\d)?\s*[,:]\s*/, '')))}</span>${x.t ? `<span class="g s">${maj(jour(x.t))}</span>` : ''}</span><span class="lq">${ic('ouvre')}</span></a>`).join('')}</div>` : '', '<span class="g s">écrites dans Obsidian</span>'), no = sec('Tes notes', (notes.length ? `<div class="lps">${notes.slice(0, 4).map(n=>window.ligneNoteStudio(n,p.id)).join('')}</div>` : '') + window.blocNotesStudio(p.id)), pr = sec('Préviens-moi, même la nuit', `<div class="rep">${p.av?.vif ? cloche('tests', 'Fin des tests') : ''}${cloche('p:' + p.id, 'Prochaine nouvelle')}</div>`);
   const ms = messE(p.id), h = `<button class="ret" data-p="projets">${ic('ga')}Projets</button>` + tete(`<div class="ph">${tuile(p, 'gd')}<div><h1>${e(noms(p))}</h1><p class="sous">${t.length ? '<span class="pres">Attend ta réponse</span>' : actif(p) ? '<span class="vif">au travail</span>' : vieux || p.vieux ? 'À vérifier' : der(p) ? finiA(p) || 'Dernier travail ' + ilya(der(p)) : 'Au repos'}</p></div></div>`, '', p.id), so = p.id === 'atlas' ? sortieR(p) : '';
-  const rg = p.id === 'film' ? ligneVer() : ''; const decisionEnTete=!large()&&irisFil.actif()&&!!att;
-  return h + iris.raccourci(p) + (decisionEnTete?att:'') + suiviStudio.fiche(p) + '<div class="ix-travaux">'+irisTaches.fiche(p)+'</div>' + rg + (large() ? `<div class="paire app ps-action"><div>${att||etat}</div><div class="ps-outils">${eqs}${no}${pr}</div></div><div class="ps-journal"><div>${suiteAtt}${ms}${att?etat:''}${tr}${et}${so}</div><div>${im}${da}${od}${nou}</div></div>` : (decisionEnTete?suiteAtt:att) + ms + etat + tr + im + et + so + da + od + no + eqs + nou + pr) };
+  const rg = p.id === 'film' ? ligneVer() : ''; const decisionEnTete=!large()&&irisFil.actif()&&!!att, travauxT='<div class="ix-travaux">'+irisTaches.fiche(p)+'</div>', seulT=large()&&!att&&!p.pts?.l?.length;
+  return h + iris.raccourci(p) + (decisionEnTete?att:'') + suiviStudio.fiche(p) + (seulT?'':travauxT) + rg + (large() ? `<div class="paire app ps-action"><div${seulT?' class="ps-seul"':''}>${seulT?travauxT:''}${att||etat}</div><div class="ps-outils">${eqs}${no}${pr}</div></div><div class="ps-journal"><div>${suiteAtt}${ms}${att?etat:''}${tr}${et}${so}${att?da+od:''}</div><div>${im}${att?'':da+od}${nou}</div></div>` : (decisionEnTete?suiteAtt:att) + ms + etat + tr + im + et + so + da + od + no + eqs + nou + pr) };
 /* Agenda et notes. Une note reste à lui : elle n'est jamais une demande tant qu'il ne l'envoie pas. Hors ligne, elle attend sur l'appareil et repart seule, sans doublon. */
 Object.assign(I, { agenda: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>', carnet: '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/>' });
 const retour1 = `<button class="ret tel" data-p="">${ic('ga')}Aujourd’hui</button>`, joursA = t => { const n = ecart(t); return n <= 1 ? nomJour(t) : maj(new Date(t * 1000).toLocaleDateString(document.documentElement.lang, n < 7 ? { weekday: 'long', day: 'numeric' } : { day: 'numeric', month: 'long', ...(new Date(t * 1000).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })) };
@@ -7913,7 +7913,7 @@ const suiviStudio=(()=>{
     const fr=sec('Qui travaillait quand',carte(frise())+'<div class="carte lu" id="lu" data-garde style="margin-top:12px"></div>');
     const autres=sauves()+occasion()+comptesIA(), options=reglage()+apparence();
     const pageA=tete('<h1>Appareils</h1>',bilan(L))+(large()?
-      '<div class="paire app"><div>'+espace()+fr+'</div><div>'+machines()+autres+options+'</div></div>':
+      '<div class="paire app"><div>'+espace()+fr+reglage()+'</div><div>'+machines()+autres+apparence()+'</div></div>':
       espace()+machines()+autres+fr+options);
     const debut = pageA.indexOf('<section data-k="s-Tes machines">');
     if(!L.length||debut<0)return pageA;
@@ -11329,7 +11329,7 @@ const irisFil=(()=>{
       ${F.length>1?`<button type="button" data-if-bilan="choix" aria-haspopup="dialog">Tout voir ${ic('dr')}</button>`:''}</div>`:'';
     const haut=partent()+window.entetePelote();
     const bilan=iris.bilan(F);
-    return haut+(large()?`<div class="grandA if-grand"><div class="col1">${introduction}${decisions}${g}</div><div class="col2">${liens}${bilan}${d1}${d2}${sortie()}</div></div>`:introduction+decisions+g+liens+bilan+d1+d2+sortie());
+    return haut+(large()?`<div class="grandA if-grand"><div class="col1">${introduction}${decisions}${g}${d1}</div><div class="col2">${liens}${bilan}${d2}${sortie()}</div></div>`:introduction+decisions+g+liens+bilan+d1+d2+sortie());
   }
   return {actif:modeFil,accueil,nuit,ciel};
 })();
@@ -11923,7 +11923,8 @@ const irisTaches=(()=>{
     if(!ids.length)return sec('Travaux',legende+'<p class="g">Aucune tâche ni étape à afficher.</p>');
     const actif=groupes.has(choix.get(p.id))?choix.get(p.id):ids[0];
     const filtres=ids.map(k=>{
-      const texte=`<b class="num">${groupes.get(k).length}</b> <span>${etats[k]}</span>`;
+      const seul=groupes.get(k).length===1&&document.documentElement.lang==='fr'&&/^(?:bloque|inter|fin|fait)$/.test(k);
+      const texte=`<b class="num">${groupes.get(k).length}</b> <span>${seul?etats[k].slice(0,-1):etats[k]}</span>`;
       return ids.length===1?`<span>${texte}</span>`:`<button type="button" data-k="ita-${k}" data-ita="${k}" aria-pressed="${k===actif}">${texte}</button>`;
     }).join('');
     const lignes=groupes.get(actif),cle='ita-'+p.id+'-'+actif,tout=ouvert.has(cle);
@@ -12387,7 +12388,7 @@ const liensPelote=(()=>{
  if(indice>=0)traiter(document.body);
 })();
 
-;/* Avant de dormir : quatre questions, dans l'ordre. Que régler ce soir, que se passe-t-il cette nuit, qu'y a-t-il demain, qu'est-ce qui est fini. Le reste se replie. (Guillaume, 29/12, 23 h 12) */
+;/* Avant de dormir : quatre questions, dans l'ordre. Que régler ce soir, que se passe-t-il cette nuit, qu'y a-t-il demain, qu'est-ce qui est fini. Le reste se replie. */
 (()=>{
   const avant=irisFil.nuit;
   let suite=false;
@@ -12503,6 +12504,98 @@ const liensPelote=(()=>{
   const dessineAvant=dessine;
   dessine=function(...a){poseIcone();return dessineAvant.apply(this,a)};
   poseIcone();
+})();
+
+;/* Le soir prend vie : le phare tourne, le chat regarde, le ciel et l'eau répondent au doigt. Un calque de 192 × 60 pixels posé sur le dessin, sans toucher aux données. */
+(()=>{
+  const calme=matchMedia('(prefers-reduced-motion: reduce)'),avant=irisFil.nuit;
+  const TRAME=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],PORTEE=84,ETOILES=[[8,17],[22,9],[37,22],[77,21],[87,9],[99,16],[110,7],[123,19],[161,20],[185,16]];
+  const colline=x=>x>=183?23:x>=164?26:x>=152?29:x>=143?31:36;
+  let boucle=0,dernier=0,angle=Math.PI*.8,elan=0,regard=[0,0],clin=2600,effets=[],filante=14000;
+  irisFil.nuit=function(...a){
+    const dort=dortIl();
+    requestAnimationFrame(lance);
+    return avant.apply(this,a).replace(/<path[^>]*d="M130 21L92 17v9l38-3z"\/>/,'').replace(/<div class="if-ciel">[\s\S]*?<\/svg>/,x=>x+`<canvas class="nu-vie" width="192" height="60" aria-hidden="true"${dort?' data-dort=""':''}></canvas>`);
+  };
+  const toile=()=>document.querySelector('#m canvas.nu-vie');
+  function lance(){
+    const c=toile();if(!c)return;
+    if(calme.matches){angle=Math.PI*.94;peint(c,0);return}
+    if(!boucle)boucle=requestAnimationFrame(tour);
+  }
+  function tour(t){
+    const c=toile();
+    if(!c||calme.matches){boucle=0;if(c)lance();return}
+    boucle=requestAnimationFrame(tour);
+    if(t-dernier<48)return;
+    const pas=Math.min(120,t-dernier);dernier=t;
+    if(c.getBoundingClientRect().bottom<0)return;
+    const v=2*Math.PI/(c.dataset.dort===''?17000:9500),avance=pas*v+Math.min(elan,pas*.0075);
+    angle=(angle+avance)%(2*Math.PI);elan=Math.max(0,elan-pas*.0075);
+    if(t>filante){filante=t+22000+Math.random()*20000;effets.push({g:'filante',t,x:70+Math.random()*60,y:3+Math.random()*5})}
+    if(t>clin+150)clin=t+2600+Math.random()*4200;
+    peint(c,t);
+  }
+  function peint(c,t){
+    const x2=c.getContext('2d'),dort=c.dataset.dort==='',svg=c.previousElementSibling;
+    const p=(x,y,l,h,a,k='#eef3ff')=>{x2.globalAlpha=a;x2.fillStyle=k;x2.fillRect(Math.round(x),Math.round(y),l,h)};
+    x2.clearRect(0,0,192,60);
+    // Le faisceau : sa longueur suit l'angle, sa force baisse avec la distance, en paliers tramés.
+    const cx=Math.cos(angle),face=Math.sin(angle),long=PORTEE*Math.abs(cx),force=(face>=0?.66:.66+.36*face)*(dort?.55:1),eclat=Math.max(0,face)**8*(dort?.5:1);
+    for(let r=0;r<long;r++){
+      const x=cx<0?129-r:135+r,demi=1+r*(.075+.07*Math.max(0,face)),bout=1-r/PORTEE,fin=Math.min(1,(long-r)/14);
+      if(x<0||x>191)break;
+      for(let y=Math.floor(21.5-demi);y<=21.5+demi;y++){
+        if(y<0||y>=colline(x)||(x>=41&&x<=54&&y>=24)||(x>=57&&x<=61&&y>=30))continue;
+        const coeur=Math.abs(y+.5-22)/demi<.5?1:.62,n=Math.floor(force*(.3+.7*bout)*fin*coeur*7+TRAME[(y&3)*4+(x&3)]/32+.25);
+        if(n>0)p(x,y,1,1,Math.min(.78,n*.115),'#dbe7ff');
+      }
+    }
+    p(130,21,5,2,1,'#fff');
+    if(eclat>.02){
+      const R=2+Math.round(eclat*5);
+      for(let y=-R;y<=R;y++)for(let x=-R-1;x<=R+1;x++){const d=Math.hypot(x*.86,y)/R;if(d<1&&(1-d)*eclat*1.5>TRAME[((y+22)&3)*4+((x+132)&3)]/16)p(132+x,22+y,1,1,.55,'#cfe0ff')}
+      p(132-R-3,22,2*R+7,1,.8*eclat,'#fff');p(132,22-R-1,1,2*R+3,.8*eclat,'#fff');p(130,21,5,2,1,'#fff');
+      [[41,11],[43,8],[45,5]].forEach(([y,l],i)=>p(132-l/2+(i&1?2:0),y,l,1,.6*eclat,'#cfe0ff'));
+    }
+    // La lune sur l'eau, et les étoiles qui scintillent.
+    for(let i=0;i<6;i++){const l=10-(i%4)*2;p(143+(i*3)%7+(Math.sin(t/1400+i*1.9)*.5+.5)*(l-2),37+i*2,2,1,.85,'#fff')}
+    ETOILES.forEach(([x,y],i)=>{const k=Math.sin(t/900+i*2.3);if(t&&k>.86){p(x-1,y,3,1,.55);p(x,y-1,1,3,.55)}});
+    // Le chat : il suit le curseur, cligne, et plisse les yeux quand la lumière passe sur lui.
+    const corps=svg?.querySelector('path[d^="M41 37"]'),noir=corps?getComputedStyle(corps).fill:'#0a0e20',ami=effets.some(f=>f.g==='coeur');
+    if(!dort){
+      p(43,29,11,4,1,noir);
+      const h=ami||cx<-.93||t>clin&&t<clin+150?1:2;
+      for(const x of [44,50])p(x+regard[0],30+(h===1?1:regard[1]),2,h,1,'#fff');
+    }else if(t)for(let i=0;i<2;i++){
+      const u=(t/3600+i*.5)%1,x=57+Math.round(u*8),y=25-Math.round(u*14),a=Math.min(1,(1-u)*2)*.85;
+      p(x,y,5,1,a);p(x+3,y+1,1,1,a);p(x+2,y+2,1,1,a);p(x+1,y+3,1,1,a);p(x,y+4,5,1,a);
+    }
+    effets=effets.filter(f=>t-f.t<(f.g==='filante'?1000:1500));
+    for(const f of effets){
+      const u=(t-f.t)/(f.g==='filante'?1000:1500);
+      if(f.g==='filante')for(let i=0;i<13;i++){const d=u*52-i*1.5;if(d>0){const x=f.x-d,y=f.y+d*.28;if(y<20)p(x,y,i?1:2,1,(1-i/13)*(1-u*.7),'#fff')}}
+      else if(f.g==='coeur'){const y=20-Math.round(u*9),a=Math.min(1,(1-u)*2.4);p(46,y,2,1,a,'#9dc0ff');p(49,y,2,1,a,'#9dc0ff');p(45,y+1,7,2,a,'#9dc0ff');p(46,y+3,5,1,a,'#9dc0ff');p(47,y+4,3,1,a,'#9dc0ff');p(48,y+5,1,1,a,'#9dc0ff')}
+      else for(const q of [0,.22]){const w=u-q;if(w>0){const r=2+w*13,a=.8*(1-w);p(f.x-r,f.y,Math.ceil(r*.5),1,a);p(f.x+r*.5,f.y,Math.ceil(r*.5),1,a);if(r>4){p(f.x-r*.5,f.y-1,Math.round(r),1,a*.6);p(f.x-r*.5,f.y+1,Math.round(r),1,a*.6)}}}
+    }
+    x2.globalAlpha=1;
+  }
+  const lieu=(c,ev)=>{const r=c.getBoundingClientRect();return [(ev.clientX-r.left)/r.width*192,(ev.clientY-r.top)/r.height*60]};
+  document.addEventListener('pointermove',ev=>{
+    if(calme.matches)return;
+    const c=toile();if(!c)return;
+    const [x,y]=lieu(c,ev);regard=[x<36?-1:x>62?1:0,y<22?-1:0];
+  },{passive:true});
+  document.addEventListener('click',ev=>{
+    const c=ev.target.closest?.('canvas.nu-vie');if(!c||calme.matches)return;
+    const [x,y]=lieu(c,ev),t=performance.now();
+    if(effets.length>5)effets.shift();
+    if(x>38&&x<64&&y>20&&y<39)effets.push({g:'coeur',t});
+    else if(x>124&&x<141&&y>14&&y<41)elan=Math.min(elan+2*Math.PI,4*Math.PI);
+    else if(y<36)effets.push({g:'filante',t,x:x+4,y:Math.min(y,14)});
+    else if(x>58)effets.push({g:'onde',t,x,y:Math.round(y)});
+  });
+  calme.addEventListener('change',lance);
 })();
 
 ;window.PRET = 1; if (D) { const [a, b] = location.hash.slice(1).split('/'); b ? va(a === 'x' ? '' : a, b, true) : dessine() }
@@ -12992,5 +13085,52 @@ html.film-ouvert{overflow:hidden}
 #m .reg .reg-k>*{border-top:0}
 :root #m .reg .reg-l select{height:44px;box-sizing:border-box;appearance:none;-webkit-appearance:none;padding-right:34px;background-repeat:no-repeat;background-position:right 12px center;background-size:12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23809fc8' d='M0 2h2v1H0zM1 3h2v1H1zM2 4h2v1H2zM3 5h2v1H3zM4 4h2v1H4zM5 3h2v1H5zM6 2h2v1H6z'/%3E%3C/svg%3E")}
 @media(max-width:350px){#m .reg-c{grid-template-columns:repeat(2,minmax(0,1fr))}#m .reg .reg-g{grid-template-columns:repeat(2,minmax(0,1fr))}#m .reg-a{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1100px){
+ #m .reg{align-items:stretch}
+ #m .reg>div{display:flex;flex-direction:column}
+ #m .reg>div>section:last-child{flex:1;display:flex;flex-direction:column}
+ #m .reg>div>section:last-child>.carte{flex:1}
+ #m .reg .reg-k:has(>.reg-t){grid-template-rows:1fr auto}
+ #m .reg .reg-t{grid-auto-rows:1fr}
+ #m .reg .reg-t .reg-i{align-items:center}
+ #m .nu .if-veille{align-items:stretch;gap:20px}
+ #m .nu .nu-c{border:1px solid var(--l);border-radius:14px;padding:22px 24px}
+ #m .nu .nu-s[open] .lps{column-gap:20px}
+ #m .nu .nu-b{gap:20px}
+}
+#m .paire.app:not(.ps-action):has(>div:nth-child(2)){align-items:stretch}
+#m .paire.app:not(.ps-action)>div{display:flex;flex-direction:column}
+#m .paire.app:not(.ps-action)>div>*{flex:none}
+#m .paire.app:not(.ps-action)>div:nth-child(2)>section:has(>:is(.lps,.carte)),#m .paire.app:not(.ps-action)>div:first-child>:last-child{flex:1 0 auto;display:flex;flex-direction:column}
+#m .paire.app:not(.ps-action)>div:nth-child(2)>section>:is(.lps,.carte){flex:1 0 auto;display:flex;flex-direction:column}
+#m .paire.app:not(.ps-action)>div:nth-child(2)>section>:is(.lps,.carte)>*{flex:1 0 auto}
+#m .paire.app:not(.ps-action)>div:first-child>section:last-child>:last-child{flex:1 0 auto}
+#m .paire.app:not(.ps-action)>div>:last-child{margin-bottom:0}
+:root[data-encre] #m .grandA.if-grand{align-items:stretch}
+#m .paire.app:not(.ps-action)>div>.ip-grille:last-child{display:grid;align-content:stretch}
+#m .if-grand>div{display:flex;flex-direction:column}
+#m .if-grand>div>*{flex:none}
+#m .if-grand [data-k="prise-notes"],#m .if-grand [data-k="prise-notes"]>section,#m .if-grand [data-k="prise-notes"] .ns-bloc{flex:1 0 auto;display:flex;flex-direction:column}
+#m .if-grand [data-k="prise-notes"] .ns-bloc textarea{flex:1 0 auto;max-height:none}
+#m .if-grand .col1>.ir-faits:last-child{flex:1 0 auto}
+#m .ps-action>.ps-seul{display:flex;flex-direction:column;gap:12px}
+:root[data-encre] #m .ps-seul>.ix-travaux{margin:0;flex:1;display:flex;flex-direction:column}
+#m .ps-seul>.ix-travaux>section{flex:1}
+#ir-jour time{font-family:var(--texte,system-ui);font-variant-numeric:tabular-nums;white-space:nowrap}
+#ir-jour li{align-items:start}
+#ir-jour .ir-contenu>:last-child{margin-bottom:0}
+#m .if-ciel{position:relative}
+#m .if-ciel .nu-vie{position:absolute;top:0;left:0;width:100%;height:100%;image-rendering:pixelated;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@media(min-width:1100px){#m .nu .if-ciel .nu-vie{left:-126px;height:270px;width:864px}}
+#m .if-grand .ir-bilan{width:100%}
+#m .if-grand .col1>.ir-faits:last-child{display:flex;flex-direction:column}
+#m .if-grand .col1>.ir-faits:last-child>div{flex:1;display:flex;flex-direction:column}
+:root[data-encre] #m .if-grand .col1>.ir-faits:last-child button{flex:1 0 auto}
+#m .ps-journal .nou{height:auto}
+#m .ij-lien .ip-jetons{align-items:baseline;flex-wrap:nowrap}
+:root[data-encre] #m .ir-acces .ip-jetons{display:flex;align-items:baseline;gap:8px}
+@media(min-width:1100px){#m .nu .nu-c.nu-f{border:0;padding:0}}
+#m .paire.app:not(.ps-action)>div:nth-child(2)>section>:is(.lps,.carte)>*{align-content:center}
+#m .paire.app:not(.ps-action)>div>section:last-child>.seg{margin-bottom:0}
 </style>
 </body></html>
