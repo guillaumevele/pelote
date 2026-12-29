@@ -12,7 +12,7 @@ This repository has two things you can use today: an **interactive demo** that o
 
 ## Why I built it
 
-I work with several AIs every day: Claude, Codex, Gemini, Grok and Mistral Vibe. Each one is good at its job, and each one lives in its own window.
+I work with several AIs every day: Claude, Codex, Gemini, Grok and Mistral Vibe. I run them all in [T3 Code](https://github.com/pingdotgg/t3code), and I'm keeping it.
 
 My problem was never starting one more agent. It was knowing where everything stood. Which one had finished? Which one was stuck? Which one had been waiting for a yes since this morning?
 
@@ -22,7 +22,7 @@ So I made the screen I was missing. I open it on my phone, I see what needs me, 
 
 ## A view, not another cockpit
 
-There are already good tools for launching and driving agents. Pelote sits above them. This is how the app works:
+There are already good tools for launching and driving agents, and T3 Code is the one I use. Pelote doesn't replace it, it sits above. This is how the app works:
 
 ```mermaid
 flowchart LR
