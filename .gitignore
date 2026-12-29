@@ -1,0 +1,16 @@
+node_modules/
+.DS_Store
+.env
+.env.*
+*.log
+*.local.*
+pelote.json
+pelote-import.json
+issues.json
+diagnostic.json
+/private/
+/mcp/private/
+.mcp.json
+.claude/
+.codex/
+.vibe/

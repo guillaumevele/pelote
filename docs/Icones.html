@@ -1,0 +1,1954 @@
+<!doctype html>
+<html lang="en" data-encre data-fond="clair">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pelote-source" content="49136eaa3a835e9db09d9703d87bf72122f4e9a08eaadd7eb036eeda671215c5">
+<title>Pelote · Icônes en mouvement</title>
+<style>
+/*
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+/* Tracés adaptés de @lobehub/icons-static-svg 1.107.0. Régénérer avec marques/generer.cjs.
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+*{box-sizing:border-box}
+:root{
+ color-scheme:light;--papier:#f6f8fc;--c1:#fff;--ink:#141923;--muted:#58647b;--ligne:#dce1ed;
+ --ton:#1255de;--trace:#145fec;--lavis:#eaf1ff;--ir-gpu:#d95313;--ombre:0 2px 6px #19314d04;
+ --bas:#1139a0;--pic:#0086a4;--if-encre:#151b2f;--if-lueur:#7cdbf6;--tempo:1;
+ --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace
+}
+:root[data-fond=nuit]{
+ color-scheme:dark;--papier:#090e18;--c1:#101929;--ink:#f7f9ff;--muted:#adbbd2;--ligne:#243248;
+ --ton:#91bcff;--trace:#669fff;--lavis:#182f57;--ir-gpu:#ff9e56;
+ --bas:#96a8ff;--pic:#4adaff;--if-encre:#343c77;--if-lueur:#79e5fa
+}
+body{margin:0;background:var(--papier);color:var(--ink);font:15px/1.4 Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.016em}
+button{color:inherit;font:inherit;letter-spacing:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--trace);outline-offset:3px}
+svg{display:block;flex:none}
+button svg{pointer-events:none}
+[hidden]{display:none!important}
+.top{border-bottom:1px solid var(--ligne);background:var(--c1)}
+.top>div,main{max-width:1512px;margin:auto;padding-inline:clamp(20px,4vw,70px)}
+.top>div,.brand,.controls,.title,.filters,.theme,.action,.module header,.trace .chiffre,footer{display:flex;align-items:center}
+.top>div,.title,.module header,footer{justify-content:space-between}
+.top>div{min-height:70px;gap:12px}
+.brand{font-size:27px;font-weight:745;letter-spacing:-.061em;gap:8px}
+.brand svg{height:36px;width:36px}
+.brand span{border-left:1px solid var(--ligne);margin-left:9px;padding-left:17px;font-size:14px;letter-spacing:-.015em;color:var(--muted);font-weight:550}
+.maki-iris path:first-child,.maki-iris .ir-oeil{fill:var(--ink)}
+.maki-iris .ir-oeil{display:none}
+.maki-iris path:nth-child(2){fill:color-mix(in srgb,var(--ton) 77%,var(--ink))}
+.maki-iris .ir-etoile{fill:var(--trace)}
+.theme,.action,.filters button{display:inline-flex;gap:9px;justify-content:center;align-items:center;font-weight:570;min-height:43px;padding:8px 14px;border:1px solid var(--ligne);background:var(--c1);border-radius:11px;font-size:14px}
+.theme svg,.action svg{height:16px;width:16px;fill:currentColor}
+.theme{border-color:transparent;padding-inline:10px}
+.title{padding:clamp(25px,3vw,48px) 0 25px;gap:22px;align-items:end;flex-wrap:wrap}
+h1{font-size:clamp(32px,3.8vw,56px);letter-spacing:-.04em;font-weight:675;line-height:1.09;margin:0;text-wrap:balance}
+p{margin:10px 0 0;color:var(--muted);font-size:16px}
+.controls{gap:7px;flex-shrink:0}
+.action{min-height:46px;padding-inline:16px}
+.action[aria-pressed=true]:not(.play){color:var(--ton);background:var(--lavis);border-color:var(--ton)}
+.play{background:#1459ed;color:white;border-color:#1459ed;min-width:139px;box-shadow:0 2px 4px #1459ed18}
+#motionHint{margin-top:-10px;margin-bottom:18px}
+.contenu{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.84fr);gap:12px}
+.module,.tile{min-width:0;background:var(--c1);border:1px solid var(--ligne);border-radius:16px;box-shadow:var(--ombre);overflow:hidden}
+.module{display:flex;flex-direction:column;text-align:left;position:relative}
+.module header{gap:8px;padding:14px 17px;font-size:15px;font-weight:625}
+.module header small{font:500 12px/1.3 var(--mono);letter-spacing:-.04em;color:var(--muted)}
+.module .scene{display:block;position:relative;margin-top:auto;width:100%;overflow:hidden}
+.scene svg{display:block;width:100%;height:auto}
+.module .scene .off{position:absolute;inset:0;opacity:0}
+.module.repos .scene .off{opacity:1}
+#nuit.repos .scene{animation:if-extinction .42s steps(5,end)}
+#nuit.repos .off svg rect[fill="#fff6c2"]{animation:if-veille 2.8s steps(2) 1}
+#ciel{width:100%;min-height:inherit;text-align:left;display:flex;flex-direction:column;justify-content:space-between;background:var(--if-ciel);color:#f5f8ff;flex:1}
+[data-if-ciel=aube] #ciel,[data-if-ciel=jour] #ciel{color:#101729}
+#ciel header{width:100%}
+#ciel header small{color:inherit}
+#ciel:focus-visible{outline-offset:-4px}
+#nuit{background:#192058;color:white;border-color:#29305a}
+#nuit.repos{background:#0c1230}
+#nuit header small{color:#d1dcff}
+#graph{justify-content:space-between}
+#graph .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:6px 17px 18px;flex:1}
+.trace{display:grid;gap:10px;grid-template-rows:auto minmax(0,1fr);color:var(--ton)}
+.trace+.trace{color:var(--ir-gpu)}
+.trace .chiffre{gap:5px;flex-wrap:wrap;justify-content:space-between;font-size:12px;font-weight:600}
+.chiffre b{color:var(--ink);font:600 clamp(12px,1vw,15px)/1 var(--mono);letter-spacing:-.045em}
+.barres{display:flex;align-items:flex-end;gap:1px;height:100%;min-height:50px;background:repeating-linear-gradient(0deg,var(--ligne) 0 1px,transparent 1px 33%)}
+.barres i{flex:1;min-width:0;display:block;background:color-mix(in srgb,currentColor 60%,var(--c1));border-top:2px solid currentColor;transform-origin:bottom}
+.barres i:last-child{background:currentColor}
+.catalogue{padding-block:26px 0}
+.filters{gap:6px;flex-wrap:wrap;margin-bottom:15px}
+.filters button{gap:9px;background:none;border-color:transparent;padding:7px 12px;min-height:39px;border-radius:10px;color:var(--muted)}
+.filters button small{font:500 12px/1 var(--mono);opacity:.83}
+.filters button[aria-pressed=true]{color:var(--c1);background:var(--ink)}
+.grille{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px}
+.tile{display:grid;grid-template-rows:1fr auto;place-items:center;gap:10px;padding:15px 6px 13px;border-radius:13px;min-height:clamp(105px,8.5vw,135px);position:relative}
+.tile .art{position:relative;display:grid;place-items:center;width:48px;height:48px}
+.tile .art svg{width:40px;height:40px;fill:currentColor;overflow:visible}
+.tile .art svg.maki-iris{width:46px;height:46px}
+.tile[data-family="Models"] .art{color:var(--ink)}
+.caption{font-size:clamp(12.5px,1vw,15px);font-weight:530;line-height:1.27;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere;width:100%}
+.tile[data-family="Projects"] .art,.tile[data-family="Signals"] .art{color:var(--ton)}
+.tile .art .m4{scale:2.7}
+.tile .art .spark{scale:3.3}
+:is(.tile .art,.banc) .spark{display:block;width:2px;height:2px;color:var(--ton);background:currentColor;box-shadow:-2px 0,2px 0,0 -2px,0 2px,-4px 0,4px 0,0 -4px,0 4px}
+.banc .loupe :is(.spark,.m4){scale:3}
+.banc .poses :is(.spark,.m4){scale:2}
+.banc #taille .spark{margin:5px}
+@media(max-width:740px){.banc .loupe :is(.spark,.m4){scale:2.5}.banc .poses :is(.spark,.m4){scale:1.5}}
+.tile[data-playing]{color:var(--ton);background:var(--lavis);border-color:color-mix(in srgb,var(--ton) 40%,var(--ligne))}
+.tile[data-playing] .art .accent-px{display:block}
+.tile[data-playing] .spark,.spark[data-signal]{animation:ir-etincelle .46s steps(1,end)}
+.tile[data-playing] .m-attend,.m-attend[data-signal]{animation:is-sablier 1.05s steps(1,end)}
+.tile[data-playing] .m-inter,.m-inter[data-signal]{animation:is-pause .56s steps(1,end)}
+.tile[data-choisi]:after{content:'';position:absolute;top:10px;right:10px;width:6px;height:6px;background:var(--trace)}
+@media(hover:hover){
+ .tile:hover,.action:not(.play):hover,.theme:hover,.filters button[aria-pressed=false]:hover{border-color:var(--ton);color:var(--ton)}
+ .play:hover{background:#114ed0}
+ .module:hover{box-shadow:0 0 0 2px var(--trace)}
+}
+footer{padding:23px 0 34px;font-size:13px;gap:24px;color:var(--muted);align-items:start}
+footer span{max-width:60ch}
+footer span:last-child{text-align:right}
+.visuel-cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#m [data-if-ciel]{
+ --az:color-mix(in srgb,var(--trace) 66%,#15182b);
+ --nuit:color-mix(in srgb,var(--az) 26%,#0b1021);
+ --if-ciel:color-mix(in srgb,var(--az) 22%,var(--nuit));
+ --eclat:color-mix(in srgb,#fff var(--jour),var(--trace));
+ --if-haut:color-mix(in srgb,var(--if-ciel) 84%,var(--eclat));
+ --if-milieu:color-mix(in srgb,var(--if-ciel) 72%,var(--eclat));
+ --if-bas:color-mix(in srgb,var(--if-ciel) 59%,var(--eclat));
+ --if-soleil:#fcfdff;--if-oiseaux:var(--nuit)
+}
+#m [data-if-ciel=nuit]{--if-ciel:var(--nuit);--if-encre:color-mix(in srgb,var(--nuit) 70%,black)}
+#m [data-if-ciel=aube],#m [data-if-ciel=jour]{
+ --if-ciel:color-mix(in srgb,var(--trace) 29%,#fafcff);
+ --if-haut:color-mix(in srgb,var(--if-ciel) 87%,var(--trace));
+ --if-milieu:color-mix(in srgb,var(--if-ciel) 80%,var(--trace));
+ --if-bas:color-mix(in srgb,var(--if-ciel) 70%,var(--trace))
+}
+#m [data-if-ciel=jour]{--if-ciel:color-mix(in srgb,color-mix(in srgb,var(--trace) 12%,#fff) var(--jour),color-mix(in srgb,var(--trace) 39%,white))}
+#m :is([data-if-ciel=jour],[data-if-ciel=aube]) .if-paysage{color:#101729}
+#m [data-if-ciel=soir]{--if-ciel:color-mix(in srgb,var(--az) var(--jour),var(--nuit));--if-oiseaux:white}
+.if-meteo :is(.if-soleil,.if-etoiles,.if-lune){color:var(--if-soleil)}
+.if-meteo .if-brume{color:white}
+[data-if-ciel=nuit] .if-brume,[data-if-ciel=jour] .if-etoiles{opacity:0}
+[data-if-ciel=aube] .if-etoiles{opacity:.42}
+[data-if-ciel=soir] .if-etoiles{opacity:.8}
+[data-if-ciel=soir] .if-brume{opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+ #m .if-paysage{transition:background-color .22s steps(6)}
+ .if-meteo :is(.if-soleil,.if-lune,.if-brume){transition:transform .19s steps(6),opacity .14s steps(4),color .2s steps(5)}
+ .if-meteo .if-bandes rect{transition:fill .22s steps(6)}
+ .if-meteo .if-etoiles{transition:opacity .2s steps(5)}
+}
+
+:root[data-encre] #m .m4:is(.m-inter,.m-attend){
+ color:var(--ton);box-shadow:none;mask:none;position:relative;display:inline-block;width:12px;height:12px;background:none;border-radius:0
+}
+:root[data-encre] #m .m4.m-inter{--retrait:0px;--ecart:0px}
+:root[data-encre] #m .m4.m-inter::before,:root[data-encre] #m .m4.m-inter::after{content:'';position:absolute;inset:calc(1px + var(--retrait)) auto auto calc(1px + var(--ecart));width:3px;height:calc(10px - 2 * var(--retrait));background:currentColor}
+:root[data-encre] #m .m4.m-inter::after{left:calc(8px - var(--ecart))}
+:root[data-encre] #m .m4.m-attend{
+ background:currentColor;
+ clip-path:polygon(8% 0,92% 0,92% 16%,83% 16%,83% 33%,67% 33%,67% 42%,58% 42%,58% 58%,67% 58%,67% 67%,83% 67%,83% 84%,92% 84%,92% 100%,8% 100%,8% 84%,17% 84%,17% 67%,33% 67%,33% 58%,42% 58%,42% 42%,33% 42%,33% 33%,17% 33%,17% 16%,8% 16%)
+}
+:root[data-encre] #m .m4.m-attend::after{content:'';position:absolute;inset:8px 4px 2px;background:var(--c1)}
+
+ @keyframes is-pause{0%,94%{--retrait:0px;--ecart:0px}7%{--retrait:1px}14%{--retrait:2px;--ecart:1px}28%{--retrait:3px;--ecart:1px}42%{--retrait:2px;--ecart:0px}56%{--retrait:1px;--ecart:-1px}70%{--retrait:-1px;--ecart:0px}84%{--retrait:0px;--ecart:0px}}
+ @keyframes if-extinction{from{filter:brightness(1.7)}to{filter:brightness(1)}}
+ @keyframes if-veille{0%,44%,100%{opacity:1}50%{opacity:.42}}
+@keyframes ir-etincelle{
+   0%,91%{box-shadow:none}
+   7%{box-shadow:0 0 0 1px}
+   14%,84%{box-shadow:-2px 0,2px 0}
+   21%,77%{box-shadow:-2px 0,2px 0,0 -2px,0 2px}
+   28%{box-shadow:-2px 0,2px 0,0 -2px,0 2px,0 -4px,0 4px}
+   35%,63%{box-shadow:-2px 0,2px 0,0 -2px,0 2px,-4px 0,4px 0,0 -4px,0 4px;color:var(--trace)}
+   49%{box-shadow:-2px 0,2px 0,0 -2px,0 2px,-4px 0,4px 0,0 -4px,0 4px,-2px -2px,2px -2px,-2px 2px,2px 2px;color:var(--trace)}
+   100%{opacity:0}
+ }
+/* Partagé entre Pelote et la planche. Un clic agit sur le tracé, jamais sur sa boîte. */
+/* Même encre dans le rail, les cartes et l’atelier. Les séparations entre
+   matières suivent les pixels du dessin et survivent au changement de fond. */
+:root[data-encre] {
+  --pi-sel:var(--ton);
+  --pi-grain:var(--ton);
+  --pi-verre:var(--ton);
+  --pi-lilas:var(--ton);
+  --pi-terre:var(--ton);
+}
+:root[data-encre][data-nuance=spectre] {
+  --pi-grain:light-dark(#bb5012,#ffab6a);
+  --pi-verre:light-dark(#007982,#5ddbcf);
+  --pi-lilas:light-dark(#7650b6,#c0a3ff);
+  --pi-terre:light-dark(#b44467,#ff98b1);
+}
+:root[data-encre][data-nuance=encre]{--pi-sel:var(--ink);--pi-grain:var(--ink);--pi-verre:var(--ink);--pi-lilas:var(--ink);--pi-terre:var(--ink)}
+svg:is(.outil-px,.encre-signe){--pi-accent:var(--pi-sel)}
+svg:is([data-pixel=clap],[data-pixel=soleil],[data-pixel=agenda],[data-pixel=images],[data-pixel=dossier],[data-pixel=travaux]){--pi-accent:var(--pi-grain)}
+svg:is([data-pixel=ondes],[data-pixel=montagne],[data-pixel=science],[data-pixel=appareils],[data-pixel=feuille],[data-pixel=carte]){--pi-accent:var(--pi-verre)}
+svg:is([data-pixel=micro],[data-pixel=cube],[data-pixel=equipe],[data-pixel=journal],[data-pixel=carnet]){--pi-accent:var(--pi-lilas)}
+svg:is([data-pixel=vase],[data-pixel=livre]){--pi-accent:var(--pi-terre)}
+:root[data-encre] svg.encre-signe,
+:root[data-encre] :is(#nav,#tab,.ip-raccourcis,.tile,.banc) svg.outil-px:has(>.accent-px){color:var(--ink)!important}
+:root[data-encre] :is(.t.pi-icone,.ps-row>.t):has(>svg.encre-signe){
+  background-color:color-mix(in srgb,var(--ink) 5%,var(--c1))!important
+}
+:root[data-encre] svg:is(.encre-signe,.outil-px):not([data-geste])>.accent-px{
+  display:block;fill:var(--pi-accent)!important
+}
+@media(forced-colors:active){
+  :root[data-encre] :is(.t.pi-icone,#pi-dialog [data-pi-choix],.tile .art)>svg[data-pixel]:not([data-geste]){
+    forced-color-adjust:auto!important
+  }
+  :root[data-encre] :is(.t.pi-icone,#pi-dialog [data-pi-choix],.tile .art)>svg[data-pixel]:not([data-geste])>path{
+    fill:ButtonText!important;forced-color-adjust:auto
+  }
+  /* Ces trois petits signes sont tracés avec des fonds et des ombres.
+     Conserver les tracés, avec la couleur du système pour le contraste. */
+  :root[data-encre] #m :is(.m4.m-inter,.m4.m-attend,.spark){
+    forced-color-adjust:none;color:ButtonText!important
+  }
+  :root[data-encre] #m :is(.m4.m-inter,.m4.m-attend,.spark)::before,
+  :root[data-encre] #m :is(.m4.m-inter,.m4.m-attend,.spark)::after{forced-color-adjust:none}
+  :root[data-encre] svg:is(.encre-signe,.outil-px):not([data-geste]){forced-color-adjust:auto!important}
+  :root[data-encre] svg:is(.encre-signe,.outil-px):not([data-geste])>path:is(.accent-px,path){fill:ButtonText!important;forced-color-adjust:auto}
+  /* Les fonds et les ombres de sélection disparaissent en contraste forcé. */
+  :root[data-encre] button:is([aria-current=page],[aria-pressed=true],[aria-selected=true],[data-choisi]){
+    outline:2px solid Highlight!important;outline-offset:-4px!important
+  }
+  :root[data-encre] button:is([aria-current=page],[aria-pressed=true],[aria-selected=true],[data-choisi]):focus-visible{
+    outline:4px double Highlight!important;outline-offset:-4px!important
+  }
+}
+/* Un remplissage par couche. Les SVG au repos restent intacts et reprennent
+   leur style dès l'interruption, y compris au clavier et en contraste forcé. */
+svg[data-geste=grille]>path:not([data-pose]),
+svg[data-geste=maki]>:is(.ir-etoile,.ir-oeil){display:none!important}
+svg[data-geste]>path[data-pose]{
+  fill:currentColor!important;shape-rendering:crispEdges;stroke:none!important;
+  opacity:1!important;transition:none!important;animation:none!important;pointer-events:none
+}
+svg[data-geste=grille]>path[data-pose=accent]{
+  fill:var(--pi-accent,var(--ton,currentColor))!important
+}
+svg[data-geste=maki]>path[data-pose=base]{fill:var(--ink,currentColor)!important}
+svg[data-geste=maki]>path[data-pose=accent]{fill:var(--trace,currentColor)!important}
+svg[data-geste=marque]>path[data-pose]{fill:#fff!important;mix-blend-mode:difference;opacity:.27!important}
+svg[data-geste=marque]>path[data-pose=accent]{opacity:.64!important}
+/* Le mode différence inverse les tons chauds en turquoise. Sur les signes
+   polychromes, une ombre suivie de lumière garde la teinte de chaque pixel. */
+svg[data-geste=marque]:is([data-pixel=mistral],[data-pixel=claude],[data-pixel=gemini],[data-pixel=deepseek],[data-pixel=perplexity],[data-pixel=qwen]) > path[data-pose] {
+  mix-blend-mode: normal;
+  fill: #000!important;
+  opacity: .18!important;
+}
+svg[data-geste=marque]:is([data-pixel=mistral],[data-pixel=claude],[data-pixel=gemini],[data-pixel=deepseek],[data-pixel=perplexity],[data-pixel=qwen]) > path[data-pose=accent] {
+  fill: #fff!important;
+  opacity: .49!important;
+}
+
+:root[data-encre] #m .wl>.lp[data-w]:is(:focus-visible,:hover,[aria-expanded=true]) [data-pixel=reglages][data-geste]{animation:none}
+:root[data-encre] #m .m4.m-attend{
+  --haut:6px;--bas:0px;--grain:3px;
+  background:linear-gradient(currentColor 0 0) 0 0/100% 2px no-repeat,
+             linear-gradient(currentColor 0 0) 0 100%/100% 2px no-repeat,
+             linear-gradient(currentColor 0 0) 50% 2px/var(--haut) 2px no-repeat,
+             linear-gradient(currentColor 0 0) 50% calc(100% - 2px)/var(--bas) 2px no-repeat;
+  clip-path:none;isolation:isolate
+}
+:root[data-encre] #m .m4.m-attend::before,:root[data-encre] #m .m4.m-attend::after{
+  content:"";position:absolute;inset:auto;left:2px;top:2px;width:1px;height:1px;
+  background:currentColor;box-shadow:0 1px,7px 0,7px 1px,1px 2px,6px 2px,2px 3px,5px 3px,
+    2px 4px,5px 4px,1px 5px,6px 5px,0 6px,7px 6px,0 7px,7px 7px
+}
+:root[data-encre] #m .m4.m-attend::after{top:var(--grain);left:5px;width:2px;box-shadow:none}
+@keyframes is-sablier{
+  0%{--haut:6px;--bas:0px;--grain:3px}
+  7%{--haut:4px;--grain:4px}
+  14%{--grain:6px}
+  21%{--grain:8px}
+  28%{--haut:2px;--bas:2px;--grain:4px}
+  35%{--grain:6px}
+  42%{--grain:8px}
+  49%{--haut:0px;--bas:4px;--grain:4px}
+  56%{--grain:6px}
+  63%{--grain:7px}
+  70%{--haut:0px;--bas:6px;--grain:8px;transform:rotate(0deg)}
+  78%{transform:rotate(45deg)}
+  85%{transform:rotate(90deg)}
+  92%{transform:rotate(135deg)}
+  99%,100%{--haut:0px;--bas:6px;--grain:8px;transform:rotate(180deg)}
+}
+/* Après l’entrée de la liste, la reprise au clavier verse le sable en deux temps. */
+@keyframes is-relire{
+  0%,8%{--haut:6px;--bas:0px;--grain:4px}
+  18%{--haut:4px;--bas:0px;--grain:6px}
+  25%{--haut:4px;--bas:0px;--grain:8px}
+  33%{--haut:2px;--bas:2px;--grain:4px}
+  42%{--haut:2px;--bas:2px;--grain:6px}
+  50%{--haut:0px;--bas:4px;--grain:8px}
+  62%,69%{--haut:0px;--bas:6px;--grain:7px;transform:rotate(0deg)}
+  95%,100%{--haut:0px;--bas:6px;--grain:7px;transform:rotate(180deg)}
+}
+
+.banc{position:fixed;z-index:5;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:min(calc(100vw - 28px),820px);padding:14px 16px;box-shadow:0 12px 50px #12265326,0 1px 5px #12265311;
+ border-radius:17px;border:1px solid var(--ligne);background:var(--c1);display:grid;align-items:center;
+ grid-template-columns:58px 122px minmax(0,1fr) 34px;gap:14px}
+.banc .loupe{position:relative;display:grid;place-items:center;width:58px;height:58px;background:var(--lavis);border-radius:11px;color:var(--ton)}
+.banc svg{width:32px;height:32px;fill:currentColor}
+.banc .loupe>svg{width:48px;height:48px}
+.banc .loupe:after{position:absolute;inset:5px;content:'';background-image:linear-gradient(to right,var(--ton) 1px,transparent 1px),linear-gradient(to bottom,var(--ton) 1px,transparent 1px);background-size:3px 3px;opacity:.07}
+.banc strong{display:block;font-size:15px;font-weight:625;line-height:1.13}
+.banc output{font:12px var(--mono);letter-spacing:0;color:var(--muted)}
+.banc input{display:block;width:100%;margin:1px 0 0;height:18px;cursor:ew-resize;accent-color:var(--ton);touch-action:pan-y}
+.banc .rang{display:flex;align-items:center;gap:6px;min-width:0}
+.banc .rang input{min-width:0;flex:1}
+.banc .rang output{white-space:nowrap;display:block;flex:0 0 12ch;width:12ch;font-variant-numeric:tabular-nums}
+@media(min-width:741px){.banc .rang{display:block}}
+.banc .poses{min-width:0;display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.banc button{display:grid;place-items:center;min-height:44px;background:var(--papier);border-radius:8px}
+.banc button:hover,.banc button[aria-pressed=true]{background:var(--lavis);color:var(--ton);box-shadow:inset 0 0 0 1px var(--trace)}
+.banc #fermer{background:none;color:var(--muted);grid-row:1;grid-column:-2/-1}
+.banc #fermer svg{width:17px;height:17px}
+.banc .lecteur{grid-column:1/-1;display:flex;align-items:center;gap:6px;border-top:1px solid var(--ligne);padding-top:8px}
+.lecteur button{min-height:36px;font-size:13px;font-weight:580;padding:0 12px}
+.banc .lecteur button svg{width:14px;height:14px}
+.lecteur #taille{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:var(--muted);margin-right:auto;white-space:nowrap}
+#taille svg{width:16px;height:16px}
+.lecteur #duree{font:12px var(--mono);color:var(--muted);padding:0 7px}
+.banc .loupe{cursor:pointer}
+.banc .poses button[data-lu]{box-shadow:inset 0 -3px 0 var(--trace)}
+.banc svg[data-pixel]{color:var(--ink)}
+body:has(.banc:not([hidden])) main{padding-bottom:194px}
+html:has(.banc:not([hidden])){scroll-padding-bottom:194px}
+@media(max-width:740px){
+ .banc{padding:9px 11px;grid-template-columns:46px minmax(0,1fr) 40px;gap:7px 10px;bottom:max(6px,env(safe-area-inset-bottom))}
+ .banc .loupe{width:44px;height:44px}.banc .loupe>svg{width:32px;height:32px}
+ .banc .poses{grid-row:2;grid-column:1/-1}.banc .poses svg{width:24px;height:24px}
+ .banc .lecteur{grid-row:3}
+ body:has(.banc:not([hidden])) main{padding-bottom:210px}
+ html:has(.banc:not([hidden])){scroll-padding-bottom:201px}
+ .lecteur button{flex:1;padding:0 6px;min-height:44px}
+ .lecteur #duree{display:none}
+ .lecteur #taille{font-size:11px;gap:4px}
+}
+@media(max-width:1120px){
+ .grille{grid-template-columns:repeat(8,minmax(0,1fr))}
+ #graph .charts{gap:11px;padding-inline:12px}
+ .module header{padding:12px}
+}
+@media(max-width:950px){
+ .grille{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .contenu{grid-template-columns:1.3fr 1fr}
+ #graph{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px}
+ #graph .charts{padding-block:12px;gap:24px}
+ #graph header{flex-direction:column;align-items:start}
+ .trace .chiffre{display:grid;gap:6px}
+ .trace{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto;align-items:center}
+ .barres{min-height:46px}
+}
+@media(max-width:700px){
+ .grille{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .top>div,main{padding-inline:15px}
+ .top>div{min-height:58px}.brand{font-size:24px}.brand svg{width:30px}
+ .brand span{display:none}
+ .title{padding:23px 0 15px;gap:15px}p{font-size:14px;margin-top:8px}
+ .controls{width:100%}.action{flex:1;min-height:44px}
+ .contenu{gap:8px}
+ .module{border-radius:12px}.module header{font-size:13.5px;padding:10px;gap:5px;flex-wrap:wrap}
+ .module header small{font-size:11px}
+ .catalogue{padding-top:17px}.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;gap:4px}
+ .filters button{padding:6px 3px;gap:6px;min-height:40px;font-size:13px;background:var(--c1);border-color:var(--ligne)}
+ .tile{min-height:94px;padding:11px 5px 10px;gap:5px;border-radius:10px}
+ .tile .art svg{width:32px;height:32px}.tile .art svg.maki-iris{width:37px;height:37px}
+ .grille{gap:6px}
+ footer{display:grid;gap:9px}footer span:last-child{text-align:left}
+}
+@media(max-width:540px){
+ .grille{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .contenu{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #graph{grid-template-columns:1fr;gap:0}
+ #graph .charts{gap:16px;padding:0 11px 12px}#graph header{flex-direction:row;align-items:center}
+ #nuit header small{display:none}
+ .module header{font-size:13px;min-height:42px}
+ .module .scene svg{height:56px;object-fit:cover}
+ .caption{font-size:12px}
+ .barres{min-height:36px}.tile .art{height:42px;width:42px}
+ .action{padding:8px 11px;font-size:13.5px}
+ .tile[data-choisi]:after{width:4px;height:4px;top:7px;right:7px}
+}
+@media(max-width:389px){
+ .grille{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .filters button{font-size:12px;gap:4px}
+ .action{padding-inline:6px}.play{min-width:119px}
+ .module header{font-size:12px}
+ .module .scene svg{height:46px}
+ #ciel header small{font-size:10px}
+}
+/* Un atlas continu. La taille de la cible reste fixe lors du passage à l’échelle réelle. */
+.top>div{min-height:60px}
+.title{padding-block:26px 19px}
+h1{font-size:clamp(31px,3.35vw,50px);letter-spacing:-.048em}
+h2{font-size:22px;letter-spacing:-.035em;margin:28px 0 12px}
+.catalogue{padding:0}
+.options{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;flex-wrap:wrap}
+.filters{margin:0}
+.filters button,#echelle{min-height:44px}
+#echelle{color:var(--muted);gap:8px}
+#echelle[aria-pressed=true]{color:var(--ton);background:var(--lavis)}
+.grille{gap:0;isolation:isolate;border-radius:14px;overflow:hidden;border:1px solid var(--ligne);background:var(--c1)}
+.tile{border:0;border-radius:0;box-shadow:1px 0 var(--ligne),0 1px var(--ligne);gap:4px;padding:12px 4px 10px;align-content:center;grid-template-rows:48px auto;min-height:96px}
+.tile .art svg,.tile .art svg.maki-iris{width:32px;height:32px}
+.tile:is([data-choisi],:hover){background:var(--lavis)}
+.tile:focus-visible{outline-offset:-3px}
+.grille.reelle .tile .art svg{width:16px;height:16px}
+.grille.reelle .art :is(.m4,.spark){scale:1}
+.caption{font-size:13px;font-weight:510}
+#intention{flex:1;font-size:13px;color:var(--muted);text-wrap:balance;line-height:1.28}
+.lecteur button{min-height:44px}
+.banc{max-height:calc(100dvh - 26px);overflow-y:auto;overscroll-behavior:contain}
+@media(min-width:1240px){
+ .grille{grid-template-columns:repeat(12,minmax(0,1fr))}
+ .tile{min-height:clamp(96px,11.65vh,118px)}
+}
+@media(min-width:951px) and (max-width:1239px){.grille{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:950px){
+ .options{display:grid;grid-template-columns:1fr}
+ .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #echelle{justify-self:stretch;border:1px solid var(--ligne);background:var(--c1)}
+}
+@media(max-width:740px){
+ .caption{font-size:12px}
+ .tile{padding:8px 3px;grid-template-rows:42px auto;min-height:86px}
+ .banc .lecteur{flex-wrap:wrap}
+ #intention{flex:0 0 100%;font-size:12px;text-align:center}
+ body:has(.banc:not([hidden])) main{padding-bottom:260px}
+ html:has(.banc:not([hidden])){scroll-padding-bottom:260px}
+}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){
+ *,*:before,*:after{animation:none!important;transition:none!important}
+}
+</style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNsYXNzPSJtYWtpLWlyaXMiIHZpZXdCb3g9IjUgNS41IDE4IDE4IiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsPSIjMTUxNjFhIiBkPSJNNyA5LjVoMXYxaC0xek03IDEwLjVoMnYxaC0yek0xNSAxMC41aDF2MWgtMXpNNyAxMS41aDN2MWgtM3pNMTQgMTEuNWgydjFoLTJ6TTcgMTIuNWg5djFoLTl6TTcgMTMuNWgxMHYxaC0xMHpNNiAxNC41aDN2MWgtM3pNMTEgMTQuNWgzdjFoLTN6TTE2IDE0LjVoMXYxaC0xek02IDE1LjVoM3YxaC0zek0xMSAxNS41aDN2MWgtM3pNMTYgMTUuNWgxdjFoLTF6TTYgMTYuNWgxMXYxaC0xMXpNNyAxNy41aDEzdjFoLTEzeiIvPjxwYXRoIGZpbGw9IiMxMjQ3YWQiIGQ9Ik0xOSAxNS41aDJ2MWgtMnpNMTggMTYuNWgzdjFoLTN6TTggMTguNWgxMXYxaC0xMXpNOCAxOS41aDl2MWgtOXpNOCAyMC41aDl2MWgtOXoiLz48cGF0aCBjbGFzcz0iaXItZXRvaWxlIiBmaWxsPSIjMTQ1ZmVjIiBkPSJNMTkgNi41aDF2MWgtMXpNMTggNy41aDN2MWgtM3pNMTcgOC41aDV2MWgtNXpNMTggOS41aDN2MWgtM3pNMTkgMTAuNWgxdjFoLTF6Ii8+PHN0eWxlPkBtZWRpYShwcmVmZXJzLWNvbG9yLXNjaGVtZTpkYXJrKXtwYXRoOmZpcnN0LW9mLXR5cGV7ZmlsbDojZjhmOGY5fXBhdGg6bnRoLW9mLXR5cGUoMil7ZmlsbDojYTljYmZlfS5pci1ldG9pbGV7ZmlsbDojNjY5ZmZmfX08L3N0eWxlPjwvc3ZnPg=="></head>
+<body>
+<div class="top"><div>
+<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" class="maki-iris" viewBox="5 5.5 18 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#181815" d="M7 9.5h1v1h-1zM7 10.5h2v1h-2zM15 10.5h1v1h-1zM7 11.5h3v1h-3zM14 11.5h2v1h-2zM7 12.5h9v1h-9zM7 13.5h10v1h-10zM6 14.5h3v1h-3zM11 14.5h3v1h-3zM16 14.5h1v1h-1zM6 15.5h3v1h-3zM11 15.5h3v1h-3zM16 15.5h1v1h-1zM6 16.5h11v1h-11zM7 17.5h13v1h-13z"></path><path fill="#565650" d="M19 15.5h2v1h-2zM18 16.5h3v1h-3zM8 18.5h11v1h-11zM8 19.5h9v1h-9zM8 20.5h9v1h-9z"></path><path class="ir-oeil" fill="#181815" d="M14 14.5h2v1h-2z"></path><path class="ir-etoile" fill="currentColor" d="M19 6.5h1v1h-1zM18 7.5h3v1h-3zM17 8.5h5v1h-5zM18 9.5h3v1h-3zM19 10.5h1v1h-1z"></path></svg>pelote<span>Motion lab</span></div>
+<button type="button" class="theme" id="fond" aria-pressed="false" aria-label="Dark background"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v1H7v2H5v6h2v2h5v-2h2V8h1v4h-2v2H6v-1H4v-2H2V5h2V3h3z"/></svg><span>Dark background</span></button>
+</div></div>
+<main id="m">
+<div class="title">
+<div><h1>60 icons in motion</h1><p>Pick a drawing to replay it, or step through it frame by frame.</p></div>
+<div class="controls">
+<button class="action" id="slow" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v12H1zM5 2h2v12H5zM9 2l6 6-6 6z"/></svg>Slow motion</button>
+<button class="action play" id="play" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1v14l11-7z"/></svg><span>Animate all</span></button>
+</div>
+</div>
+<p id="motionHint" hidden>Motion is reduced on this device. Select a drawing to see its active state.</p>
+<div class="catalogue">
+<div class="options">
+<div class="filters" role="group" aria-label="Icon families"><button type="button" data-filter="All" aria-pressed="true">All<small>60</small></button><button type="button" data-filter="Navigation" aria-pressed="false">Navigation<small>10</small></button><button type="button" data-filter="Projects" aria-pressed="false">Projects<small>13</small></button><button type="button" data-filter="Actions" aria-pressed="false">Actions<small>21</small></button><button type="button" data-filter="Models" aria-pressed="false">Models<small>12</small></button><button type="button" data-filter="Signals" aria-pressed="false">Signals<small>4</small></button></div>
+<button id="echelle" class="theme" type="button" aria-pressed="false" aria-label="Actual size"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3zM6 6h4v4H6z"/></svg>Actual size</button>
+</div>
+<div class="grille" role="group" aria-label="Icons, use the arrow keys to move"><button type="button" class="tile" data-id="maki" data-family="Signals" data-intention="Le regard précède l’étoile." aria-label="Animate Maki"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" class="maki-iris" viewBox="5 5.5 18 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#181815" d="M7 9.5h1v1h-1zM7 10.5h2v1h-2zM15 10.5h1v1h-1zM7 11.5h3v1h-3zM14 11.5h2v1h-2zM7 12.5h9v1h-9zM7 13.5h10v1h-10zM6 14.5h3v1h-3zM11 14.5h3v1h-3zM16 14.5h1v1h-1zM6 15.5h3v1h-3zM11 15.5h3v1h-3zM16 15.5h1v1h-1zM6 16.5h11v1h-11zM7 17.5h13v1h-13z"></path><path fill="#565650" d="M19 15.5h2v1h-2zM18 16.5h3v1h-3zM8 18.5h11v1h-11zM8 19.5h9v1h-9zM8 20.5h9v1h-9z"></path><path class="ir-oeil" fill="#181815" d="M14 14.5h2v1h-2z"></path><path class="ir-etoile" fill="currentColor" d="M19 6.5h1v1h-1zM18 7.5h3v1h-3zM17 8.5h5v1h-5zM18 9.5h3v1h-3zM19 10.5h1v1h-1z"></path></svg></span><span class="caption">Maki</span></button>
+<button type="button" class="tile" data-id="jour" data-family="Navigation" data-intention="La porte s’ouvre sur le seuil." aria-label="Animate Home"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="jour" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h2v1H7zM6 2h4v1H6zM5 3h2v1H5zM9 3h2v1H9zM4 4h2v1H4zM10 4h2v1H10zM3 5h2v1H3zM11 5h2v1H11zM2 6h2v1H2zM12 6h2v1H12zM1 7h2v1H1zM13 7h2v1H13zM2 8h1v1H2zM13 8h1v1H13zM2 9h1v1H2zM6 9h4v1H6zM13 9h1v1H13zM2 10h1v1H2zM6 10h4v1H6zM13 10h1v1H13zM2 11h1v1H2zM6 11h4v1H6zM13 11h1v1H13zM2 12h1v1H2zM6 12h4v1H6zM13 12h1v1H13zM2 13h12v1H2z"/><path class="accent-px" d="M6 9h4v1H6zM6 10h4v1H6zM6 11h4v1H6zM6 12h4v1H6z"/></svg></span><span class="caption">Home</span></button>
+<button type="button" class="tile" data-id="travaux" data-family="Navigation" data-intention="Les lignes se décalent en cascade." aria-label="Animate Work"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="travaux" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h2v1H2zM1 3h4v1H1zM7 3h8v1H7zM2 4h2v1H2zM7 4h8v1H7zM2 6h2v1H2zM1 7h4v1H1zM7 7h8v1H7zM2 8h2v1H2zM7 8h8v1H7zM2 10h2v1H2zM1 11h4v1H1zM7 11h6v1H7zM2 12h2v1H2zM7 12h6v1H7z"/><path class="accent-px" d="M2 2h2v1H2zM1 3h4v1H1zM2 4h2v1H2z"/></svg></span><span class="caption">Work</span></button>
+<button type="button" class="tile" data-id="projets" data-family="Navigation" data-intention="La case active gagne de la place." aria-label="Animate Projects"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="projets" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h4v1H2zM10 1h4v1H10zM1 2h1v1H1zM6 2h1v1H6zM9 2h6v1H9zM1 3h1v1H1zM6 3h1v1H6zM9 3h6v1H9zM1 4h1v1H1zM6 4h1v1H6zM9 4h6v1H9zM1 5h1v1H1zM6 5h1v1H6zM9 5h6v1H9zM2 6h4v1H2zM10 6h4v1H10zM2 9h4v1H2zM10 9h4v1H10zM1 10h1v1H1zM6 10h1v1H6zM9 10h1v1H9zM14 10h1v1H14zM1 11h1v1H1zM6 11h1v1H6zM9 11h1v1H9zM14 11h1v1H14zM1 12h1v1H1zM6 12h1v1H6zM9 12h1v1H9zM14 12h1v1H14zM1 13h1v1H1zM6 13h1v1H6zM9 13h1v1H9zM14 13h1v1H14zM2 14h4v1H2zM10 14h4v1H10z"/><path class="accent-px" d="M10 1h4v1H10zM9 2h6v1H9zM9 3h6v1H9zM9 4h6v1H9zM9 5h6v1H9zM10 6h4v1H10z"/></svg></span><span class="caption">Projects</span></button>
+<button type="button" class="tile" data-id="images" data-family="Navigation" data-intention="Deux reliefs défilent à des vitesses différentes." aria-label="Animate Media"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="images" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h12v1H2zM1 3h1v1H1zM14 3h1v1H14zM1 4h1v1H1zM4 4h2v1H4zM14 4h1v1H14zM1 5h1v1H1zM4 5h2v1H4zM14 5h1v1H14zM1 6h1v1H1zM10 6h2v1H10zM14 6h1v1H14zM1 7h1v1H1zM9 7h4v1H9zM14 7h1v1H14zM1 8h1v1H1zM5 8h2v1H5zM8 8h2v1H8zM12 8h3v1H12zM1 9h1v1H1zM4 9h5v1H4zM13 9h2v1H13zM1 10h1v1H1zM3 10h2v1H3zM7 10h2v1H7zM14 10h1v1H14zM1 11h3v1H1zM8 11h2v1H8zM14 11h1v1H14zM1 12h1v1H1zM14 12h1v1H14zM2 13h12v1H2z"/><path class="accent-px" d="M4 4h2v1H4zM4 5h2v1H4zM10 6h2v1H10zM9 7h4v1H9zM8 8h2v1H8zM12 8h2v1H12zM8 9h1v1H8zM13 9h1v1H13z"/></svg></span><span class="caption">Media</span></button>
+<button type="button" class="tile" data-id="appareils" data-family="Navigation" data-intention="Une impulsion traverse l’écran." aria-label="Animate Devices"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="appareils" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h12v1H2zM1 3h1v1H1zM14 3h1v1H14zM1 4h1v1H1zM14 4h1v1H14zM1 5h1v1H1zM7 5h2v1H7zM14 5h1v1H14zM1 6h1v1H1zM7 6h2v1H7zM14 6h1v1H14zM1 7h1v1H1zM7 7h2v1H7zM10 7h2v1H10zM14 7h1v1H14zM1 8h1v1H1zM4 8h2v1H4zM7 8h2v1H7zM10 8h2v1H10zM14 8h1v1H14zM1 9h1v1H1zM4 9h2v1H4zM7 9h2v1H7zM10 9h2v1H10zM14 9h1v1H14zM1 10h1v1H1zM14 10h1v1H14zM2 11h12v1H2zM7 12h2v1H7zM4 13h8v1H4z"/><path class="accent-px" d="M7 5h2v1H7zM7 6h2v1H7zM7 7h2v1H7zM10 7h2v1H10zM4 8h2v1H4zM7 8h2v1H7zM10 8h2v1H10zM4 9h2v1H4zM7 9h2v1H7zM10 9h2v1H10z"/></svg></span><span class="caption">Devices</span></button>
+<button type="button" class="tile" data-id="science" data-family="Navigation" data-intention="Une bulle remonte à contre-courant." aria-label="Animate Science"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="science" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v1H5zM6 2h1v1H6zM9 2h1v1H9zM6 3h1v1H6zM9 3h1v1H9zM6 4h1v1H6zM9 4h1v1H9zM6 5h1v1H6zM9 5h1v1H9zM5 6h2v1H5zM9 6h2v1H9zM5 7h1v1H5zM10 7h1v1H10zM4 8h1v1H4zM11 8h1v1H11zM3 9h1v1H3zM8 9h5v1H8zM3 10h10v1H3zM2 11h4v1H2zM8 11h6v1H8zM2 12h4v1H2zM8 12h6v1H8zM1 13h14v1H1zM2 14h12v1H2z"/><path class="accent-px" d="M3 9h1v1H3zM8 9h5v1H8zM3 10h10v1H3zM2 11h4v1H2zM8 11h6v1H8z"/></svg></span><span class="caption">Science</span></button>
+<button type="button" class="tile" data-id="equipe" data-family="Actions" data-intention="Les deux visages se rapprochent." aria-label="Animate Agents"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="equipe" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h3v1H4zM3 3h1v1H3zM7 3h1v1H7zM10 3h3v1H10zM2 4h1v1H2zM8 4h1v1H8zM13 4h1v1H13zM2 5h1v1H2zM8 5h1v1H8zM13 5h1v1H13zM3 6h1v1H3zM7 6h1v1H7zM12 6h1v1H12zM4 7h3v1H4zM10 7h2v1H10zM3 9h5v1H3zM11 9h2v1H11zM2 10h1v1H2zM8 10h1v1H8zM13 10h1v1H13zM1 11h1v1H1zM9 11h1v1H9zM14 11h1v1H14zM1 12h1v1H1zM9 12h1v1H9zM14 12h1v1H14zM1 13h9v1H1zM11 13h4v1H11z"/><path class="accent-px" d="M10 3h3v1H10zM13 4h1v1H13zM13 5h1v1H13zM12 6h1v1H12zM10 7h2v1H10zM11 9h2v1H11zM13 10h1v1H13zM14 11h1v1H14zM14 12h1v1H14zM11 13h4v1H11z"/></svg></span><span class="caption">Agents</span></button>
+<button type="button" class="tile" data-id="sablier" data-family="Signals" data-intention="Le sable passe par le col." aria-label="Animate Hourglass"><span class="art" aria-hidden="true"><i class="m4 m-attend"></i></span><span class="caption">Hourglass</span></button>
+<button type="button" class="tile" data-id="reglages" data-family="Projects" data-intention="La roue se cale sur le cran." aria-label="Animate Backstage"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="reglages" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2 2h2v1H2zM12 2h2v1H12zM2 3h4v1H2zM10 3h4v1H10zM3 4h3v1H3zM10 4h3v1H10zM3 5h3v1H3zM10 5h3v1H10zM1 6h4v1H1zM11 6h4v1H11zM0 7h5v1H0zM11 7h5v1H11zM0 8h5v1H0zM11 8h5v1H11zM1 9h4v1H1zM11 9h4v1H11zM3 10h3v1H3zM10 10h3v1H10zM3 11h3v1H3zM10 11h3v1H10zM2 12h4v1H2zM10 12h4v1H10zM2 13h2v1H2zM12 13h2v1H12z"/><path class="accent-px" fill="currentColor" d="M7 0h2v1H7zM6 1h4v1H6zM6 2h4v1H6zM6 3h4v1H6zM6 4h4v1H6zM6 11h4v1H6zM6 12h4v1H6zM6 13h4v1H6zM6 14h4v1H6zM7 15h2v1H7z"/></svg></span><span class="caption">Backstage</span></button>
+<button type="button" class="tile" data-id="agenda" data-family="Navigation" data-intention="La page se lève par le coin." aria-label="Animate Calendar"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="agenda" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h2v1H4zM10 1h2v1H10zM4 2h2v1H4zM10 2h2v1H10zM2 3h12v1H2zM1 4h1v1H1zM4 4h2v1H4zM10 4h2v1H10zM14 4h1v1H14zM1 5h1v1H1zM14 5h1v1H14zM1 6h14v1H1zM1 7h1v1H1zM14 7h1v1H14zM1 8h1v1H1zM4 8h2v1H4zM7 8h2v1H7zM10 8h2v1H10zM14 8h1v1H14zM1 9h1v1H1zM4 9h2v1H4zM7 9h2v1H7zM10 9h2v1H10zM14 9h1v1H14zM1 10h1v1H1zM14 10h1v1H14zM1 11h1v1H1zM4 11h2v1H4zM7 11h2v1H7zM14 11h1v1H14zM1 12h1v1H1zM4 12h2v1H4zM7 12h2v1H7zM14 12h1v1H14zM1 13h1v1H1zM14 13h1v1H14zM2 14h12v1H2z"/><path class="accent-px" d="M4 1h2v1H4zM10 1h2v1H10zM4 2h2v1H4zM10 2h2v1H10zM1 8h1v1H1zM4 8h2v1H4zM1 9h1v1H1zM4 9h2v1H4z"/></svg></span><span class="caption">Calendar</span></button>
+<button type="button" class="tile" data-id="carnet" data-family="Navigation" data-intention="Le curseur passe à la ligne." aria-label="Animate Notes"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="carnet" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h11v1H3zM3 2h1v1H3zM13 2h1v1H13zM1 3h4v1H1zM13 3h1v1H13zM3 4h1v1H3zM6 4h5v1H6zM13 4h1v1H13zM3 5h1v1H3zM6 5h5v1H6zM13 5h1v1H13zM1 6h4v1H1zM13 6h1v1H13zM3 7h1v1H3zM6 7h3v1H6zM13 7h1v1H13zM3 8h1v1H3zM13 8h1v1H13zM1 9h4v1H1zM13 9h1v1H13zM3 10h1v1H3zM13 10h1v1H13zM3 11h1v1H3zM13 11h1v1H13zM1 12h4v1H1zM13 12h1v1H13zM3 13h1v1H3zM13 13h1v1H13zM3 14h11v1H3z"/><path class="accent-px" d="M6 1h8v1H6zM13 2h1v1H13zM13 3h1v1H13zM6 4h5v1H6zM13 4h1v1H13zM6 5h5v1H6zM13 5h1v1H13zM13 6h1v1H13zM6 7h3v1H6zM13 7h1v1H13zM13 8h1v1H13z"/></svg></span><span class="caption">Notes</span></button>
+<button type="button" class="tile" data-id="journal" data-family="Navigation" data-intention="Les aiguilles rattrapent la flèche." aria-label="Animate Messages"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="journal" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M6 1h5v1H6zM4 2h2v1H4zM11 2h2v1H11zM1 3h1v1H1zM3 3h1v1H3zM13 3h1v1H13zM1 4h2v1H1zM14 4h1v1H14zM1 5h2v1H1zM7 5h2v1H7zM14 5h1v1H14zM1 6h5v1H1zM7 6h2v1H7zM14 6h1v1H14zM7 7h2v1H7zM14 7h1v1H14zM7 8h3v1H7zM14 8h1v1H14zM9 9h2v1H9zM14 9h1v1H14zM10 10h1v1H10zM14 10h1v1H14zM2 11h1v1H2zM14 11h1v1H14zM3 12h1v1H3zM13 12h1v1H13zM4 13h2v1H4zM11 13h2v1H11zM6 14h5v1H6z"/><path class="accent-px" d="M7 5h2v1H7zM7 6h2v1H7zM7 7h2v1H7zM7 8h3v1H7zM9 9h2v1H9zM10 10h1v1H10z"/></svg></span><span class="caption">Messages</span></button>
+<button type="button" class="tile" data-id="loupe" data-family="Navigation" data-intention="Le cadre se resserre sur le détail." aria-label="Animate Search"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="loupe" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h5v1H4zM3 2h2v1H3zM8 2h2v1H8zM2 3h2v1H2zM9 3h2v1H9zM1 4h2v1H1zM10 4h2v1H10zM1 5h1v1H1zM11 5h1v1H11zM1 6h1v1H1zM11 6h1v1H11zM1 7h1v1H1zM11 7h1v1H11zM1 8h2v1H1zM10 8h2v1H10zM2 9h2v1H2zM9 9h2v1H9zM3 10h2v1H3zM8 10h4v1H8zM4 11h5v1H4zM10 11h3v1H10zM11 12h3v1H11zM12 13h3v1H12zM13 14h2v1H13z"/></svg></span><span class="caption">Search</span></button>
+<button type="button" class="tile" data-id="atlas" data-family="Projects" data-intention="La pointe rejoint la diagonale." aria-label="Animate Atlas"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="atlas" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 1h2v1H7zM6 2h4v1H6zM6 3h4v1H6zM5 4h6v1H5zM5 5h6v1H5zM4 6h3v1H4zM9 6h3v1H9zM4 7h3v1H4zM9 7h3v1H9zM3 8h3v1H3zM10 8h3v1H10zM3 9h3v1H3zM10 9h3v1H10zM2 10h3v1H2zM11 10h3v1H11zM2 11h3v1H2zM11 11h3v1H11zM1 12h3v1H1zM12 12h3v1H12zM1 13h3v1H1zM12 13h3v1H12zM0 14h3v1H0zM13 14h3v1H13z"/><path class="accent-px" fill="currentColor" d="M8 10h1v1H8zM7 11h2v1H7zM6 12h3v1H6zM5 13h3v1H5zM5 14h2v1H5z"/></svg></span><span class="caption">Atlas</span></button>
+<button type="button" class="tile" data-id="ondes" data-family="Projects" data-intention="L’onde part du centre." aria-label="Animate Noise survey"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="ondes" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M10 2h2v1H10zM3 3h2v1H3zM10 3h2v1H10zM3 4h2v1H3zM10 4h2v1H10zM3 5h2v1H3zM10 5h2v1H10zM13 5h2v1H13zM0 6h2v1H0zM3 6h2v1H3zM10 6h2v1H10zM13 6h2v1H13zM0 7h2v1H0zM3 7h2v1H3zM10 7h2v1H10zM13 7h2v1H13zM0 8h2v1H0zM3 8h2v1H3zM10 8h2v1H10zM13 8h2v1H13zM0 9h2v1H0zM3 9h2v1H3zM10 9h2v1H10zM13 9h2v1H13zM3 10h2v1H3zM10 10h2v1H10zM13 10h2v1H13zM3 11h2v1H3zM10 11h2v1H10zM3 12h2v1H3zM10 12h2v1H10zM10 13h2v1H10z"/><path class="accent-px" fill="currentColor" d="M6 0h3v1H6zM6 1h3v1H6zM6 2h3v1H6zM6 3h3v1H6zM6 4h3v1H6zM6 5h3v1H6zM6 6h3v1H6zM6 7h3v1H6zM6 8h3v1H6zM6 9h3v1H6zM6 10h3v1H6zM6 11h3v1H6zM6 12h3v1H6zM6 13h3v1H6zM6 14h3v1H6zM6 15h3v1H6z"/></svg></span><span class="caption">Noise survey</span></button>
+<button type="button" class="tile" data-id="clap" data-family="Projects" data-intention="Le clap frappe et rebondit." aria-label="Animate Short film"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="clap" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 5h2v1H1zM1 6h2v1H1zM1 7h14v1H1zM1 8h14v1H1zM1 9h5v1H1zM8 9h7v1H8zM1 10h5v1H1zM10 10h5v1H10zM1 11h5v1H1zM11 11h4v1H11zM1 12h5v1H1zM10 12h5v1H10zM1 13h5v1H1zM8 13h7v1H8zM1 14h14v1H1z"/><path class="accent-px" fill="currentColor" d="M12 1h3v1H12zM9 2h2v1H9zM12 2h3v1H12zM6 3h2v1H6zM9 3h3v1H9zM13 3h2v1H13zM3 4h2v1H3zM6 4h3v1H6zM10 4h2v1H10zM3 5h3v1H3zM7 5h2v1H7zM4 6h2v1H4z"/></svg></span><span class="caption">Short film</span></button>
+<button type="button" class="tile" data-id="vase" data-family="Projects" data-intention="La pression creuse l’argile." aria-label="Animate Potter’s website"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="vase" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 1h8v1H4zM5 2h6v1H5zM5 3h6v1H5zM4 4h8v1H4zM3 5h10v1H3zM2 8h12v1H2zM2 11h12v1H2zM3 12h10v1H3zM4 13h8v1H4zM4 14h8v1H4z"/><path class="accent-px" fill="currentColor" d="M4 0h8v1H4zM2 6h2v1H2zM9 6h5v1H9zM2 7h6v1H2zM13 7h1v1H13zM2 9h2v1H2zM9 9h5v1H9zM2 10h6v1H2zM13 10h1v1H13z"/></svg></span><span class="caption">Potter’s website</span></button>
+<button type="button" class="tile" data-id="micro" data-family="Projects" data-intention="La grille suit la vibration." aria-label="Animate Podcast"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="micro" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 4h6v1H5zM2 6h2v1H2zM5 6h6v1H5zM12 6h2v1H12zM2 7h2v1H2zM5 7h6v1H5zM12 7h2v1H12zM2 8h2v1H2zM6 8h4v1H6zM12 8h2v1H12zM2 9h2v1H2zM12 9h2v1H12zM3 10h3v1H3zM10 10h3v1H10zM4 11h8v1H4zM7 12h2v1H7zM7 13h2v1H7z"/><path class="accent-px" fill="currentColor" d="M6 0h4v1H6zM5 1h6v1H5zM5 2h6v1H5zM5 3h2v1H5zM9 3h2v1H9zM5 5h2v1H5zM9 5h2v1H9zM4 14h8v1H4z"/></svg></span><span class="caption">Podcast</span></button>
+<button type="button" class="tile" data-id="appui" data-family="Signals" data-intention="L’éclat se déploie depuis le centre." aria-label="Animate Spark"><span class="art" aria-hidden="true"><i class="spark"></i></span><span class="caption">Spark</span></button>
+<button type="button" class="tile" data-id="claude" data-family="Models" data-intention="Les rayons convergent puis s’ouvrent." aria-label="Animate Claude"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="claude" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#D97757" d="M6 0h2v1H6zM5 1h4v1H5zM13 1h2v1H13zM6 2h3v1H6zM13 2h2v1H13zM6 3h4v1H6zM13 3h2v1H13zM18 3h3v1H18zM7 4h3v1H7zM13 4h2v1H13zM17 4h4v1H17zM2 5h3v1H2zM7 5h4v1H7zM12 5h2v1H12zM16 5h4v1H16zM2 6h4v1H2zM8 6h3v1H8zM12 6h2v1H12zM15 6h4v1H15zM3 7h5v1H3zM9 7h5v1H9zM15 7h4v1H15zM5 8h13v1H5zM6 9h11v1H6zM22 9h1v1H22zM8 10h16v1H8zM0 11h7v1H0zM9 11h13v1H9zM1 12h16v1H1zM9 13h14v1H9zM7 14h9v1H7zM18 14h6v1H18zM5 15h4v1H5zM10 15h7v1H10zM22 15h1v1H22zM4 16h3v1H4zM9 16h2v1H9zM12 16h7v1H12zM3 17h3v1H3zM8 17h2v1H8zM11 17h2v1H11zM14 17h6v1H14zM3 18h1v1H3zM7 18h3v1H7zM11 18h2v1H11zM15 18h2v1H15zM18 18h3v1H18zM7 19h2v1H7zM11 19h2v1H11zM15 19h3v1H15zM20 19h1v1H20zM6 20h2v1H6zM11 20h2v1H11zM16 20h3v1H16zM5 21h2v1H5zM11 21h2v1H11zM17 21h2v1H17zM10 22h3v1H10zM11 23h1v1H11z"/></svg></span><span class="caption">Claude</span></button>
+<button type="button" class="tile" data-id="gpt" data-family="Models" data-intention="Le reflet suit les six brins." aria-label="Animate GPT"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="gpt" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 0h6v1H7zM6 1h12v1H6zM5 2h2v1H5zM12 2h8v1H12zM5 3h1v1H5zM11 3h3v1H11zM18 3h3v1H18zM4 4h2v1H4zM9 4h3v1H9zM20 4h2v1H20zM2 5h4v1H2zM8 5h3v1H8zM14 5h3v1H14zM20 5h2v1H20zM1 6h5v1H1zM8 6h1v1H8zM13 6h6v1H13zM20 6h2v1H20zM1 7h2v1H1zM4 7h2v1H4zM8 7h1v1H8zM11 7h3v1H11zM17 7h5v1H17zM0 8h2v1H0zM4 8h2v1H4zM8 8h7v1H8zM19 8h3v1H19zM0 9h2v1H0zM4 9h2v1H4zM8 9h3v1H8zM13 9h4v1H13zM20 9h3v1H20zM0 10h2v1H0zM4 10h2v1H4zM8 10h1v1H8zM15 10h3v1H15zM21 10h2v1H21zM0 11h2v1H0zM4 11h2v1H4zM8 11h1v1H8zM15 11h5v1H15zM22 11h2v1H22zM0 12h2v1H0zM4 12h5v1H4zM15 12h1v1H15zM18 12h2v1H18zM22 12h2v1H22zM1 13h2v1H1zM6 13h4v1H6zM14 13h2v1H14zM18 13h2v1H18zM22 13h2v1H22zM1 14h3v1H1zM8 14h3v1H8zM13 14h3v1H13zM18 14h2v1H18zM22 14h2v1H22zM2 15h4v1H2zM10 15h6v1H10zM18 15h2v1H18zM22 15h2v1H22zM2 16h1v1H2zM4 16h3v1H4zM9 16h4v1H9zM15 16h1v1H15zM18 16h2v1H18zM21 16h2v1H21zM2 17h2v1H2zM6 17h5v1H6zM15 17h1v1H15zM18 17h4v1H18zM2 18h2v1H2zM8 18h1v1H8zM13 18h3v1H13zM18 18h3v1H18zM2 19h3v1H2zM11 19h4v1H11zM18 19h2v1H18zM3 20h3v1H3zM9 20h4v1H9zM17 20h2v1H17zM4 21h8v1H4zM16 21h3v1H16zM7 22h1v1H7zM10 22h8v1H10zM12 23h4v1H12z"/></svg></span><span class="caption">GPT</span></button>
+<button type="button" class="tile" data-id="gemini" data-family="Models" data-intention="Le reflet change d’axe au centre." aria-label="Animate Gemini"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="gemini" viewBox="0 0 20 20" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#F94543" d="M9 1h2v1H9zM9 2h2v1H9z"/><path fill="#E64A65" d="M9 3h2v1H9zM8 4h1v1H8z"/><path fill="#CF5085" d="M9 4h2v1H9zM7 5h2v1H7zM7 6h1v1H7z"/><path fill="#A45AAB" d="M11 4h1v1H11zM9 5h2v1H9zM8 6h2v1H8z"/><path fill="#7669D0" d="M11 5h2v1H11zM10 6h2v1H10zM8 7h2v1H8zM8 8h1v1H8z"/><path fill="#C18465" d="M6 6h1v1H6zM5 7h2v1H5zM5 8h1v1H5zM5 9h1v1H5zM5 10h1v1H5z"/><path fill="#4285F4" d="M12 6h2v1H12zM10 7h5v1H10zM9 8h7v1H9zM8 9h11v1H8zM9 10h10v1H9zM10 11h6v1H10zM10 12h5v1H10zM11 13h3v1H11zM12 14h1v1H12z"/><path fill="#908295" d="M7 7h1v1H7zM6 8h2v1H6zM6 9h1v1H6z"/><path fill="#E89B31" d="M4 8h1v1H4zM4 9h1v1H4z"/><path fill="#FABC12" d="M1 9h3v1H1zM1 10h3v1H1z"/><path fill="#52A4A2" d="M7 9h1v1H7zM7 10h1v1H7zM7 11h1v1H7zM7 12h1v1H7z"/><path fill="#C4BE21" d="M4 10h1v1H4zM4 11h1v1H4z"/><path fill="#64BB46" d="M6 10h1v1H6zM5 11h2v1H5zM5 12h2v1H5zM6 13h2v1H6z"/><path fill="#318EC8" d="M8 10h1v1H8zM8 11h2v1H8zM9 12h1v1H9zM9 13h2v1H9zM10 14h2v1H10zM11 15h1v1H11z"/><path fill="#149F97" d="M8 12h1v1H8zM8 13h1v1H8zM8 14h2v1H8zM9 15h2v1H9zM10 16h1v1H10z"/><path fill="#08B962" d="M7 14h1v1H7zM8 15h1v1H8zM9 16h1v1H9zM9 17h2v1H9zM9 18h2v1H9z"/></svg></span><span class="caption">Gemini</span></button>
+<button type="button" class="tile" data-id="grok" data-family="Models" data-intention="Une diagonale traverse l’anneau." aria-label="Animate Grok"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="grok" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22 2h1v1H22zM9 3h6v1H9zM21 3h2v1H21zM7 4h10v1H7zM20 4h2v1H20zM6 5h11v1H6zM19 5h2v1H19zM5 6h5v1H5zM18 6h3v1H18zM4 7h4v1H4zM17 7h4v1H17zM4 8h3v1H4zM16 8h5v1H16zM4 9h3v1H4zM15 9h6v1H15zM3 10h3v1H3zM14 10h2v1H14zM18 10h3v1H18zM3 11h3v1H3zM13 11h2v1H13zM19 11h3v1H19zM3 12h3v1H3zM12 12h2v1H12zM19 12h3v1H19zM3 13h3v1H3zM11 13h2v1H11zM19 13h2v1H19zM3 14h3v1H3zM18 14h3v1H18zM4 15h3v1H4zM18 15h3v1H18zM4 16h4v1H4zM17 16h3v1H17zM4 17h3v1H4zM16 17h4v1H16zM4 18h2v1H4zM9 18h3v1H9zM13 18h6v1H13zM3 19h2v1H3zM7 19h11v1H7zM2 20h2v1H2zM8 20h8v1H8zM2 21h1v1H2z"/></svg></span><span class="caption">Grok</span></button>
+<button type="button" class="tile" data-id="mistral" data-family="Models" data-intention="La lumière gravit les deux piliers." aria-label="Animate Mistral"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="mistral" viewBox="0 0 7 7" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#FFD700" d="M1 1h1v1H1zM5 1h1v1H5z"/><path fill="#FFAF00" d="M1 2h2v1H1zM4 2h2v1H4z"/><path fill="#FF8205" d="M1 3h5v1H1z"/><path fill="#FA500F" d="M1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5z"/><path fill="#E10500" d="M0 5h3v1H0zM4 5h3v1H4z"/></svg></span><span class="caption">Mistral</span></button>
+<button type="button" class="tile" data-id="deepseek" data-family="Models" data-intention="Une vague rejoint le museau." aria-label="Animate DeepSeek"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="deepseek" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#4D6BFE" d="M11 3h1v1H11zM16 3h1v1H16zM4 4h8v1H4zM16 4h2v1H16zM3 5h9v1H3zM16 5h3v1H16zM21 5h3v1H21zM2 6h11v1H2zM16 6h8v1H16zM1 7h14v1H1zM17 7h6v1H17zM0 8h16v1H0zM18 8h4v1H18zM0 9h2v1H0zM4 9h13v1H4zM18 9h2v1H18zM0 10h2v1H0zM7 10h6v1H7zM14 10h6v1H14zM0 11h2v1H0zM8 11h6v1H8zM15 11h5v1H15zM0 12h2v1H0zM9 12h5v1H9zM16 12h4v1H16zM0 13h2v1H0zM10 13h9v1H10zM1 14h2v1H1zM11 14h8v1H11zM1 15h3v1H1zM12 15h6v1H12zM2 16h3v1H2zM8 16h2v1H8zM12 16h5v1H12zM2 17h4v1H2zM8 17h3v1H8zM13 17h5v1H13zM3 18h10v1H3zM14 18h5v1H14zM5 19h9v1H5zM7 20h5v1H7z"/></svg></span><span class="caption">DeepSeek</span></button>
+<button type="button" class="tile" data-id="opencode" data-family="Models" data-intention="Deux lignes se lisent en sens inverse." aria-label="Animate OpenCode"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="opencode" viewBox="0 0 12 12" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2 1h8v1H2zM2 2h8v1H2zM2 3h2v1H2zM8 3h2v1H8zM2 4h2v1H2zM8 4h2v1H8zM2 5h2v1H2zM8 5h2v1H8zM2 6h2v1H2zM8 6h2v1H8zM2 7h2v1H2zM8 7h2v1H8zM2 8h2v1H2zM8 8h2v1H8zM2 9h8v1H2zM2 10h8v1H2z"/></svg></span><span class="caption">OpenCode</span></button>
+<button type="button" class="tile" data-id="copilot" data-family="Models" data-intention="Les deux visières clignent en décalé." aria-label="Animate Copilot"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="copilot" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11 2h2v1H11zM7 3h10v1H7zM6 4h12v1H6zM5 5h1v1H5zM10 5h4v1H10zM18 5h1v1H18zM4 6h1v1H4zM10 6h4v1H10zM19 6h1v1H19zM3 7h2v1H3zM10 7h4v1H10zM19 7h2v1H19zM3 8h2v1H3zM10 8h4v1H10zM19 8h2v1H19zM3 9h2v1H3zM10 9h4v1H10zM19 9h2v1H19zM3 10h3v1H3zM9 10h2v1H9zM13 10h2v1H13zM18 10h3v1H18zM1 11h9v1H1zM14 11h9v1H14zM0 12h5v1H0zM19 12h5v1H19zM0 13h5v1H0zM19 13h5v1H19zM0 14h5v1H0zM8 14h2v1H8zM13 14h2v1H13zM19 14h5v1H19zM0 15h5v1H0zM8 15h3v1H8zM13 15h3v1H13zM19 15h5v1H19zM0 16h5v1H0zM8 16h2v1H8zM13 16h2v1H13zM19 16h5v1H19zM1 17h4v1H1zM19 17h4v1H19zM2 18h3v1H2zM19 18h3v1H19zM4 19h4v1H4zM16 19h4v1H16zM6 20h12v1H6zM11 21h2v1H11z"/></svg></span><span class="caption">Copilot</span></button>
+<button type="button" class="tile" data-id="openrouter" data-family="Models" data-intention="La lumière bifurque au croisement." aria-label="Animate OpenRouter"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="openrouter" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 4h16v1H5zM3 5h19v1H3zM2 6h21v1H2zM1 7h6v1H1zM10 7h14v1H10zM1 8h4v1H1zM12 8h12v1H12zM0 9h4v1H0zM13 9h11v1H13zM0 10h4v1H0zM13 10h11v1H13zM0 11h4v1H0zM13 11h10v1H13zM0 12h3v1H0zM13 12h9v1H13zM0 13h4v1H0zM13 13h8v1H13zM0 14h4v1H0zM13 14h6v1H13zM1 15h4v1H1zM12 15h8v1H12zM1 16h5v1H1zM11 16h10v1H11zM2 17h20v1H2zM3 18h20v1H3zM4 19h20v1H4zM6 20h18v1H6z"/></svg></span><span class="caption">OpenRouter</span></button>
+<button type="button" class="tile" data-id="cursor" data-family="Models" data-intention="Le reflet passe d’une face à l’autre." aria-label="Animate Cursor"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="cursor" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11 0h2v1H11zM9 1h6v1H9zM7 2h10v1H7zM6 3h12v1H6zM4 4h16v1H4zM2 5h20v1H2zM1 6h2v1H1zM21 6h2v1H21zM1 7h3v1H1zM21 7h2v1H21zM1 8h5v1H1zM20 8h3v1H20zM1 9h7v1H1zM20 9h3v1H20zM1 10h9v1H1zM19 10h4v1H19zM1 11h10v1H1zM19 11h4v1H19zM1 12h11v1H1zM18 12h5v1H18zM1 13h11v1H1zM18 13h5v1H18zM1 14h11v1H1zM17 14h6v1H17zM1 15h11v1H1zM16 15h7v1H16zM1 16h11v1H1zM16 16h7v1H16zM1 17h11v1H1zM15 17h8v1H15zM2 18h10v1H2zM15 18h7v1H15zM4 19h8v1H4zM14 19h6v1H14zM6 20h6v1H6zM14 20h4v1H14zM7 21h5v1H7zM13 21h4v1H13zM9 22h6v1H9zM11 23h2v1H11z"/></svg></span><span class="caption">Cursor</span></button>
+<button type="button" class="tile" data-id="perplexity" data-family="Models" data-intention="Les deux volets se déplient." aria-label="Animate Perplexity"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="perplexity" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#22B8CD" d="M4 0h1v1H4zM11 0h2v1H11zM19 0h1v1H19zM4 1h2v1H4zM11 1h2v1H11zM18 1h2v1H18zM4 2h3v1H4zM11 2h2v1H11zM17 2h3v1H17zM4 3h4v1H4zM11 3h2v1H11zM16 3h2v1H16zM19 3h1v1H19zM4 4h2v1H4zM8 4h1v1H8zM11 4h2v1H11zM15 4h2v1H15zM19 4h1v1H19zM4 5h2v1H4zM9 5h1v1H9zM11 5h2v1H11zM14 5h2v1H14zM19 5h1v1H19zM4 6h2v1H4zM10 6h4v1H10zM19 6h1v1H19zM1 7h21v1H1zM1 8h2v1H1zM10 8h4v1H10zM21 8h2v1H21zM1 9h2v1H1zM9 9h6v1H9zM21 9h2v1H21zM1 10h2v1H1zM8 10h2v1H8zM11 10h2v1H11zM14 10h2v1H14zM21 10h2v1H21zM1 11h2v1H1zM7 11h2v1H7zM11 11h2v1H11zM15 11h2v1H15zM21 11h2v1H21zM1 12h2v1H1zM6 12h2v1H6zM11 12h2v1H11zM16 12h2v1H16zM21 12h2v1H21zM1 13h2v1H1zM5 13h2v1H5zM11 13h2v1H11zM17 13h2v1H17zM21 13h2v1H21zM1 14h2v1H1zM4 14h2v1H4zM11 14h2v1H11zM18 14h2v1H18zM21 14h2v1H21zM1 15h2v1H1zM4 15h2v1H4zM11 15h2v1H11zM18 15h2v1H18zM21 15h2v1H21zM1 16h5v1H1zM11 16h2v1H11zM18 16h5v1H18zM2 17h4v1H2zM10 17h4v1H10zM18 17h4v1H18zM4 18h2v1H4zM9 18h6v1H9zM18 18h2v1H18zM4 19h2v1H4zM8 19h2v1H8zM11 19h2v1H11zM14 19h2v1H14zM18 19h2v1H18zM4 20h2v1H4zM7 20h1v1H7zM11 20h2v1H11zM15 20h2v1H15zM18 20h2v1H18zM4 21h3v1H4zM11 21h2v1H11zM17 21h3v1H17zM4 22h2v1H4zM11 22h2v1H11zM18 22h2v1H18zM4 23h1v1H4zM11 23h2v1H11zM19 23h1v1H19z"/></svg></span><span class="caption">Perplexity</span></button>
+<button type="button" class="tile" data-id="qwen" data-family="Models" data-intention="Trois plis tournent en décalé." aria-label="Animate Qwen"><span class="art" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" data-pixel="qwen" viewBox="0 0 24 24" stroke="none" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#082DFF" d="M9 0h4v1H9zM8 1h5v1H8zM8 2h6v1H8zM7 3h14v1H7zM6 4h16v1H6zM6 5h16v1H6zM2 6h3v1H2zM6 6h16v1H6zM1 7h4v1H1zM7 7h14v1H7zM0 8h6v1H0zM8 8h12v1H8zM0 9h7v1H0zM0 10h7v1H0zM17 10h4v1H17zM1 11h7v1H1zM16 11h6v1H16zM2 12h6v1H2zM16 12h6v1H16zM2 13h7v1H2zM15 13h8v1H15zM3 14h6v1H3zM15 14h8v1H15zM3 15h7v1H3zM14 15h10v1H14zM2 16h9v1H2zM13 16h10v1H13zM2 17h9v1H2zM13 17h10v1H13zM2 18h9v1H2zM12 18h7v1H12zM2 19h8v1H2zM12 19h6v1H12zM4 20h5v1H4zM11 20h7v1H11zM11 21h6v1H11zM11 22h6v1H11zM12 23h4v1H12z"/></svg></span><span class="caption">Qwen</span></button>
+<button type="button" class="tile" data-id="carte" data-family="Projects" data-intention="Les plis se défont un à un." aria-label="Animate Map"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="carte" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 1h1v1H4zM10 1h2v1H10zM2 2h3v1H2zM10 2h4v1H10zM1 3h4v1H1zM10 3h5v1H10zM1 4h4v1H1zM10 4h5v1H10zM1 5h4v1H1zM10 5h5v1H10zM1 6h4v1H1zM10 6h5v1H10zM1 7h4v1H1zM10 7h5v1H10zM1 8h4v1H1zM10 8h5v1H10zM1 9h4v1H1zM10 9h5v1H10zM1 10h4v1H1zM10 10h5v1H10zM1 11h4v1H1zM10 11h5v1H10zM1 12h2v1H1zM10 12h1v1H10zM1 13h1v1H1z"/><path class="accent-px" fill="currentColor" d="M6 2h1v1H6zM6 3h3v1H6zM6 4h3v1H6zM6 5h3v1H6zM6 6h3v1H6zM6 7h3v1H6zM6 8h3v1H6zM6 9h3v1H6zM6 10h3v1H6zM6 11h3v1H6zM6 12h3v1H6zM8 13h1v1H8z"/></svg></span><span class="caption">Map</span></button>
+<button type="button" class="tile" data-id="livre" data-family="Projects" data-intention="La reliure soulève les pages." aria-label="Animate Book"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="livre" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 2h4v1H1zM1 3h6v1H1zM1 4h6v1H1zM1 5h1v1H1zM5 5h2v1H5zM1 6h6v1H1zM1 7h1v1H1zM5 7h2v1H5zM1 8h6v1H1zM1 9h6v1H1zM1 10h6v1H1zM9 10h6v1H9zM1 11h6v1H1zM9 11h6v1H9zM1 12h5v1H1zM10 12h5v1H10zM5 13h6v1H5z"/><path class="accent-px" fill="currentColor" d="M11 2h4v1H11zM9 3h6v1H9zM9 4h6v1H9zM9 5h2v1H9zM14 5h1v1H14zM9 6h6v1H9zM9 7h2v1H9zM14 7h1v1H14zM9 8h6v1H9zM9 9h6v1H9z"/></svg></span><span class="caption">Book</span></button>
+<button type="button" class="tile" data-id="montagne" data-family="Projects" data-intention="La neige dévale le versant." aria-label="Animate Mountain"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="montagne" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 4h2v1H5zM5 5h2v1H5zM4 6h4v1H4zM3 7h6v1H3zM12 7h1v1H12zM3 8h2v1H3zM7 8h2v1H7zM11 8h3v1H11zM2 9h2v1H2zM8 9h6v1H8zM2 10h3v1H2zM7 10h8v1H7zM1 11h14v1H1zM1 12h15v1H1zM0 13h16v1H0z"/><path class="accent-px" fill="currentColor" d="M11 2h3v1H11zM10 3h5v1H10zM10 4h5v1H10zM11 5h3v1H11z"/></svg></span><span class="caption">Mountain</span></button>
+<button type="button" class="tile" data-id="cube" data-family="Projects" data-intention="L’arête pivote entre deux faces." aria-label="Animate Cube"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="cube" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 6h2v1H1zM13 6h2v1H13zM1 7h4v1H1zM11 7h4v1H11zM1 8h6v1H1zM9 8h6v1H9zM1 9h6v1H1zM9 9h6v1H9zM1 10h6v1H1zM9 10h6v1H9zM1 11h6v1H1zM9 11h6v1H9zM1 12h6v1H1zM9 12h6v1H9zM3 13h4v1H3zM9 13h4v1H9zM5 14h2v1H5zM9 14h2v1H9z"/><path class="accent-px" fill="currentColor" d="M7 1h2v1H7zM5 2h6v1H5zM3 3h10v1H3zM1 4h14v1H1zM3 5h10v1H3zM5 6h6v1H5zM7 7h2v1H7z"/></svg></span><span class="caption">Cube</span></button>
+<button type="button" class="tile" data-id="soleil" data-family="Projects" data-intention="Le disque absorbe les rayons." aria-label="Animate Sun"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="soleil" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 4h4v1H6zM5 5h6v1H5zM4 6h8v1H4zM4 7h8v1H4zM4 8h8v1H4zM4 9h8v1H4zM5 10h6v1H5zM6 11h4v1H6z"/><path class="accent-px" fill="currentColor" d="M7 1h2v1H7zM2 2h2v1H2zM7 2h2v1H7zM12 2h2v1H12zM2 3h2v1H2zM12 3h2v1H12zM0 7h2v1H0zM14 7h2v1H14zM0 8h2v1H0zM14 8h2v1H14zM2 12h2v1H2zM12 12h2v1H12zM2 13h2v1H2zM7 13h2v1H7zM12 13h2v1H12zM7 14h2v1H7z"/></svg></span><span class="caption">Sun</span></button>
+<button type="button" class="tile" data-id="feuille" data-family="Projects" data-intention="Le bord se déroule le long de la nervure." aria-label="Animate Leaf"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="feuille" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M13 0h1v1H13zM10 1h3v1H10zM7 2h5v1H7zM5 3h6v1H5zM4 4h6v1H4zM3 5h6v1H3zM3 6h5v1H3zM2 7h5v1H2zM2 8h4v1H2zM2 9h3v1H2zM3 10h1v1H3z"/><path class="accent-px" fill="currentColor" d="M14 0h1v1H14zM13 1h2v1H13zM12 2h3v1H12zM11 3h4v1H11zM10 4h1v1H10zM13 4h2v1H13zM9 5h1v1H9zM12 5h3v1H12zM8 6h1v1H8zM11 6h4v1H11zM7 7h1v1H7zM10 7h4v1H10zM6 8h1v1H6zM9 8h5v1H9zM5 9h1v1H5zM8 9h5v1H8zM4 10h1v1H4zM7 10h5v1H7zM4 11h1v1H4zM6 11h4v1H6zM3 12h2v1H3zM6 12h2v1H6zM2 13h2v1H2zM1 14h2v1H1z"/></svg></span><span class="caption">Leaf</span></button>
+<button type="button" class="tile" data-id="dossier" data-family="Projects" data-intention="Le rabat découvre les intercalaires." aria-label="Animate Folder"><span class="art" aria-hidden="true"><svg class="encre-signe" data-pixel="dossier" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 6h2v1H1zM1 7h15v1H1zM1 8h15v1H1zM1 9h14v1H1zM1 10h14v1H1zM1 11h13v1H1zM1 12h13v1H1zM1 13h13v1H1z"/><path class="accent-px" fill="currentColor" d="M1 2h5v1H1zM1 3h6v1H1zM1 4h14v1H1zM1 5h14v1H1z"/></svg></span><span class="caption">Folder</span></button>
+<button type="button" class="tile" data-id="oui" data-family="Actions" data-intention="Le trait remonte après le coude." aria-label="Animate Confirm"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="oui" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M13 3h2v1H13zM12 4h3v1H12zM11 5h3v1H11zM10 6h3v1H10zM1 7h2v1H1zM9 7h3v1H9zM1 8h3v1H1zM8 8h3v1H8zM2 9h3v1H2zM7 9h3v1H7zM3 10h6v1H3zM4 11h4v1H4zM5 12h2v1H5z"/></svg></span><span class="caption">Confirm</span></button>
+<button type="button" class="tile" data-id="croix" data-family="Actions" data-intention="Les diagonales se ferment en ciseaux." aria-label="Animate Close"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="croix" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h2v1H2zM12 2h2v1H12zM3 3h2v1H3zM11 3h2v1H11zM4 4h2v1H4zM10 4h2v1H10zM5 5h2v1H5zM9 5h2v1H9zM6 6h4v1H6zM7 7h2v1H7zM7 8h2v1H7zM6 9h4v1H6zM5 10h2v1H5zM9 10h2v1H9zM4 11h2v1H4zM10 11h2v1H10zM3 12h2v1H3zM11 12h2v1H11zM2 13h2v1H2zM12 13h2v1H12z"/></svg></span><span class="caption">Close</span></button>
+<button type="button" class="tile" data-id="ecrire" data-family="Actions" data-intention="Trois frappes étirent la bulle." aria-label="Animate Compose"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="ecrire" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h10v1H3zM2 2h1v1H2zM13 2h1v1H13zM1 3h1v1H1zM14 3h1v1H14zM1 4h1v1H1zM14 4h1v1H14zM1 5h1v1H1zM14 5h1v1H14zM1 6h1v1H1zM4 6h2v1H4zM7 6h2v1H7zM10 6h2v1H10zM14 6h1v1H14zM1 7h1v1H1zM4 7h2v1H4zM7 7h2v1H7zM10 7h2v1H10zM14 7h1v1H14zM1 8h1v1H1zM14 8h1v1H14zM1 9h1v1H1zM14 9h1v1H14zM2 10h1v1H2zM13 10h1v1H13zM3 11h1v1H3zM7 11h6v1H7zM3 12h1v1H3zM5 12h2v1H5zM3 13h2v1H3z"/></svg></span><span class="caption">Compose</span></button>
+<button type="button" class="tile" data-id="texte" data-family="Actions" data-intention="Le coin de la page se déplie." aria-label="Animate Document"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="texte" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h7v1H3zM2 2h1v1H2zM9 2h2v1H9zM2 3h1v1H2zM9 3h1v1H9zM11 3h1v1H11zM2 4h1v1H2zM9 4h1v1H9zM12 4h1v1H12zM2 5h1v1H2zM9 5h5v1H9zM2 6h1v1H2zM13 6h1v1H13zM2 7h1v1H2zM13 7h1v1H13zM2 8h1v1H2zM4 8h8v1H4zM13 8h1v1H13zM2 9h1v1H2zM13 9h1v1H13zM2 10h1v1H2zM4 10h8v1H4zM13 10h1v1H13zM2 11h1v1H2zM13 11h1v1H13zM2 12h1v1H2zM4 12h5v1H4zM13 12h1v1H13zM2 13h1v1H2zM13 13h1v1H13zM3 14h10v1H3z"/></svg></span><span class="caption">Document</span></button>
+<button type="button" class="tile" data-id="crayon" data-family="Actions" data-intention="La mine s’incline et signe." aria-label="Animate Edit"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="crayon" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M11 1h2v1H11zM10 2h4v1H10zM9 3h5v1H9zM8 4h1v1H8zM10 4h5v1H10zM7 5h3v1H7zM11 5h3v1H11zM6 6h5v1H6zM12 6h1v1H12zM5 7h7v1H5zM4 8h7v1H4zM3 9h7v1H3zM2 10h7v1H2zM2 11h1v1H2zM4 11h4v1H4zM1 12h1v1H1zM5 12h2v1H5zM1 13h1v1H1zM3 13h2v1H3zM1 14h3v1H1z"/></svg></span><span class="caption">Edit</span></button>
+<button type="button" class="tile" data-id="lire" data-family="Actions" data-intention="La pointe entraîne la base." aria-label="Animate Play"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="lire" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h2v1H3zM3 3h3v1H3zM3 4h5v1H3zM3 5h6v1H3zM3 6h8v1H3zM3 7h10v1H3zM3 8h10v1H3zM3 9h8v1H3zM3 10h6v1H3zM3 11h5v1H3zM3 12h3v1H3zM3 13h2v1H3z"/></svg></span><span class="caption">Play</span></button>
+<button type="button" class="tile" data-id="pause" data-family="Actions" data-intention="Les deux barres se verrouillent." aria-label="Animate Pause"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="pause" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h3v1H3zM10 2h3v1H10zM3 3h3v1H3zM10 3h3v1H10zM3 4h3v1H3zM10 4h3v1H10zM3 5h3v1H3zM10 5h3v1H10zM3 6h3v1H3zM10 6h3v1H10zM3 7h3v1H3zM10 7h3v1H10zM3 8h3v1H3zM10 8h3v1H10zM3 9h3v1H3zM10 9h3v1H10zM3 10h3v1H3zM10 10h3v1H10zM3 11h3v1H3zM10 11h3v1H10zM3 12h3v1H3zM10 12h3v1H10zM3 13h3v1H3zM10 13h3v1H10z"/></svg></span><span class="caption">Pause</span></button>
+<button type="button" class="tile" data-id="cloche" data-family="Actions" data-intention="Le battant frappe le bord." aria-label="Animate Notification"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="cloche" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h2v1H7zM6 2h4v1H6zM4 3h2v1H4zM10 3h2v1H10zM3 4h2v1H3zM11 4h2v1H11zM3 5h1v1H3zM12 5h1v1H12zM3 6h1v1H3zM12 6h1v1H12zM3 7h1v1H3zM12 7h1v1H12zM3 8h1v1H3zM12 8h1v1H12zM2 9h2v1H2zM12 9h2v1H12zM1 10h2v1H1zM13 10h2v1H13zM1 11h14v1H1zM6 13h4v1H6zM7 14h2v1H7z"/></svg></span><span class="caption">Notification</span></button>
+<button type="button" class="tile" data-id="son" data-family="Actions" data-intention="La membrane émet deux ondes." aria-label="Animate Sound"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="son" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M7 2h2v1H7zM6 3h3v1H6zM12 3h1v1H12zM5 4h4v1H5zM13 4h1v1H13zM4 5h5v1H4zM14 5h1v1H14zM2 6h7v1H2zM11 6h1v1H11zM14 6h1v1H14zM1 7h8v1H1zM12 7h1v1H12zM14 7h1v1H14zM1 8h8v1H1zM12 8h1v1H12zM14 8h1v1H14zM2 9h7v1H2zM11 9h1v1H11zM14 9h1v1H14zM4 10h5v1H4zM14 10h1v1H14zM5 11h4v1H5zM13 11h1v1H13zM6 12h3v1H6zM12 12h1v1H12zM7 13h2v1H7z"/></svg></span><span class="caption">Sound</span></button>
+<button type="button" class="tile" data-id="joindre" data-family="Actions" data-intention="La boucle coulisse puis se referme." aria-label="Animate Attach"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="joindre" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h4v1H7zM6 2h1v1H6zM11 2h1v1H11zM5 3h1v1H5zM12 3h1v1H12zM5 4h1v1H5zM12 4h1v1H12zM3 5h1v1H3zM5 5h1v1H5zM8 5h2v1H8zM12 5h1v1H12zM3 6h1v1H3zM5 6h1v1H5zM7 6h1v1H7zM10 6h1v1H10zM12 6h1v1H12zM3 7h1v1H3zM5 7h1v1H5zM7 7h1v1H7zM10 7h1v1H10zM12 7h1v1H12zM3 8h1v1H3zM5 8h1v1H5zM7 8h1v1H7zM10 8h1v1H10zM12 8h1v1H12zM3 9h1v1H3zM5 9h1v1H5zM7 9h1v1H7zM10 9h1v1H10zM12 9h1v1H12zM3 10h1v1H3zM6 10h1v1H6zM10 10h1v1H10zM12 10h1v1H12zM3 11h1v1H3zM10 11h1v1H10zM12 11h1v1H12zM3 12h1v1H3zM12 12h1v1H12zM4 13h2v1H4zM10 13h2v1H10zM6 14h4v1H6z"/></svg></span><span class="caption">Attach</span></button>
+<button type="button" class="tile" data-id="depose" data-family="Actions" data-intention="Le bac fléchit sous la flèche." aria-label="Animate Submit"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="depose" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h2v1H7zM7 2h2v1H7zM7 3h2v1H7zM7 4h2v1H7zM3 5h2v1H3zM7 5h2v1H7zM11 5h2v1H11zM4 6h2v1H4zM7 6h2v1H7zM10 6h2v1H10zM5 7h6v1H5zM6 8h4v1H6zM7 9h2v1H7zM1 11h2v1H1zM13 11h2v1H13zM1 12h2v1H1zM13 12h2v1H13zM2 13h12v1H2z"/></svg></span><span class="caption">Submit</span></button>
+<button type="button" class="tile" data-id="attention" data-family="Actions" data-intention="Le point percute la barre." aria-label="Animate Warning"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="attention" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h2v1H7zM6 2h4v1H6zM6 3h1v1H6zM9 3h1v1H9zM5 4h1v1H5zM10 4h1v1H10zM5 5h1v1H5zM7 5h2v1H7zM10 5h1v1H10zM4 6h1v1H4zM7 6h2v1H7zM11 6h1v1H11zM4 7h1v1H4zM7 7h2v1H7zM11 7h1v1H11zM3 8h1v1H3zM7 8h2v1H7zM12 8h1v1H12zM3 9h1v1H3zM12 9h1v1H12zM2 10h1v1H2zM7 10h2v1H7zM13 10h1v1H13zM2 11h1v1H2zM7 11h2v1H7zM13 11h1v1H13zM1 12h1v1H1zM14 12h1v1H14zM1 13h14v1H1z"/></svg></span><span class="caption">Warning</span></button>
+<button type="button" class="tile" data-id="theme" data-family="Actions" data-intention="Les demi-disques s’inversent." aria-label="Animate Theme"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="theme" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M6 1h4v1H6zM4 2h4v1H4zM10 2h2v1H10zM3 3h5v1H3zM12 3h1v1H12zM2 4h6v1H2zM13 4h1v1H13zM2 5h6v1H2zM13 5h1v1H13zM1 6h7v1H1zM14 6h1v1H14zM1 7h7v1H1zM14 7h1v1H14zM1 8h7v1H1zM14 8h1v1H14zM1 9h7v1H1zM14 9h1v1H14zM2 10h6v1H2zM13 10h1v1H13zM2 11h6v1H2zM13 11h1v1H13zM3 12h5v1H3zM12 12h1v1H12zM4 13h4v1H4zM10 13h2v1H10zM6 14h4v1H6z"/></svg></span><span class="caption">Theme</span></button>
+<button type="button" class="tile" data-id="lune" data-family="Actions" data-intention="L’ombre gagne le croissant." aria-label="Animate Night"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="lune" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M6 1h3v1H6zM4 2h4v1H4zM3 3h2v1H3zM6 3h2v1H6zM2 4h2v1H2zM6 4h2v1H6zM2 5h1v1H2zM6 5h2v1H6zM1 6h2v1H1zM7 6h2v1H7zM1 7h1v1H1zM8 7h2v1H8zM1 8h1v1H1zM9 8h2v1H9zM1 9h1v1H1zM10 9h5v1H10zM2 10h1v1H2zM13 10h1v1H13zM2 11h2v1H2zM13 11h1v1H13zM3 12h2v1H3zM12 12h1v1H12zM4 13h3v1H4zM10 13h2v1H10zM6 14h5v1H6z"/></svg></span><span class="caption">Night</span></button>
+<button type="button" class="tile" data-id="portable" data-family="Actions" data-intention="Un reflet file vers le clavier." aria-label="Animate Laptop"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="portable" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M3 2h10v1H3zM2 3h1v1H2zM13 3h1v1H13zM2 4h1v1H2zM13 4h1v1H13zM2 5h1v1H2zM13 5h1v1H13zM2 6h1v1H2zM13 6h1v1H13zM2 7h1v1H2zM13 7h1v1H13zM2 8h1v1H2zM13 8h1v1H13zM2 9h1v1H2zM13 9h1v1H13zM2 10h1v1H2zM13 10h1v1H13zM1 11h14v1H1zM2 12h12v1H2z"/></svg></span><span class="caption">Laptop</span></button>
+<button type="button" class="tile" data-id="ecran" data-family="Actions" data-intention="Le point devient ligne puis image." aria-label="Animate Screen"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="ecran" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 1h12v1H2zM1 2h1v1H1zM14 2h1v1H14zM1 3h1v1H1zM14 3h1v1H14zM1 4h1v1H1zM14 4h1v1H14zM1 5h1v1H1zM14 5h1v1H14zM1 6h1v1H1zM14 6h1v1H14zM1 7h1v1H1zM14 7h1v1H14zM1 8h1v1H1zM14 8h1v1H14zM1 9h1v1H1zM14 9h1v1H14zM2 10h12v1H2zM7 11h2v1H7zM7 12h2v1H7zM4 13h8v1H4z"/></svg></span><span class="caption">Screen</span></button>
+<button type="button" class="tile" data-id="ouvre" data-family="Actions" data-intention="Le cadre s’ouvre devant la flèche." aria-label="Animate Open"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="ouvre" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M8 1h7v1H8zM8 2h7v1H8zM12 3h3v1H12zM2 4h5v1H2zM11 4h2v1H11zM14 4h1v1H14zM1 5h1v1H1zM10 5h2v1H10zM14 5h1v1H14zM1 6h1v1H1zM9 6h2v1H9zM14 6h1v1H14zM1 7h1v1H1zM8 7h2v1H8zM14 7h1v1H14zM1 8h1v1H1zM7 8h2v1H7zM1 9h1v1H1zM6 9h2v1H6zM1 10h1v1H1zM11 10h1v1H11zM1 11h1v1H1zM11 11h1v1H11zM1 12h1v1H1zM11 12h1v1H11zM1 13h1v1H1zM11 13h1v1H11zM2 14h9v1H2z"/></svg></span><span class="caption">Open</span></button>
+<button type="button" class="tile" data-id="fleches" data-family="Actions" data-intention="Les deux pointes s’écartent." aria-label="Animate Expand"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="fleches" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M5 3h2v1H5zM9 3h2v1H9zM4 4h2v1H4zM10 4h2v1H10zM3 5h2v1H3zM11 5h2v1H11zM2 6h2v1H2zM12 6h2v1H12zM1 7h2v1H1zM13 7h2v1H13zM1 8h2v1H1zM13 8h2v1H13zM2 9h2v1H2zM12 9h2v1H12zM3 10h2v1H3zM11 10h2v1H11zM4 11h2v1H4zM10 11h2v1H10zM5 12h2v1H5zM9 12h2v1H9z"/></svg></span><span class="caption">Expand</span></button>
+<button type="button" class="tile" data-id="ga" data-family="Actions" data-intention="Le pli se déploie à gauche." aria-label="Animate Previous"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="ga" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h2v1H9zM8 4h2v1H8zM7 5h2v1H7zM6 6h2v1H6zM5 7h2v1H5zM5 8h2v1H5zM6 9h2v1H6zM7 10h2v1H7zM8 11h2v1H8zM9 12h2v1H9z"/></svg></span><span class="caption">Previous</span></button>
+<button type="button" class="tile" data-id="dr" data-family="Actions" data-intention="Le pli se déploie à droite." aria-label="Animate Next"><span class="art" aria-hidden="true"><svg class="i outil-px" viewBox="0 0 16 16" data-pixel="dr" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M5 3h2v1H5zM6 4h2v1H6zM7 5h2v1H7zM8 6h2v1H8zM9 7h2v1H9zM9 8h2v1H9zM8 9h2v1H8zM7 10h2v1H7zM6 11h2v1H6zM5 12h2v1H5z"/></svg></span><span class="caption">Next</span></button>
+<button type="button" class="tile" data-id="interruption" data-family="Signals" data-intention="Les deux barres marquent l’arrêt." aria-label="Animate Interrupted"><span class="art" aria-hidden="true"><i class="m4 m-inter"></i></span><span class="caption">Interrupted</span></button></div>
+</div>
+<h2>In the interface</h2>
+<div class="contenu">
+<div class="module" data-if-ciel="nuit"><button id="ciel" class="if-paysage" aria-label="Rejouer les vingt-quatre heures"><header>Day and night <small>00 h</small></header><span class="scene"><svg viewBox="0 0 192 48" aria-hidden="true" shape-rendering="crispEdges" preserveAspectRatio="none"><g class="if-meteo">
+      <g class="if-bandes"><rect x="0" y="15" width="192" height="33" fill="var(--if-haut)"></rect><rect x="0" y="20" width="192" height="28" fill="var(--if-milieu)"></rect><rect x="0" y="25" width="192" height="23" fill="var(--if-bas)"></rect></g>
+      <g class="if-etoiles"><rect x="6" y="6" width="1" height="1" fill="currentColor"></rect><rect x="24" y="12" width="1" height="1" fill="currentColor"></rect><rect x="35" y="4" width="1" height="1" fill="currentColor"></rect><rect x="53" y="15" width="1" height="1" fill="currentColor"></rect><rect x="61" y="7" width="1" height="1" fill="currentColor"></rect><rect x="60" y="7" width="3" height="1" fill="currentColor"></rect><rect x="61" y="6" width="1" height="3" fill="currentColor"></rect><rect x="78" y="10" width="1" height="1" fill="currentColor"></rect><rect x="99" y="4" width="1" height="1" fill="currentColor"></rect><rect x="111" y="12" width="1" height="1" fill="currentColor"></rect><rect x="127" y="7" width="1" height="1" fill="currentColor"></rect><rect x="166" y="10" width="1" height="1" fill="currentColor"></rect><rect x="180" y="4" width="1" height="1" fill="currentColor"></rect><rect x="179" y="4" width="3" height="1" fill="currentColor"></rect><rect x="180" y="3" width="1" height="3" fill="currentColor"></rect></g>
+      <g class="if-soleil" style="transform: translate(13px, 18px); opacity: 0;"><g opacity=".24"><rect x="-4" y="-7" width="8" height="1" fill="currentColor"></rect><rect x="-5" y="-6" width="10" height="1" fill="currentColor"></rect><rect x="-6" y="-5" width="12" height="1" fill="currentColor"></rect><rect x="-7" y="-4" width="14" height="1" fill="currentColor"></rect><rect x="-7" y="-3" width="14" height="1" fill="currentColor"></rect><rect x="-8" y="-2" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="-1" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="0" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="1" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="2" width="16" height="1" fill="currentColor"></rect><rect x="-7" y="3" width="14" height="1" fill="currentColor"></rect><rect x="-7" y="4" width="14" height="1" fill="currentColor"></rect><rect x="-6" y="5" width="12" height="1" fill="currentColor"></rect><rect x="-5" y="6" width="10" height="1" fill="currentColor"></rect><rect x="-4" y="7" width="8" height="1" fill="currentColor"></rect></g><rect x="-3" y="-5" width="6" height="1" fill="currentColor"></rect><rect x="-4" y="-4" width="8" height="1" fill="currentColor"></rect><rect x="-5" y="-3" width="10" height="1" fill="currentColor"></rect><rect x="-6" y="-2" width="12" height="1" fill="currentColor"></rect><rect x="-6" y="-1" width="12" height="1" fill="currentColor"></rect><rect x="-6" y="0" width="12" height="1" fill="currentColor"></rect><rect x="-6" y="1" width="12" height="1" fill="currentColor"></rect><rect x="-6" y="2" width="12" height="1" fill="currentColor"></rect><rect x="-5" y="3" width="10" height="1" fill="currentColor"></rect><rect x="-4" y="4" width="8" height="1" fill="currentColor"></rect><rect x="-3" y="5" width="6" height="1" fill="currentColor"></rect></g>
+      <g class="if-lune" style="transform: translate(61px, 10px); opacity: 1;"><g opacity=".09"><rect x="-4" y="-7" width="8" height="1" fill="currentColor"></rect><rect x="-5" y="-6" width="10" height="1" fill="currentColor"></rect><rect x="-6" y="-5" width="12" height="1" fill="currentColor"></rect><rect x="-7" y="-4" width="14" height="1" fill="currentColor"></rect><rect x="-7" y="-3" width="14" height="1" fill="currentColor"></rect><rect x="-8" y="-2" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="-1" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="0" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="1" width="16" height="1" fill="currentColor"></rect><rect x="-8" y="2" width="16" height="1" fill="currentColor"></rect><rect x="-7" y="3" width="14" height="1" fill="currentColor"></rect><rect x="-7" y="4" width="14" height="1" fill="currentColor"></rect><rect x="-6" y="5" width="12" height="1" fill="currentColor"></rect><rect x="-5" y="6" width="10" height="1" fill="currentColor"></rect><rect x="-4" y="7" width="8" height="1" fill="currentColor"></rect></g>
+        <path fill="currentColor" d="M-2 -5h3v1h-2v2h-1v4h2v1h2v1h3v-1h1v2h-2v1h-6v-1h-2v-2h-1v-5h1v-2h2z"></path>
+      </g>
+      <g class="if-brume" style="transform: translateX(22px);">
+        <path fill="currentColor" opacity=".65" d="M25 14h6v-2h4v-2h8v2h3v2h6v1H25zM137 9h6V7h5V6h6v2h5v2h-22zM74 18h28v1H74z"></path>
+        <path fill="var(--if-oiseaux)" d="M53 7h2v1h1v-1h2v1h-1v1h-3v-1h-1zM62 4h2v1h2v-1h2v1h-1v1h-4V5h-1z"></path>
+      </g>
+    </g><rect x="0" y="45.4" width="8" height="2.5999999999999996" fill="var(--trace)"></rect><rect x="0" y="42.4" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="0" y="40.4" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="8" y="45.6" width="8" height="2.4000000000000004" fill="var(--pic,var(--trace))"></rect><rect x="8" y="43.6" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="16" y="45.8" width="8" height="2.2" fill="var(--trace)"></rect><rect x="16" y="42.8" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="16" y="40.8" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="24" y="46.4" width="8" height="1.6" fill="var(--if-lueur)"></rect><rect x="32" y="47" width="8" height="1" fill="var(--trace)"></rect><rect x="32" y="44" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="32" y="42" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="40" y="44.4" width="8" height="3.5999999999999996" fill="var(--bas,var(--ton))"></rect><rect x="40" y="41.4" width="8" height="3" fill="var(--trace)"></rect><rect x="40" y="38.4" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="40" y="36.4" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="48" y="47.2" width="8" height="0.8000000000000007" fill="var(--bas,var(--ton))"></rect><rect x="48" y="44.2" width="8" height="3" fill="var(--trace)"></rect><rect x="48" y="41.2" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="48" y="39.2" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="56" y="47" width="8" height="1" fill="var(--trace)"></rect><rect x="56" y="44" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="56" y="42" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="64" y="45.2" width="8" height="2.8000000000000007" fill="var(--bas,var(--ton))"></rect><rect x="64" y="42.2" width="8" height="3" fill="var(--trace)"></rect><rect x="64" y="39.2" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="64" y="37.2" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="72" y="47.6" width="8" height="0.40000000000000036" fill="var(--bas,var(--ton))"></rect><rect x="72" y="44.6" width="8" height="3" fill="var(--trace)"></rect><rect x="72" y="41.6" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="72" y="39.6" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="80" y="46.8" width="8" height="1.2000000000000002" fill="var(--pic,var(--trace))"></rect><rect x="80" y="44.8" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="88" y="44" width="8" height="4" fill="var(--bas,var(--ton))"></rect><rect x="88" y="41" width="8" height="3" fill="var(--trace)"></rect><rect x="88" y="38" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="88" y="36" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="96" y="37.4" width="8" height="10.600000000000001" fill="var(--if-encre)"></rect><rect x="96" y="32.4" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="96" y="29.4" width="8" height="3" fill="var(--trace)"></rect><rect x="96" y="26.4" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="96" y="24.4" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="104" y="37.8" width="8" height="10.2" fill="var(--if-encre)"></rect><rect x="104" y="32.8" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="104" y="29.8" width="8" height="3" fill="var(--trace)"></rect><rect x="104" y="26.8" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="104" y="24.8" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="112" y="30.2" width="8" height="17.8" fill="var(--if-encre)"></rect><rect x="112" y="25.2" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="112" y="22.2" width="8" height="3" fill="var(--trace)"></rect><rect x="112" y="19.2" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="112" y="17.2" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="120" y="29" width="8" height="19" fill="var(--if-encre)"></rect><rect x="120" y="24" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="120" y="21" width="8" height="3" fill="var(--trace)"></rect><rect x="120" y="18" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="120" y="16" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="128" y="43.4" width="8" height="4.600000000000001" fill="var(--if-encre)"></rect><rect x="128" y="38.4" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="128" y="35.4" width="8" height="3" fill="var(--trace)"></rect><rect x="128" y="32.4" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="128" y="30.4" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="136" y="36.2" width="8" height="11.8" fill="var(--if-encre)"></rect><rect x="136" y="31.2" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="136" y="28.2" width="8" height="3" fill="var(--trace)"></rect><rect x="136" y="25.2" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="136" y="23.2" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="144" y="35" width="8" height="13" fill="var(--if-encre)"></rect><rect x="144" y="30" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="144" y="27" width="8" height="3" fill="var(--trace)"></rect><rect x="144" y="24" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="144" y="22" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="152" y="41" width="8" height="7" fill="var(--if-encre)"></rect><rect x="152" y="36" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="152" y="33" width="8" height="3" fill="var(--trace)"></rect><rect x="152" y="30" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="152" y="28" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="160" y="45" width="8" height="3" fill="var(--if-encre)"></rect><rect x="160" y="40" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="160" y="37" width="8" height="3" fill="var(--trace)"></rect><rect x="160" y="34" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="160" y="32" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="168" y="38.6" width="8" height="9.399999999999999" fill="var(--if-encre)"></rect><rect x="168" y="33.6" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="168" y="30.6" width="8" height="3" fill="var(--trace)"></rect><rect x="168" y="27.6" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="168" y="25.6" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="176" y="37.4" width="8" height="10.600000000000001" fill="var(--if-encre)"></rect><rect x="176" y="32.4" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="176" y="29.4" width="8" height="3" fill="var(--trace)"></rect><rect x="176" y="26.4" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="176" y="24.4" width="8" height="2" fill="var(--if-lueur)"></rect><rect x="184" y="29.8" width="8" height="18.2" fill="var(--if-encre)"></rect><rect x="184" y="24.8" width="8" height="5" fill="var(--bas,var(--ton))"></rect><rect x="184" y="21.8" width="8" height="3" fill="var(--trace)"></rect><rect x="184" y="18.8" width="8" height="3" fill="var(--pic,var(--trace))"></rect><rect x="184" y="16.8" width="8" height="2" fill="var(--if-lueur)"></rect></svg></span></button></div>
+<button id="nuit" class="module" aria-pressed="false"><header>Good night <small>Stay up</small></header><span class="scene"><svg viewBox="0 0 192 60" aria-hidden="true" shape-rendering="crispEdges" preserveAspectRatio="none"><rect x="0" y="0" width="192" height="60" fill="#192058"></rect><rect x="0" y="20" width="192" height="18" fill="#343787"></rect><rect x="0" y="24" width="192" height="14" fill="#7054a0"></rect><rect x="0" y="28" width="192" height="10" fill="#d96e85"></rect><rect x="0" y="32" width="192" height="6" fill="#ffad73"></rect><rect x="8" y="17" width="1" height="1" fill="#ffecae"></rect><rect x="22" y="9" width="1" height="1" fill="#ffecae"></rect><rect x="37" y="22" width="1" height="1" fill="#ffecae"></rect><rect x="53" y="12" width="1" height="1" fill="#ffecae"></rect><rect x="52" y="12" width="3" height="1" fill="#fff6c2"></rect><rect x="53" y="11" width="1" height="3" fill="#fff6c2"></rect><rect x="77" y="21" width="1" height="1" fill="#ffecae"></rect><rect x="87" y="9" width="1" height="1" fill="#ffecae"></rect><rect x="99" y="16" width="1" height="1" fill="#ffecae"></rect><rect x="110" y="7" width="1" height="1" fill="#ffecae"></rect><rect x="123" y="19" width="1" height="1" fill="#ffecae"></rect><rect x="133" y="11" width="1" height="1" fill="#ffecae"></rect><rect x="161" y="20" width="1" height="1" fill="#ffecae"></rect><rect x="171" y="9" width="1" height="1" fill="#ffecae"></rect><rect x="170" y="9" width="3" height="1" fill="#fff6c2"></rect><rect x="171" y="8" width="1" height="3" fill="#fff6c2"></rect><rect x="185" y="16" width="1" height="1" fill="#ffecae"></rect><rect x="145" y="8" width="8" height="1" fill="#fff3b7"></rect><rect x="144" y="9" width="10" height="1" fill="#fff3b7"></rect><rect x="143" y="10" width="12" height="1" fill="#fff3b7"></rect><rect x="143" y="11" width="12" height="1" fill="#fff3b7"></rect><rect x="142" y="12" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="13" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="14" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="15" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="16" width="14" height="1" fill="#fff3b7"></rect><rect x="143" y="17" width="12" height="1" fill="#fff3b7"></rect><rect x="143" y="18" width="12" height="1" fill="#fff3b7"></rect><rect x="144" y="19" width="10" height="1" fill="#fff3b7"></rect><rect x="145" y="20" width="8" height="1" fill="#fff3b7"></rect><rect x="149" y="7" width="6" height="1" fill="#192058"></rect><rect x="148" y="8" width="8" height="1" fill="#192058"></rect><rect x="147" y="9" width="10" height="1" fill="#192058"></rect><rect x="146" y="10" width="12" height="1" fill="#192058"></rect><rect x="146" y="11" width="12" height="1" fill="#192058"></rect><rect x="146" y="12" width="12" height="1" fill="#192058"></rect><rect x="146" y="13" width="12" height="1" fill="#192058"></rect><rect x="146" y="14" width="12" height="1" fill="#192058"></rect><rect x="147" y="15" width="10" height="1" fill="#192058"></rect><rect x="148" y="16" width="8" height="1" fill="#192058"></rect><rect x="149" y="17" width="6" height="1" fill="#192058"></rect><path fill="#31386e" d="M0 24h18v2h9v2h10v2h9v2h20v2h13v2H0zM192 23h-9v3h-19v3h-12v2h-9v3h-14v2h63z"></path><rect x="0" y="36" width="192" height="24" fill="#1b3261"></rect><rect x="143" y="37" width="10" height="1" fill="#ffce87"></rect><rect x="146" y="39" width="8" height="1" fill="#729acc"></rect><rect x="149" y="41" width="6" height="1" fill="#ffce87"></rect><rect x="145" y="43" width="4" height="1" fill="#729acc"></rect><rect x="148" y="45" width="10" height="1" fill="#ffce87"></rect><rect x="144" y="47" width="8" height="1" fill="#729acc"></rect><path fill="#080f24" d="M0 31h30v2h10v2h21v3h22v3h12v3h10v3h10v4h20v3h25v-3h17v-6h15v15H0z"></path><path fill="#0c1932" d="M119 39h4v-3h6v-1h10v2h5v2z"></path><path fill="#ffe5ae" d="M131 23h3v7h1v5h-5v-5h1z"></path><path fill="#f4624c" d="M130 20h5v1h-5zM131 19h3v1h-3zM131 26h3v2h-3z"></path><rect x="130" y="21" width="5" height="2" fill="#ffef9a"></rect><rect x="129" y="23" width="7" height="1" fill="#121831"></rect><path fill="#ffef9a" opacity=".28" d="M130 21L92 17v9l38-3z"></path><path fill="#080f24" d="M41 37V24h2v2h2v1h6v-1h2v-2h2v11h3v-2h2v-3h2v5h-2v2z"></path><rect x="44" y="30" width="2" height="2" fill="#ffd353"></rect><rect x="50" y="30" width="2" height="2" fill="#ffd353"></rect></svg><span class="off"><svg viewBox="0 0 192 60" aria-hidden="true" shape-rendering="crispEdges" preserveAspectRatio="none"><rect x="0" y="0" width="192" height="60" fill="#0c1230"></rect><rect x="0" y="20" width="192" height="18" fill="#172653"></rect><rect x="0" y="24" width="192" height="14" fill="#1c376d"></rect><rect x="0" y="28" width="192" height="10" fill="#21538e"></rect><rect x="0" y="32" width="192" height="6" fill="#3770af"></rect><rect x="8" y="17" width="1" height="1" fill="#ffecae"></rect><rect x="22" y="9" width="1" height="1" fill="#ffecae"></rect><rect x="37" y="22" width="1" height="1" fill="#ffecae"></rect><rect x="53" y="12" width="1" height="1" fill="#ffecae"></rect><rect x="52" y="12" width="3" height="1" fill="#fff6c2"></rect><rect x="53" y="11" width="1" height="3" fill="#fff6c2"></rect><rect x="77" y="21" width="1" height="1" fill="#ffecae"></rect><rect x="87" y="9" width="1" height="1" fill="#ffecae"></rect><rect x="99" y="16" width="1" height="1" fill="#ffecae"></rect><rect x="110" y="7" width="1" height="1" fill="#ffecae"></rect><rect x="123" y="19" width="1" height="1" fill="#ffecae"></rect><rect x="133" y="11" width="1" height="1" fill="#ffecae"></rect><rect x="161" y="20" width="1" height="1" fill="#ffecae"></rect><rect x="171" y="9" width="1" height="1" fill="#ffecae"></rect><rect x="170" y="9" width="3" height="1" fill="#fff6c2"></rect><rect x="171" y="8" width="1" height="3" fill="#fff6c2"></rect><rect x="185" y="16" width="1" height="1" fill="#ffecae"></rect><rect x="145" y="8" width="8" height="1" fill="#fff3b7"></rect><rect x="144" y="9" width="10" height="1" fill="#fff3b7"></rect><rect x="143" y="10" width="12" height="1" fill="#fff3b7"></rect><rect x="143" y="11" width="12" height="1" fill="#fff3b7"></rect><rect x="142" y="12" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="13" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="14" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="15" width="14" height="1" fill="#fff3b7"></rect><rect x="142" y="16" width="14" height="1" fill="#fff3b7"></rect><rect x="143" y="17" width="12" height="1" fill="#fff3b7"></rect><rect x="143" y="18" width="12" height="1" fill="#fff3b7"></rect><rect x="144" y="19" width="10" height="1" fill="#fff3b7"></rect><rect x="145" y="20" width="8" height="1" fill="#fff3b7"></rect><rect x="149" y="7" width="6" height="1" fill="#0c1230"></rect><rect x="148" y="8" width="8" height="1" fill="#0c1230"></rect><rect x="147" y="9" width="10" height="1" fill="#0c1230"></rect><rect x="146" y="10" width="12" height="1" fill="#0c1230"></rect><rect x="146" y="11" width="12" height="1" fill="#0c1230"></rect><rect x="146" y="12" width="12" height="1" fill="#0c1230"></rect><rect x="146" y="13" width="12" height="1" fill="#0c1230"></rect><rect x="146" y="14" width="12" height="1" fill="#0c1230"></rect><rect x="147" y="15" width="10" height="1" fill="#0c1230"></rect><rect x="148" y="16" width="8" height="1" fill="#0c1230"></rect><rect x="149" y="17" width="6" height="1" fill="#0c1230"></rect><path fill="#31386e" d="M0 24h18v2h9v2h10v2h9v2h20v2h13v2H0zM192 23h-9v3h-19v3h-12v2h-9v3h-14v2h63z"></path><rect x="0" y="36" width="192" height="24" fill="#1b3261"></rect><rect x="143" y="37" width="10" height="1" fill="#ffce87"></rect><rect x="146" y="39" width="8" height="1" fill="#729acc"></rect><rect x="149" y="41" width="6" height="1" fill="#ffce87"></rect><rect x="145" y="43" width="4" height="1" fill="#729acc"></rect><rect x="148" y="45" width="10" height="1" fill="#ffce87"></rect><rect x="144" y="47" width="8" height="1" fill="#729acc"></rect><path fill="#080f24" d="M0 31h30v2h10v2h21v3h22v3h12v3h10v3h10v4h20v3h25v-3h17v-6h15v15H0z"></path><path fill="#0c1932" d="M119 39h4v-3h6v-1h10v2h5v2z"></path><path fill="#ffe5ae" d="M131 23h3v7h1v5h-5v-5h1z"></path><path fill="#f4624c" d="M130 20h5v1h-5zM131 19h3v1h-3zM131 26h3v2h-3z"></path><rect x="130" y="21" width="5" height="2" fill="#ffef9a"></rect><rect x="129" y="23" width="7" height="1" fill="#121831"></rect><path fill="#080f24" d="M41 37V24h2v2h2v1h6v-1h2v-2h2v11h3v-2h2v-3h2v5h-2v2z"></path><rect x="44" y="30" width="2" height="1" fill="#ffd353"></rect><rect x="50" y="30" width="2" height="1" fill="#ffd353"></rect></svg></span></span></button>
+<button id="graph" class="module"><header>Resources <small>Mac · Démo</small></header><span class="charts"><span class="trace"><span class="chiffre">CPU<b>62 %</b></span><span class="barres" aria-hidden="true"><i style="height:42%"></i><i style="height:40%"></i><i style="height:55%"></i><i style="height:60%"></i><i style="height:58%"></i><i style="height:62%"></i><i style="height:30%"></i><i style="height:35%"></i><i style="height:42%"></i><i style="height:40%"></i><i style="height:55%"></i><i style="height:60%"></i><i style="height:58%"></i><i style="height:62%"></i><i style="height:30%"></i><i style="height:35%"></i><i style="height:42%"></i><i style="height:40%"></i><i style="height:55%"></i><i style="height:60%"></i><i style="height:58%"></i><i style="height:62%"></i><i style="height:30%"></i><i style="height:35%"></i><i style="height:42%"></i><i style="height:40%"></i><i style="height:55%"></i><i style="height:60%"></i><i style="height:58%"></i><i style="height:62%"></i></span></span><span class="trace"><span class="chiffre">GPU<b>12 %</b></span><span class="barres" aria-hidden="true"><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i><i style="height:5%"></i><i style="height:6%"></i><i style="height:8%"></i><i style="height:12%"></i></span></span></span></button>
+</div>
+<footer><span>Animations shared with Pelote. Variants of the custom and provider icons can be previewed here.</span><span>The chart sweep is a proposal. Both landscapes use the drawings from the app.</span></footer>
+<span role="status" id="info" class="visuel-cache"></span>
+<aside class="banc" id="banc" aria-label="Décomposer le mouvement" hidden>
+  <button class="loupe" aria-label="Rejouer le geste" id="rejouer"></button>
+  <div><strong id="nomPose"></strong><div class="rang"><output id="chronometre" aria-live="off"></output><input type="range" id="pose" aria-label="Image du geste" min="1" max="15" step="1" value="1"></div></div>
+  <div class="poses" role="group" aria-label="Poses du geste"></div>
+  <div class="lecteur">
+    <span id="intention"></span>
+    <span id="taille"><span>16 px</span></span><span id="duree"></span>
+    <button id="encore" type="button">Replay</button>
+    <button id="boucle" type="button" aria-pressed="false">Loop</button>
+    <button id="demi" type="button" aria-pressed="false">Slow motion</button>
+  </div>
+  <button id="fermer" aria-label="Fermer le détail"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3l1-1 5 5 5-5 1 1-5 5 5 5-1 1-5-5-5 5-1-1 5-5z"/></svg></button>
+</aside>
+</main>
+<script>
+'use strict';
+function gesteNavigation(id, t, c) {
+  const {rect, efface, ligne} = c;
+  const f = Math.round(t * 14);
+  const phase = Math.min(f, 14 - f);
+  switch (id) {
+    case 'jour': {
+      // Deux vantaux s'écartent. Le passage se prolonge en marches sur le seuil.
+      if (!phase) break;
+      const retrait = [0,0,0,1,1,2,2,2,2,2,1,1,0,0,0][f];
+      efface(6, 9, 4, 4);
+      for (const x of [6 - retrait, 8 + retrait]) {
+        rect(x, 9, 2, f === 1 || f === 13 ? 3 : 4, 1);
+      }
+      if (f >= 2 && f <= 11) efface(7, 13, 2, 1);
+      if (f >= 5 && f <= 9) efface(6, 13, 4, 1);
+      if (f >= 6 && f <= 10) rect(6, 14, 4, 1, 1);
+      if (f >= 7 && f <= 8) rect(5, 15, 6, 1, 1);
+      break;
+    }
+    case 'travaux': {
+      // La première puce lance une indentation en cascade, reprise par chaque ligne.
+      if (!phase) break;
+      for (let i = 0; i < 3; i++) {
+        const y = 2 + i * 4;
+        const age = f - 2 * i;
+        if (age <= 0 || age > 9) continue;
+        const pas = [0,-1,0,1,2,3,3,2,1,0][age];
+        const retrait = [0,0,1,2,3,3,2,1,0,0][age];
+        efface(7, y + 1, retrait, 2);
+        c.deplace(1, y, 4, 3, pas, 0);
+        if (age === 9) rect(6, y + 1, 1, 2);
+      }
+      break;
+    }
+    case 'projets': {
+      // Les séparations coulissent l'une après l'autre pour agrandir la case active.
+      if (!phase) break;
+      const col = [7,8,7,6,5,5,5,5,5,5,6,7,7,7,7][f];
+      const row = [7,7,7,7,7,8,9,9,9,8,8,8,7,7,7][f];
+      efface();
+      for (const [x,w] of [[1,col-1],[col+2,13-col]]) {
+        for (const [y,h] of [[1,row-1],[row+2,13-row]]) {
+          const active = +(x > col && y === 1);
+          rect(x+1, y, w-2, h, active);
+          rect(x, y+1, w, h-2, active);
+          if (!active) efface(x+1, y+1, w-2, h-2);
+        }
+      }
+      if (f >= 6 && f <= 10) {
+        const marge = f === 6 || f === 10 ? 3 : 2;
+        efface(col+2+marge, 1+marge, 13-col-2*marge, row-1-2*marge);
+      }
+      break;
+    }
+    case 'images': {
+      // Panoramique. Le premier plan dépasse la crête lointaine, le soleil suit à peine.
+      if (!phase) break;
+      const proche = [0,0,-1,0,1,2,3,3,3,2,2,1,0,0,0][f];
+      const loin = [0,0,0,0,0,1,1,1,1,1,1,1,1,0,0][f];
+      efface(2, 4, 12, 8);
+      for (const [x,y,a] of c.points) {
+        if (x < 2 || x > 13 || y < 4 || y > 11) continue;
+        if (y < 6) rect(x + (f >= 7 && f <= 11 ? 1 : 0), y + (f === 1 || f === 13 ? 1 : 0), 1, 1, a);
+        else {
+          const position = x + (a ? loin : proche);
+          if (position >= 2 && position <= 13) rect(position, y, 1, 1, a);
+        }
+      }
+      if (proche > 0) rect(2, 11, proche, 1);
+      break;
+    }
+    case 'appareils': {
+      // Les barres se replient en ligne de base, une impulsion balaie le moniteur.
+      if (!phase) break;
+      efface(3, 4, 10, 6);
+      if (f <= 3 || f >= 11) {
+        const barres = [[2,5,3],[2,4,3],[1,3,2],[1,1,1]][phase];
+        barres.forEach((h,i) => rect(4 + 3*i, 9 - h, 2, h, 1));
+      } else {
+        const sommet = [3,4,6,8,10,11,12][f-4];
+        for (let x = 3; x <= 12; x++) {
+          const dy = ({'-1':-1,0:-4,1:1,2:-1})[x-sommet] || 0;
+          ligne(x, 8, x, 8+dy, 1);
+        }
+      }
+      break;
+    }
+    case 'agenda': {
+      // Un feuillet se soulève par le coin droit. Les anneaux et le mois restent fixes.
+      if (!phase) break;
+      const pli = [0,1,2,3,4,5,6,6,6,5,4,3,2,1,0][f];
+      efface(14-pli, 14-pli, pli+1, pli+1);
+      for (let i = 0; i <= pli; i++) {
+        const x = 14 - i, y = 14 - pli + i;
+        rect(x, y, 1, 1);
+      }
+      rect(14-pli, 14-pli, pli, 1, 1);
+      rect(14-pli, 14-pli, 1, pli, 1);
+      if (f >= 6 && f <= 8) {
+        efface(7, 8, 1, 2);
+        efface(7, 11, 1, 2);
+      }
+      break;
+    }
+    case 'carnet': {
+      // Le curseur reprend la ligne, passe à la suivante puis revient en fin de note.
+      if (!phase) break;
+      const n = [3,3,2,1,2,3,4,4,4,4,4,4,4,3,3][f];
+      efface(6, 7, 6, 5);
+      rect(6, 7, n, 1, 1);
+      if (f < 8 || f >= 12) rect(7+n, 6, 1, 3);
+      else {
+        const suite = [0,2,4,2][f-8];
+        if (suite) rect(6, 10, suite, 1, 1);
+        rect(7+suite, 9, 1, 3);
+      }
+      break;
+    }
+    case 'science': {
+      // La vague frappe une paroi puis l'autre. La poche d'air dérive à contretemps.
+      if (!phase) break;
+      const pente = [0,1,2,2,1,0,-1,-2,-2,-1,0,1,1,0,0][f];
+      const bulle = [6,6,6,7,8,9,9,8,7,6,5,5,5,6,6][f];
+      for (let x = 4; x <= 11; x++) {
+        const y = Math.min(10, Math.round(9.5 + pente * (x-7.5)/4));
+        efface(x, 9, 1, 4);
+        rect(x, y, 1, 12-y, 1);
+        rect(x, 12, 1, 1);
+      }
+      efface(bulle, 11, f === 13 ? 1 : 2, 2);
+      break;
+    }
+    case 'journal': {
+      // Le retour en arrière tire la pointe de la flèche. Les aiguilles la rattrapent.
+      if (!phase) break;
+      const recul = [0,0,1,2,3,3,2,1,0,0,0,0,0,0,0][f];
+      efface(1, 3, 1, 4);
+      efface(2, 6, 4, 1);
+      rect(1, 3+recul, 1, 4, 1);
+      rect(2, 6+recul, 4, 1, 1);
+      rect(2, 5, 1, 1+recul);
+      efface(7, 5, 4, 6);
+      const [x,y] = [[8,5],[9,5],[9,5],[8,5],[7,5],[6,5],[5,6],
+        [6,7],[5,8],[5,9],[5,8],[6,6],[7,5],[8,4],[8,5]][f];
+      ligne(8, 8, x, y, 1);
+      if (x >= 6) ligne(7, 8, x-1, y, 1);
+      else ligne(8, 7, x, y-1, 1);
+      ligne(8, 8, 10, f >= 7 && f <= 11 ? 9 : 10, 1);
+      rect(7, 7, 2, 2, 1);
+      break;
+    }
+    case 'loupe': {
+      // La mise au point resserre quatre angles autour du détail agrandi.
+      if (!phase) break;
+      const rayon = [0,2,3,3,3,2,2,2,2,2,3,3,3,2,0][f];
+      const bras = f === 3 || f === 4 || f === 5 || f === 9 || f === 10 || f === 11 ? 2 : 1;
+      for (const dx of [-1,1]) for (const dy of [-1,1]) {
+        const x = 6 + dx*rayon, y = 6 + dy*rayon;
+        ligne(x, y, x-dx*(bras-1), y, 1);
+        ligne(x, y, x, y-dy*(bras-1), 1);
+      }
+      if (f >= 4 && f <= 10) rect(6, 6, 1, 1, 1);
+      if (f >= 6 && f <= 8) rect(5, 6, 3, 1, 1);
+      if (f === 7) rect(6, 5, 1, 3, 1);
+      break;
+    }
+    default: return false;
+  }
+  return true;
+}
+
+;// Les poses sont indexées de 0 à 14. Chaque pose repart du dessin original.
+function gesteProjet(id,t,c){
+  const {points,rect,deplace}=c;
+  const efface=(x,y,w=1,h=1)=>x===undefined?c.efface():c.efface(x,y,w,h);
+  const i=Math.round(t*14);
+  const pose=(...valeurs)=>valeurs[i];
+  switch(id){
+    case 'atlas': {
+      // La pointe prend appui en bas puis rejoint la jambe droite en diagonale.
+      const course=pose(0,-1,-1,0,1,2,3,4,4,4,3,2,1,1,0);
+      if(!course)break;
+      efface(5,10,5,5);
+      const sommet=10-course;
+      for(let y=14;y>=sommet;y--){
+        const x=Math.min(8,5+Math.floor((14-y)*.75));
+        rect(x,y,Math.min(y===14?2:3,10-x,y-sommet+1),1,1);
+      }
+      break;
+    }
+    case 'ondes': {
+      // Silence bref, attaque au centre, propagation vers les deux bords.
+      const hauteurs=[
+        [2,5,8,6,3],[2,4,6,5,3],[2,3,4,3,2],[1,2,2,2,1],
+        [1,2,5,2,1],[1,4,8,4,1],[2,7,7,7,2],[4,8,5,7,5],
+        [7,5,3,4,7],[6,3,2,3,5],[4,2,4,2,3],[2,3,6,4,2],
+        [2,5,7,5,2],[2,5,8,6,2],[2,5,8,6,3]
+      ][i];
+      efface();
+      hauteurs.forEach((h,k)=>rect([0,3,6,10,13][k],8-h,k===2?3:2,h*2,+(k===2)));
+      break;
+    }
+    case 'clap': {
+      // La latte raccourcit en montant. À la frappe, le triangle avance d'un cran.
+      const ouverture=pose(4,5,6,6,6,4,0,0,1,0,1,2,3,4,4);
+      if(ouverture!==4){
+        efface(1,0,14,7);
+        rect(1,5,2,2);
+        const longueur=ouverture===6?11:12;
+        for(let x=3;x<=2+longueur;x++){
+          const y=5-Math.round((x-2)*Math.min(5,ouverture)/longueur);
+          for(let r=0;r<3;r++)if((x-r+3)%4!==0)rect(x,y+r,1,1,1);
+        }
+      }
+      const avance=pose(0,0,0,0,0,0,-1,1,2,2,1,1,0,0,0);
+      if(avance){
+        rect(6,9,5,5);
+        [2,4,5,4,2].forEach((w,k)=>efface(6+avance,9+k,w));
+      }
+      break;
+    }
+    case 'vase': {
+      // Le col se pince. Le décor s'incurve au passage de la pression dans l'argile.
+      const col=pose(0,1,1,1,1,1,1,1,1,0,0,0,0,0,0);
+      const niveau=pose(0,0,3,4,5,6,7,8,9,10,11,12,13,14,0);
+      if(col){efface(5,2,1,2);efface(10,2,1,2)}
+      if(!niveau)break;
+      for(let y=4;y<=12;y++){
+        const d=Math.abs(y-niveau);
+        const r=[4,5,6,6,6,6,6,6,5][y-4]+(d<=1?1:0);
+        const bande=[6,7,9,10].includes(y);
+        rect(8-r,y,2*r,1,+bande);
+        if(bande){
+          const coupe=8+(d===0?2:d===1?1:0);
+          if(y===6||y===9)efface(9-r,y,coupe-9+r);
+          else efface(coupe,y,7+r-coupe);
+        }
+      }
+      break;
+    }
+    case 'micro': {
+      // Le diaphragme s'enfonce dans la lyre, les ouvertures gagnent le bas de la grille.
+      const bas=pose(0,0,1,1,1,0,0,0,0,1,1,0,0,0,0);
+      const largeurs=[
+        [2,2,0],[0,2,0],[0,0,0],[2,0,0],[4,2,0],
+        [4,4,2],[2,4,4],[0,2,4],[2,0,2],[4,2,0],
+        [4,4,2],[2,4,2],[2,2,2],[2,2,0],[2,2,0]
+      ][i];
+      if(bas)deplace(5,0,6,9,0,1);
+      largeurs.forEach((w,k)=>{
+        const y=bas+3+2*k;
+        rect(6,y,4,1,+(k<2));
+        if(w)efface(8-w/2,y,w);
+      });
+      break;
+    }
+    case 'reglages': {
+      // Jeu avant la prise de dent, dépassement du cran et verrouillage du moyeu.
+      const angle=pose(0,-3,-6,-6,-2,6,19,33,44,49,48,46,44,45,45);
+      if(i>=8&&i<=11){
+        const n=i===9||i===10?4:2;
+        rect(8-n/2,5,n,1,1);
+        rect(8-n/2,10,n,1,1);
+      }
+      if(!angle||angle===45)break;
+      const pas=Math.PI/4;
+      for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+        const dx=x-7.5,dy=y-7.5,r=Math.hypot(dx,dy);
+        if(r<5.2)continue;
+        const theta=Math.atan2(dy,dx)-angle*Math.PI/180;
+        const ecart=theta-pas*Math.round(theta/pas);
+        const largeur=r<6.8?1.65:1.25;
+        if(r<8 && r*Math.abs(Math.sin(ecart))<largeur)rect(x,y,1,1,+(Math.abs(dx)<2));
+        else efface(x,y);
+      }
+      break;
+    }
+    case 'carte': {
+      // Un pli chasse l'autre. Les deux gouttières restent lisibles sur toute leur hauteur.
+      const gauche=pose(5,5,6,6,5,4,3,3,3,4,5,6,6,5,5);
+      const droite=pose(9,8,8,8,9,10,10,11,12,12,11,10,9,9,9);
+      const creux=pose(0,0,1,1,1,0,0,0,1,2,2,1,0,0,0);
+      if(gauche===5&&droite===9&&!creux)break;
+      efface();
+      for(let x=1;x<15;x++){
+        if(x===gauche||x===droite)continue;
+        if(x<gauche)rect(x,1+Math.ceil(2*(gauche-1-x)/(gauche-2)),1,11);
+        else if(x<droite){
+          const y=2+Math.round((1+creux)*(x-gauche-1)/(droite-gauche-1));
+          rect(x,y,1,11);
+        }else rect(x,1+Math.abs(Math.round((x-droite-1.5)/2)),1,11);
+      }
+      break;
+    }
+    case 'livre': {
+      // La reliure se creuse et soulève les deux cahiers, d'abord à droite.
+      const g=pose(0,0,0,0,1,2,3,3,3,2,2,1,1,0,0);
+      const d=pose(0,0,1,2,3,3,3,2,1,1,0,0,0,0,0);
+      const pli=pose(0,1,1,1,0,0,0,0,0,0,0,0,1,1,0);
+      if(!g&&!d&&!pli)break;
+      efface();
+      for(const [x,y,a] of points){
+        const k=Math.min(x,15-x);
+        const arc=Math.round((x<8?g:d)*[0,0,.4,.7,0.66,.8,.4,0][k]);
+        const dy=k>=6?pli:-Math.min(arc,Math.max(0,12-y));
+        rect(x,y+dy,1,1,a);
+      }
+      break;
+    }
+    case 'montagne': {
+      // Une corniche cède côté droit. La coulée se déploie au pied du col.
+      const tasse=pose(0,0,1,1,1,0,0,0,0,0,0,0,0,0,0);
+      if(tasse)efface(5,4,2);
+      const depart=pose(0,0,0,1,2,2,2,2,2,2,1,0,0,0,0);
+      if(depart)efface(5,8-depart,2,depart);
+      const front=pose(0,0,0,0,0,0,1,2,3,4,5,6,7,8,0);
+      if(front){
+        const pente=[[7,8,1],[7,9,2],[8,10,2],[9,11,3],[9,12,5],[11,12,3]];
+        for(let k=Math.max(0,front-3);k<Math.min(front,pente.length);k++)efface(...pente[k]);
+      }
+      break;
+    }
+    case 'cube': {
+      // Le sommet cède puis l'arête pivote. Les joints suivent la largeur des faces.
+      const axe=pose(8,8,7,7,8,9,10,11,11,10,9,8,7,8,8);
+      const bas=pose(0,1,1,2,2,1,0,0,0,0,0,0,0,0,0);
+      if(axe===8&&!bas)break;
+      efface();
+      for(let x=1;x<=14;x++){
+        const gauche=x<axe;
+        const u=(gauche?x-1:14-x)/(gauche?axe-2:14-axe);
+        const joint=4+Math.round((3+bas)*u);
+        const haut=1+Math.round(3*Math.abs(x-7.5)/6.5);
+        rect(x,haut,1,joint-haut+1,1);
+        if(x===axe-1||x===axe)continue;
+        const pied=11+Math.round(3*(gauche?x-1:14-x)/(gauche?axe-3:13-axe));
+        rect(x,joint+2,1,pied-joint-1);
+      }
+      break;
+    }
+    case 'soleil': {
+      // Le disque absorbe les rayons droits, puis restitue l'énergie aux diagonales.
+      const droits=pose(0,0,-1,-1,-1,0,1,1,1,0,0,0,0,0,0);
+      const obliques=pose(0,-1,-1,-1,-1,-1,-1,0,1,1,1,1,0,0,0);
+      const coeur=pose(0,0,0,1,2,2,1,0,0,-1,-1,0,0,0,0);
+      if(!droits&&!obliques&&!coeur)break;
+      efface();
+      for(const [x,y,a] of points){
+        const dx=Math.abs(x-7.5),dy=Math.abs(y-7.5);
+        if(!a){
+          if(coeur<0&&dx+dy>=5)continue;
+          rect(x,y);
+          if(coeur>0&&dx===3.5&&dy===.5)rect(x+Math.sign(x-7.5),y);
+          if(coeur>1&&dy===3.5&&dx===.5)rect(x,y+Math.sign(y-7.5));
+          continue;
+        }
+        const diagonal=dx>1&&dy>1;
+        const n=diagonal?obliques:droits;
+        if(!diagonal&&n<0&&(dx===7.5||dy===6.5))continue;
+        rect(x+(diagonal?Math.sign(x-7.5)*n:0),y+(diagonal?Math.sign(y-7.5)*n:0),1,1,1);
+        if(!diagonal&&n>0&&dy>1)rect(x,y<8?0:15,1,1,1);
+        if(!diagonal&&n>0&&dx>1)rect(x<8?2:13,y,1,1,1);
+      }
+      break;
+    }
+    case 'feuille': {
+      // La feuille se plie sur sa nervure. Le bord libre se déroule de la tige à la pointe.
+      const front=pose(0,-3,-1,1,3,5,7,9,11,13,14,15,16,17,0);
+      if(!front)break;
+      efface();
+      for(const [x,y,a] of points){
+        const d=Math.abs(front-(13-y));
+        const pli=d<=2?3:d<=4?2:d<=6?1:0;
+        const decalage=Math.round(pli*Math.max(0,x+y-16)/6);
+        const flexion=y<11&&d<=3?1:0;
+        rect(x-decalage-flexion,y,1,1,a);
+      }
+      break;
+    }
+    case 'dossier': {
+      // L'onglet coulisse, la lèvre s'ouvre en biais et dévoile deux intercalaires.
+      const retrait=pose(0,1,2,2,2,2,2,1,1,1,0,0,0,0,0);
+      const angle=pose(0,0,0,1,2,3,4,4,4,3,2,1,0,0,0);
+      if(retrait){efface(6-retrait,2,retrait);efface(7-retrait,3,retrait)}
+      if(!angle)break;
+      for(let x=3;x<=15;x++){
+        const n=Math.round(angle*(x-3)/12);
+        if(!n)continue;
+        efface(x,7,1,n);
+        if(x<14)rect(x,6,1,n,1);
+        if(x<13&&n>=2)efface(x,7);
+        if(x<=14)rect(x,7+n);
+      }
+      break;
+    }
+    default:return false;
+  }
+  return true;
+}
+
+;// Les poses sont toujours calculées depuis la grille d'origine.
+function gesteAction(id,t,c){
+  const {points,rect,efface,ligne,deplace}=c;
+  const i=Math.round(t*14);
+  const pose=(...valeurs)=>valeurs[i];
+  // Traits de deux pixels. Les deux bords suivent le même escalier.
+  function trait(x,y,u,v){
+    ligne(x,y,u,v);
+    ligne(x+1,y,u+1,v);
+  }
+  switch(id){
+    case 'oui': {
+      // La main prend appui à gauche, marque l'angle et signe en remontant.
+      if(!i||i===14) break;
+      const bout=pose(13,12,10,9,8,8,9,10,12,13,14,14,14,13,13);
+      const haut=pose(3,4,6,7,9,10,9,7,5,3,2,1,2,3,3);
+      const coude=pose(12,12,12,12,13,14,14,13,13,12,12,12,12,12,12);
+      const court=pose(7,7,6,6,7,8,9,9,8,8,7,6,7,7,7);
+      efface();
+      trait(1,court,5,coude);
+      trait(5,coude,bout,haut);
+      trait(1,court+1,5,coude);
+      trait(5,coude,bout,haut+1);
+      break;
+    }
+    case 'croix': {
+      // Ciseaux. Un axe fixe, deux lames qui se ferment presque à la verticale.
+      const ecart=pose(5,6,6,5,4,2,1,1,2,4,5,6,5,5,5);
+      const h=pose(5,5,4,4,5,6,6,7,7,6,6,5,5,5,5);
+      efface();
+      for(const s of [-1,1]){
+        trait(7+s*ecart,7-h,7,7);
+        trait(7,8,7-s*ecart,8+h);
+      }
+      break;
+    }
+    case 'equipe': {
+      // Rapprochement des visages. Le second se tourne, son épaule suit.
+      const avant=pose(0,-1,-1,0,1,1,1,1,1,1,0,0,0,0,0);
+      const autre=pose(0,0,1,1,1,1,1,1,1,1,0,0,0,0,0);
+      const salut=pose(0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,0);
+      const reponse=pose(0,0,0,0,0,0,-1,-1,-1,0,0,0,0,0,0);
+      efface();
+      for(const [x,y,a] of points){
+        const second=x>=10;
+        const dx=second?autre-(x>=12&&i>=7&&i<=10?1:0):avant;
+        if(y<=7)rect(x+dx,y+(second?reponse:salut),1,1,a);
+        else rect(x+(y===9&&second&&i>=7&&i<=11?1:0),y,1,1,a);
+      }
+      break;
+    }
+    case 'ecrire': {
+      // La queue aspire une syllabe. Les trois frappes étirent le point central,
+      // puis le dernier point entraîne le bord droit de la bulle.
+      const queue=pose(0,1,2,2,1,0,0,0,0,0,0,0,0,0,0);
+      if(queue){
+        efface(3,11,4,3);
+        rect(3,11,queue+1,1);
+        ligne(3+queue,13-queue,6,12);
+      }
+      if(i>=8&&i<=10)deplace(14,5,1,4,1,0);
+      efface(4,6,8,2);
+      for(let j=0;j<3;j++){
+        const d=Math.abs(i-4-3*j);
+        const h=[6,4,1][d]??2;
+        rect(4+3*j,7-Math.floor(h/2),2,h);
+      }
+      break;
+    }
+    case 'texte': {
+      // Le pli se déroule. La première ligne gagne le blanc libéré par le coin,
+      // les suivantes remontent à leur tour puis retrouvent leur interligne.
+      const pli=pose(4,5,5,4,3,2,1,1,1,2,3,4,4,4,4);
+      if(pli!==4){
+        efface(8,1,6,6);
+        rect(8,1,6-pli);
+        ligne(13-pli,1,13,1+pli);
+        rect(13-pli,1,1,pli+1);
+        rect(13-pli,1+pli,pli+1);
+        rect(13,1+pli,1,6-pli);
+      }
+      efface(4,8,8,5);
+      for(let j=0;j<3;j++){
+        const dy=[0,0,0,0,0,1,2,3,3,3,2,1,0,0,0][i<8?i-j:i]||0;
+        rect(4,8+2*j-dy,j===2?5:8);
+      }
+      break;
+    }
+    case 'crayon': {
+      // La mine reste en appui pendant la prise d'angle, puis paraphe en biais.
+      const angle=pose(0,1,2,3,3,2,1,0,-1,0,1,2,2,1,0);
+      const course=pose(0,0,0,0,1,2,3,4,5,5,4,3,2,1,0);
+      const leve=pose(0,0,0,0,0,0,1,2,3,4,4,3,2,1,0);
+      efface();
+      for(const [x,y,a] of points){
+        const d=Math.round((course*y-angle*(14-y))/14);
+        rect(x+d,y-Math.round(leve*y/14),1,1,a);
+      }
+      for(let j=Math.max(0,2*(i-10));j<Math.min(5,i-3);j++)
+        rect(1+j,14-Math.max(0,j-2),1,1,1);
+      break;
+    }
+    case 'lire': {
+      if(!i||i===14) break;
+      // Un pli creuse le talon. La pointe l'entraîne, le talon se retend.
+      const nez=pose(12,11,10,10,11,13,15,15,15,14,13,12,12,12,12);
+      const base=pose(3,3,2,2,2,2,3,4,5,5,5,4,3,3,3);
+      const pli=pose(0,0,0,1,2,3,4,4,3,2,1,1,1,0,0);
+      efface();
+      for(let j=0;j<6;j++){
+        const x=base+Math.round(pli*j/5);
+        const fin=base+1+Math.floor((nez-base-1)*j/5);
+        rect(x,2+j,fin-x+1);
+        rect(x,13-j,fin-x+1);
+      }
+      break;
+    }
+    case 'pause': {
+      // Deux verrous s'arment, descendent en décalé et butent au même niveau.
+      efface();
+      for(let j=0;j<2;j++){
+        const haut=[2,1,0,1,3,5,6,5,4,3,2,2,2,2,2][i-j*2]??2;
+        const bas=[13,12,11,12,14,15,15,15,14,14,14,13,13,13,13][i-j*2]??13;
+        const x=3+j*7;
+        rect(x,haut,3,bas-haut+1);
+        if(bas===15)rect(x-1,14,5,2);
+      }
+      break;
+    }
+    case 'cloche': {
+      // Rotation autour de l'anse. Le battant touche la lèvre, qui se soulève.
+      const tilt=pose(0,-1,-2,-2,-1,1,2,2,1,0,-1,-1,0,1,0);
+      const battant=pose(0,0,1,3,4,3,1,-2,-4,-3,-1,1,2,1,0);
+      deplace(6,13,4,2,battant,Math.abs(battant)>=4?-1:tilt&&Math.abs(battant)<=1?1:0);
+      if(!tilt)break;
+      efface(0,3,16,9);
+      const d=Math.sign(tilt);
+      for(const s of [-1,1]){
+        const x=s===1?12:3;
+        const bord=s===1?14:1;
+        const y=11-s*d;
+        ligne(s===1?10:5,3,x,4);
+        ligne(x,4,x+tilt,8);
+        ligne(x+tilt,8,bord+d,y);
+      }
+      ligne(1+d,11+d,14+d,11-d);
+      break;
+    }
+    case 'son': {
+      // La membrane rentre, pousse un front court puis un second plus ample.
+      const levre=pose(8,7,6,6,7,9,9,8,7,8,9,9,8,8,8);
+      const proche=pose(11,11,11,10,10,11,12,12,11,10,11,11,12,11,11);
+      const loin=pose(14,14,14,14,13,14,15,15,15,15,14,14,15,15,14);
+      efface();
+      for(let j=0;j<6;j++){
+        const x=[7,6,5,4,2,1][j];
+        const fin=Math.max(x,levre);
+        for(const y of [2+j,13-j])rect(x,y,fin-x+1);
+      }
+      for(const [x,y] of points){
+        if(x<10)continue;
+        const petit=x<=12&&y>=6&&y<=9;
+        if(petit&&i>=3&&i<=5&&x===11)continue;
+        if(!petit&&i>=4&&i<=6&&x===12)continue;
+        rect(x+(petit?proche-11:loin-14),y);
+      }
+      break;
+    }
+    case 'joindre': {
+      // Le brin libre s'écarte. Le petit U coulisse, le fil se referme dessus.
+      const bout=pose(5,4,4,5,6,7,8,8,7,6,5,4,4,5,5);
+      const levier=pose(0,0,1,2,2,2,2,1,0,0,0,0,0,0,0);
+      const boucle=pose(0,0,0,0,-1,-1,0,1,2,2,2,1,1,0,0);
+      efface(3,5,1,8);
+      ligne(3-levier,bout,3,12);
+      efface(7,4,4,8);
+      rect(8,5+boucle,2);
+      rect(7,6+boucle,1,4-boucle);
+      rect(10,6+boucle,1,6);
+      break;
+    }
+    case 'depose': {
+      // La pointe fait ployer le bac depuis le centre. Les bords suivent.
+      const pointe=pose(9,8,7,7,9,11,13,14,14,13,11,10,9,9,9);
+      const queue=pose(1,1,0,0,0,1,2,4,5,5,4,3,2,1,1);
+      const choc=pose(0,0,0,0,0,0,1,2,2,1,0,0,0,0,0);
+      efface();
+      rect(7,queue,2,pointe-queue+1);
+      trait(3,pointe-4,7,pointe);
+      trait(11,pointe-4,7,pointe);
+      for(const x of [1,13])rect(x,11+(choc===2?1:0),2,2);
+      for(let x=2;x<=13;x++)rect(x,13+Math.round(choc*Math.min(1,(x-2)/4,(13-x)/4)));
+      break;
+    }
+    case 'attention': {
+      // Le point comprime la base puis percute la barre. L'onde atteint le sommet.
+      const point=pose(10,11,12,12,11,9,8,9,10,11,11,10,10,10,10);
+      const haut=pose(5,5,5,6,6,5,5,4,4,5,5,6,6,5,5);
+      const bas=pose(8,9,9,10,9,7,6,6,7,8,9,9,8,8,8);
+      efface(7,4,2,9);
+      rect(7,haut,2,bas-haut+1);
+      if(point===12||point===11)rect(6,point,4,1);
+      else rect(7,point,2,2);
+      if(i>=7&&i<=9){
+        deplace(6,1,4,2,0,-1);
+        rect(6,2,1,1);rect(9,2,1,1);
+      }
+      break;
+    }
+    case 'theme': {
+      // Le demi-disque pivote par le bas. À mi-tour les deux moitiés s'inversent.
+      if(!i||i===14)break;
+      const angle=pose(0,-1,0,1,2,3,4,6,6,7,8,9,10,11,12)*Math.PI/6;
+      const a=Math.cos(angle),b=Math.sin(angle);
+      for(let y=2;y<=13;y++){
+        const debut=[6,4,3,3,2,2][Math.min(y,15-y)-2];
+        for(let x=debut;x<16-debut;x++){
+          if((x-7.5)*a-(y-7.5)*b<0)rect(x,y);
+          else efface(x,y,1,1);
+        }
+      }
+      break;
+    }
+    case 'lune': {
+      // La pointe haute se retire. Une vague d'ombre gagne la pointe opposée.
+      const profil=[0,0,-1,-1,0,1,2,3,3,2,1,0,0,0,0];
+      const bord=[8,7,7,7,7,8,9,10,14];
+      efface(6,1,9,9);
+      let precedent=6;
+      for(let j=0;j<9;j++){
+        const d=profil[i-Math.floor(j/3)]||0;
+        const x=bord[j]+(j===8?Math.min(0,d):d);
+        const debut=j<2?6:Math.min(precedent,x-1);
+        rect(debut,j+1,x-debut+1);
+        precedent=x;
+      }
+      break;
+    }
+    case 'portable': {
+      // La charnière cède. Le reflet descend sur la vitre, atteint le clavier
+      // puis remonte à la réouverture.
+      const haut=pose(2,1,1,2,3,5,7,8,8,7,5,3,2,1,2);
+      const reflet=pose(0,0,2,3,5,7,9,10,11,12,10,8,6,3,0);
+      efface(2,1,12,10);
+      rect(3,haut,10);
+      for(const x of [2,13])rect(x,haut+1,1,10-haut);
+      if(reflet>=11)efface(6,12,4,1);
+      else if(reflet>haut){
+        const w=Math.min(8,2*(reflet-haut));
+        rect(8-w/2,reflet,w,1,1);
+      }
+      break;
+    }
+    case 'ecran': {
+      // Allumage cathodique. Du point au trait, puis le balayage ouvre l'image.
+      const w=pose(0,1,2,4,5,5,5,5,5,5,5,5,4,2,0);
+      const h=pose(0,1,1,1,1,2,4,6,6,5,4,3,2,1,0);
+      const y=pose(5,5,5,5,5,5,4,3,3,4,5,6,7,8,8);
+      rect(8-w,y,2*w,h,1);
+      if(h>=4)efface(8-w,y+Math.min(h-2,i-5),2*w,1);
+      break;
+    }
+    case 'ouvre': {
+      // Le cadre libère son angle. La flèche traverse la brèche puis la referme.
+      const d=pose(0,-1,-2,-2,-1,0,1,1,1,1,1,0,0,0,0);
+      const queue=pose(0,0,-1,-2,-2,-2,-1,0,2,3,3,2,1,0,0);
+      const porte=pose(0,1,3,3,3,3,3,3,3,2,1,0,0,0,0);
+      efface(8,1,7,7);
+      efface(6,5,6,5);
+      if(porte){
+        efface(7-porte,4,porte,1);
+        efface(11,10,1,porte);
+      }
+      rect(8+d,1-d,7,2);
+      rect(14+d,3-d,1,5);
+      trait(6+queue,9-queue,12+d,3-d);
+      break;
+    }
+    case 'fleches':
+    case 'ga':
+    case 'dr': {
+      // Plis articulés, sans hampe. Le double chevron ouvre d'abord ses
+      // pointes puis écarte les ailes. Le retour simple est tiré par les ailes.
+      const double=id==='fleches';
+      const pointe=double?pose(1,2,3,3,2,1,0,0,0,0,0,0,1,1,1)
+        :pose(5,6,7,7,5,3,1,1,1,2,3,4,5,5,5);
+      const aile=double?pose(5,5,5,5,5,5,5,5,4,3,3,4,4,5,5)
+        :pose(9,9,10,11,11,10,9,8,6,5,6,8,10,10,9);
+      const h=double?pose(4,4,5,5,4,3,3,4,5,6,6,5,4,4,4)
+        :pose(4,5,5,4,3,3,3,4,5,6,5,4,4,4,4);
+      efface();
+      function chevron(s){
+        const x=pointe,u=aile;
+        // Remplir par rang évite les trous sur les diagonales très couchées.
+        for(let j=0;j<=h;j++){
+          const a=Math.round(x+(u-x)*j/h);
+          const b=Math.round(x+(u-x)*Math.max(0,j-1)/h);
+          const largeur=Math.max(2,Math.abs(a-b)+1);
+          const debut=s?14-a:a+2-largeur;
+          rect(debut,7-j,largeur);
+          rect(debut,8+j,largeur);
+        }
+      }
+      if(id!=='dr')chevron(false);
+      if(id!=='ga')chevron(true);
+      break;
+    }
+    default: return false;
+  }
+  return true;
+}
+
+;/* Les poses viennent des matrices de l’icône vraiment affichée. Les dessins
+   fournis par l’utilisateur (images) ne sont jamais interprétés. */
+const gestesPelote=(()=>{
+  const actifs=new WeakMap(), poses=new Map();
+  const limite=matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+  // Temps d'exposition des poses 1 à 14. La pose 0 est le dessin au repos.
+  // Les mouvements continus n'ont pas d'arrêt artificiel en milieu de course.
+  const rythmes={
+    clap:     [62,112,46,32,36,55,96,44,38,53,60,74,45,47],
+    micro:    [50,54,76,51,46,45,76,49,81,62,54,54,54,46],
+    maki:     [72,58,50,54,65,56,66,117,64,65,61,44,55,56],
+    projets:  [51,45,78,43,43,78,43,43,78,43,43,80,40,40],
+    travaux:  [47,44,41,43,45,79,109,42,38,38,51,61,53,36],
+    jour:     [34,34,36,38,43,51,121,56,45,41,38,35,31,31],
+    images:   [58,53,57,51,48,45,42,42,48,55,59,60,60,54],
+    reglages: [68,57,53,48,46,44,43,43,44,46,48,53,57,68],
+    oui:      [24,26,28,30,30,29,30,30,34,41,129,38,32,30],
+    loupe:    [43,38,46,47,51,50,138,52,43,41,39,38,36,34],
+    carnet:   [45,45,41,44,49,65,42,45,54,115,53,46,43,44],
+    agenda:   [62,62,62,62,62,45,42,44,46,115,45,44,38,38],
+    commande: [32,29,31,29,28,25,66,36,31,30,30,30,31,32],
+    traverse: [62,58,55,51,48,46,45,45,46,48,51,55,58,62],
+    reflet:   [54,51,49,47,45,43,42,42,43,45,47,49,51,54],
+    geste:    [57,48,46,44,47,55,91,64,51,47,45,47,51,57]
+  };
+  function cadence(id,marque){
+    if(marque){
+      // L'exposition dépend du point d'appui du dessin, jamais du statut du service.
+      const profils={
+        claude:[52,50,45,46,74,60,56,48,42,38,44,58,65,56],
+        gpt:[57,38,70,37,69,37,68,37,67,37,66,46,76,45],
+        gemini:[52,50,42,38,45,61,97,52,47,44,40,44,54,60],
+        grok:[67,58,47,38,35,34,41,76,53,47,42,39,42,61],
+        mistral:[48,64,76,52,45,74,94,58,47,56,58,72,61,44],
+        deepseek:[61,54,52,51,48,46,47,48,50,51,55,64,72,54],
+        opencode:[52,46,46,46,88,54,51,96,46,45,44,44,58,53],
+        copilot:[63,51,40,38,68,57,38,40,75,58,43,43,66,54],
+        openrouter:[56,55,48,46,65,61,46,40,38,40,64,56,60,49],
+        cursor:[48,45,50,70,51,46,50,78,50,45,50,68,50,47],
+        perplexity:[44,45,50,58,49,47,76,55,44,48,51,52,58,56],
+        qwen:[65,42,45,51,69,42,45,51,73,42,45,51,68,53]
+      };
+      return profils[id]||rythmes.reflet;
+    }
+    if(Object.hasOwn(rythmes,id))return rythmes[id];
+    if(/^(croix|ga|dr|ouvre|fleches|pause|lire)$/.test(id))return rythmes.commande;
+    if(/^(appareils|journal|science|ondes|vase|soleil|son|cloche|ecrire|texte|crayon|carte)$/.test(id))return rythmes.traverse;
+    return rythmes.geste;
+  }
+  function pixels(dessin){
+    const groupe=new Map();
+    for(const trace of dessin.querySelectorAll('path:not([data-pose])')){
+      const accent=+trace.classList.contains('accent-px');
+      for(const [,sx,sy,sw] of trace.getAttribute('d').matchAll(/M(\d+) (\d+)h(\d+)v1H\d+z/g)){
+        for(let x=+sx;x<+sx + +sw;x++)groupe.set(x+32*(+sy),[x,+sy,accent]);
+      }
+    }
+    return [...groupe.values()];
+  }
+  function grille(points){
+    const mat=new Uint8Array(256);
+    function rect(x,y,w=1,h=1,a=0){
+      for(let j=Math.max(0,y);j<Math.min(16,y+h);j++)
+        for(let i=Math.max(0,x);i<Math.min(16,x+w);i++)mat[i+j*16]=1+a;
+    }
+    for(const [x,y,a] of points)rect(x,y,1,1,a);
+    function efface(x=0,y=0,w=16,h=16){rect(x,y,w,h,-1)}
+    function ligne(x,y,u,v,a=0){
+      let dx=Math.abs(u-x),dy=-Math.abs(v-y),h=x<u?1:-1,k=y<v?1:-1,erreur=dx+dy;
+      for(let n=0;n<64;n++){
+        rect(x,y,1,1,a);
+        if(x===u&&y===v)break;
+        const d=2*erreur;
+        if(d>=dy){erreur+=dy;x+=h}
+        if(d<=dx){erreur+=dx;y+=k}
+      }
+    }
+    function deplace(x,y,w,h,dx,dy){
+      const avant=mat.slice();
+      efface(x,y,w,h);
+      for(let i=Math.max(x,0);i<Math.min(x+w,16);i++)for(let j=Math.max(y,0);j<Math.min(y+h,16);j++){
+        const a=avant[i+16*j];
+        if(a)rect(i+dx,j+dy,1,1,a-1);
+      }
+    }
+    function tracés(){
+      const d=['',''];
+      for(let j=0;j<16;j++)for(let i=0;i<16;){
+        const x=i,a=mat[j*16+i++];
+        while(i<16&&mat[j*16+i]===a)i++;
+        if(a)d[a-1]+=`M${x} ${j}h${i-x}v1H${x}z`;
+      }
+      return d;
+    }
+    return {points,rect,efface,ligne,deplace,tracés};
+  }
+  // Deux tons d'encre sur les seuls pixels du logo. Le contour ne se déforme pas.
+  function reflet(id,points,w){
+    const facettes=points.map(([x,y])=>{
+      const u=(2*x+1)/w-1,v=(2*y+1)/w-1;
+      const X=Math.abs(u),Y=Math.abs(v),r=Math.hypot(u,v);
+      const a=(Math.atan2(v,u)/(2*Math.PI)+1.25)%1;
+      const p='M'+x+' '+y+'h1v1H'+x+'z';
+      return {p,x,y,u,v,X,Y,r,a};
+    });
+    const cycle=n=>Math.abs(n-Math.round(n));
+    return i=>{
+      const couches=['',''];
+      if(!i||i===14)return couches;
+      const t=(i-1)/12;
+      for(const {p,x,y,u,v,X,Y,r,a} of facettes){
+        let e=2;
+        switch(id){
+          case 'claude': // La rosace ramasse ses rayons, puis les déploie depuis le cœur.
+            e=t<.36?Math.abs(r-(1-2.4*t))*4.3:
+              Math.abs(t-.39-.26*cycle(2*a)-.39*r)*8;
+            break;
+          case 'gpt': { // Six brins. La lumière passe alternativement dessus et dessous.
+            const brin=Math.floor(6*a),dans=6*a-brin;
+            e=cycle(a+.052*Math.sin(Math.PI*dans)*(brin%2?1:-1)+.09*(r-.65)-.92*t)*10;
+            break;
+          }
+          case 'gemini': // Les pointes verticales rejoignent le centre, les latérales prennent le relais.
+            e=(t<=.5?Math.abs(Y-1+2*t)+X*.58:Math.abs(X-2*t+1)+Y*.58)*4.7;
+            break;
+          case 'grok': // Coupe en biais, puis fermeture à contre-sens sur l'anneau.
+            e=t<.58?Math.abs(u-v+1.62-5.8*t)*2.8:
+              Math.abs(1.38-Math.abs(u+v)-3.4*(t-.58))*3.5;
+            break;
+          case 'mistral': { // Départs alternés des deux piliers et fermeture sur la marche centrale.
+            const rang=[5,4,3,2,1,1,2,3,4,5,4,3,2][i-1];
+            const bord=x===1||x===5;
+            e=Math.abs(y-rang)*1.6;
+            if(i<=5&&x>=4)e+=.98;
+            if(i>=6&&i<=10&&x<=2)e+=.98;
+            if(i>10)e=Math.abs(y-rang)*1.6+(bord ? .99 : 0);
+            else if(!bord&&x!==3)e+=.86;
+            if(i===7&&x===3)e=0;
+            if(i===13&&x===3)e=1.2;
+            break;
+          }
+          case 'deepseek': // L'onde de la queue au museau est plus basse sous le ventre.
+            e=Math.abs(u-1.08+2.06*t+.18*Math.sin(v*5-3*t))*3.7;
+            break;
+          case 'opencode': // Deux lignes d'un terminal, le retour inverse le balayage.
+            e=t<.56?Math.abs(v+.87-t*2.35)*4:
+               Math.abs(u+.78-(t-.56)*3.95)*3.2+(v<0?2:0);
+            break;
+          case 'copilot': { // Les deux visières clignent, décalées d'un temps.
+            const h=u<0?t:t-.22;
+            e=Math.abs(Y+.09-.76*Math.abs(3.35*h-1.05))*5;
+            if(h<0||h>.69)e=Math.abs(v-.78+2.5*(t-.72))*6+(t<.72?3:0);
+            break;
+          }
+          case 'openrouter': // Un seul trajet jusqu'au nœud, puis deux branches.
+            e=Math.abs(u+1.01-2.14*t+.4*Y)*3.4;
+            break;
+          case 'cursor': { // Les trois faces du volume s'allument le long d'une arête commune.
+            const face=v<-.52*X?0:u>0?1:2;
+            e=Math.abs(3*t-face-(face===0?1+v:1-X))*2.3;
+            break;
+          }
+          case 'perplexity': // Deux volets se déplient depuis la tranche et se referment.
+            e=Math.abs(X-(1-Math.abs(t*2-1))+.29*(t<.5?v:-v))*4.3;
+            break;
+          case 'qwen': // Trois plis tournent par tiers, leurs extrémités prennent du retard.
+            e=cycle(a*3-.33*r-.92*t)*5;
+            break;
+          default:e=Math.abs(u+1-2*t)*4;
+        }
+        if(e<1.38)couches[+(e<.76)]+=p;
+      }
+      return couches;
+    };
+  }
+  function animation(svg){
+    const id=svg.dataset.pixel||'maki';
+    if(id!=='maki'&&[...svg.querySelectorAll('path:not([data-pose])')].some(p=>
+       !/^(?:M\d+ \d+h\d+v1H\d+z)+$/.test(p.getAttribute('d'))))return;
+    if(poses.has(id))return poses.get(id);
+    const points=pixels(svg);
+    const w=svg.viewBox.baseVal.width;
+    const marque=id!=='maki'&&w!==16;
+    const passage=marque&&reflet(id,points,w);
+    const dessins=Array.from({length:15},(_,i)=>{
+      if(id==='maki'){
+        // Le regard précède le déplacement d'une case de l'étoile. Une seule paupière
+        // répond à sa retombée. Les yeux demeurent dans leurs fenêtres de 2 × 2.
+        const etoile=[[0,0,2,2],[0,0,2,2],[0,0,1,2],[-1,0,1,1],
+          [-1,1,2,1],[-1,1,3,1],[0,0,3,2],[1,0,2,3],[1,0,1,3],
+          [1,0,2,2],[0,0,3,1],[0,0,2,1],[0,0,1,2],[0,0,2,2],[0,0,2,2]];
+        const [dx,dy,rx,ry]=etoile[i];
+        const vers=i>=2&&i<=8;
+        let oeil=vers?'M9 14.5h1v2H9zM14 14.5h1v2H14z':'';
+        if(i===9||i===12)oeil='M14 14.5h2v1H14z';
+        if(i===10||i===11)oeil='M14 14.5h2v2H14zM9 14.5h2v1H9z';
+        let s='';
+        for(let l=-ry;l<=ry;l++){
+          const r=Math.floor(rx*(1-Math.abs(l)/ry)),x=19+dx-r;
+          s+='M'+x+' '+(8.5+dy+l)+'h'+(1+r*2)+'v1H'+x+'z';
+        }
+        return [oeil,s];
+      }
+      if(marque)return passage(i);
+      const c=grille(points);
+      const t=i/14;
+      if(!gesteNavigation(id,t,c)&&!gesteProjet(id,t,c)&&!gesteAction(id,t,c))return null;
+      return c.tracés();
+    });
+    if(!dessins.every(Boolean))return;
+    const type=id==='maki'?'maki':marque?'marque':'grille';
+    let duree=0;
+    const fins=cadence(id,marque).map(ms=>duree+=Math.round(ms*1.7));
+    const film={id,dessins,type,duree,fins};
+    poses.set(id,film);
+    return film;
+  }
+  function stop(svg){
+    const etat=svg&&actifs.get(svg);
+    if(!etat)return;
+    cancelAnimationFrame(etat.frame);
+    for(const trace of etat.traces)trace.remove();
+    delete svg.dataset.geste;
+    svg.classList.remove('pi-anime');
+    actifs.delete(svg);
+  }
+  function placer(svg,film){
+    stop(svg);
+    const traces=['base','accent'].map(n=>{
+      const trace=document.createElementNS('http://www.w3.org/2000/svg','path');
+      trace.dataset.pose=n;svg.append(trace);return trace;
+    });
+    svg.dataset.geste=film.type;
+    const etat={traces,indice:-1};
+    actifs.set(svg,etat);
+    return i=>{
+      if(etat.indice===i)return;
+      etat.indice=i;
+      traces.forEach((tr,k)=>tr.setAttribute('d',film.dessins[i][k]));
+    };
+  }
+  function pose(svg,i){
+    const film=animation(svg);
+    if(film)placer(svg,film)(i);
+  }
+  function jouer(svg,vitesse=()=>1,observer,copies=[]){
+    if(!svg||limite.matches||document.hidden)return;
+    const film=animation(svg);
+    if(!film)return;
+    const groupe=[svg,...copies],curseurs=groupe.map(s=>placer(s,film)),etat=actifs.get(svg);
+    const afficher=i=>curseurs.forEach(trace=>trace(i));
+    for(const s of groupe)s.classList.add('pi-anime');
+    let debut=performance.now(),temps=0,indice=1;
+    afficher(1);
+    observer?.(1);
+    function pas(t){
+      if(!svg.isConnected||limite.matches||document.hidden)return groupe.forEach(stop);
+      // Une image tardive ne doit pas sauter le geste entier.
+      temps+=Math.min(64,Math.max(0,t-debut))*vitesse();debut=t;
+      if(temps>=film.duree){groupe.forEach(stop);observer?.(14,true);return}
+      const prochaine=film.fins.findIndex(fin=>temps<fin)+1;
+      if(prochaine!==indice){
+        indice=prochaine;
+        afficher(indice);observer?.(indice);
+      }
+      etat.frame=requestAnimationFrame(pas);
+    }
+    etat.frame=requestAnimationFrame(pas);
+  }
+  // requestAnimationFrame peut rester suspendu pendant toute la mise en veille.
+  function interrompre(){
+    document.querySelectorAll('svg.pi-anime[data-geste]').forEach(stop);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)interrompre()});
+  limite.addEventListener('change',()=>{if(limite.matches)interrompre()});
+  return {jouer,stop,animation,pose};
+})();
+
+const heures=[["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(76px, 9px); opacity: 1;", "transform: translateX(-24px);"], ["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(90px, 8px); opacity: 1;", "transform: translateX(-22px);"], ["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(105px, 8px); opacity: 1;", "transform: translateX(-20px);"], ["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(120px, 9px); opacity: 1;", "transform: translateX(-18px);"], ["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(135px, 11px); opacity: 1;", "transform: translateX(-16px);"], ["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(149px, 13px); opacity: 1;", "transform: translateX(-14px);"], ["aube", "10%", "transform: translate(18px, 17px); opacity: 1;", "transform: translate(164px, 15px); opacity: 1;", "transform: translateX(-12px);"], ["aube", "29%", "transform: translate(29px, 15px); opacity: 1;", "transform: translate(179px, 18px); opacity: 1;", "transform: translateX(-10px);"], ["aube", "48%", "transform: translate(40px, 13px); opacity: 1;", "transform: translate(179px, 18px); opacity: 0;", "transform: translateX(-8px);"], ["jour", "64%", "transform: translate(50px, 11px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(-6px);"], ["jour", "78%", "transform: translate(61px, 10px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(-4px);"], ["jour", "89%", "transform: translate(72px, 9px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(-2px);"], ["jour", "96%", "transform: translate(83px, 8px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(0px);"], ["jour", "100%", "transform: translate(93px, 8px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(2px);"], ["jour", "99%", "transform: translate(104px, 8px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(4px);"], ["jour", "95%", "transform: translate(115px, 9px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(6px);"], ["jour", "87%", "transform: translate(125px, 10px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(8px);"], ["jour", "75%", "transform: translate(136px, 11px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(10px);"], ["soir", "60%", "transform: translate(147px, 12px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(12px);"], ["soir", "43%", "transform: translate(158px, 14px); opacity: 1;", "transform: translate(13px, 18px); opacity: 0;", "transform: translateX(14px);"], ["soir", "25%", "transform: translate(168px, 16px); opacity: 1;", "transform: translate(17px, 17px); opacity: 1;", "transform: translateX(16px);"], ["nuit", "5%", "transform: translate(179px, 18px); opacity: 1;", "transform: translate(31px, 15px); opacity: 1;", "transform: translateX(18px);"], ["nuit", "0%", "transform: translate(179px, 18px); opacity: 0;", "transform: translate(46px, 12px); opacity: 1;", "transform: translateX(20px);"], ["nuit", "0%", "transform: translate(13px, 18px); opacity: 0;", "transform: translate(61px, 10px); opacity: 1;", "transform: translateX(22px);"]];
+const $=q=>document.querySelector(q);
+const tous=q=>Array.from(document.querySelectorAll(q));
+const icones=tous('.tile'), filtres=tous('[data-filter]'), ciel=$('[data-if-ciel]'), nuit=$('#nuit');
+const reduit=matchMedia('(prefers-reduced-motion:reduce),(forced-colors:active)');
+const controles=$('.controls'), lire=$('#play'), ralentir=$('#slow');
+let lent=false, moteur=null, jeu=[], vague=false, reposInitial=false;
+const animations=new Set();
+function vitesse(){return lent ? .5 : 1}
+function reprendre(el){
+  for(const a of el.getAnimations({subtree:true})){
+    if(a instanceof CSSTransition)continue;
+    a.playbackRate=vitesse();
+    animations.add(a);
+    const fini=()=>animations.delete(a);
+    a.finished.then(fini,fini);
+  }
+}
+function boutonLecture(actif){
+  vague=actif;
+  lire.setAttribute('aria-pressed',String(actif));
+  lire.querySelector('span').textContent=actif?'Arrêter':'Animate all';
+  lire.querySelector('path').setAttribute('d',actif?'M2 2h12v12H2z':'M3 1v14l11-7z');
+}
+function eteindre(t){
+  delete t.dataset.playing;
+  gestesPelote.stop(t.querySelector('svg'));
+}
+const banc=$('#banc'),poses=$('.banc .poses'),loupe=$('#rejouer');
+let selection,relance;
+const petit=$('#taille'),boucle=$('#boucle'),curseur=$('#pose');
+let suiviSignal,lectureSignal=[];
+// Le lecteur échantillonne directement les animations CSS extraites de Pelote.
+function signal(el){
+  el.dataset.signal='';
+  return el.getAnimations().find(a=>a instanceof CSSAnimation);
+}
+function poseSignal(el,i){
+  const a=signal(el);
+  const duree=a.effect.getTiming().duration;
+  a.pause();
+  a.currentTime=i*duree/14;
+  return duree;
+}
+function jouerSignal(elements,observer){
+  lectureSignal=elements.map(signal);
+  const a=lectureSignal[0];
+  for(const animation of lectureSignal){
+    animation.playbackRate=vitesse();
+    animations.add(animation);
+  }
+  const duree=a.effect.getTiming().duration;
+  function suivre(){
+    const fin=a.playState==='finished';
+    const i=fin?14:Math.min(13,Math.floor(14*a.currentTime/duree));
+    if(fin)pauseBanc();
+    else suiviSignal=requestAnimationFrame(suivre);
+    observer(i,fin);
+  }
+  suivre();
+}
+function pauseBanc(){
+  clearTimeout(relance);
+  cancelAnimationFrame(suiviSignal);
+  for(const a of lectureSignal)animations.delete(a);
+  lectureSignal=[];
+  if(selection)delete selection.dataset.playing;
+  for(const s of [loupe,petit,selection]){
+    gestesPelote.stop(s?.querySelector('svg'));
+    const el=s?.querySelector('[data-signal]');
+    if(!el)continue;
+    delete el.dataset.signal;
+    // Un rejeu immédiat doit créer une nouvelle animation, même dans la même tâche.
+    el.getAnimations();
+  }
+  for(const b of poses.children)delete b.dataset.lu;
+}
+function tempsBanc(){
+  const svg=loupe.querySelector('svg');
+  if(svg)$('#duree').textContent=Math.round(gestesPelote.animation(svg).duree/vitesse())+' ms';
+  else if(selection)$('#duree').textContent=Math.round(Number(loupe.dataset.ms)/vitesse())+' ms';
+}
+function fermerBanc(retour=false){
+  if(banc.hidden)return;
+  banc.hidden=true;
+  pauseBanc();
+  boucle.setAttribute('aria-pressed','false');
+  petit.querySelector('svg,i')?.remove();
+  poses.replaceChildren();loupe.replaceChildren();
+  if(retour&&selection?.isConnected)selection.focus({preventScroll:true});
+  selection=null;
+}
+function rejouer(){
+  const svg=loupe.querySelector('svg');
+  if(!selection||reduit.matches)return;
+  for(const b of poses.children)b.setAttribute('aria-pressed','false');
+  pauseBanc();
+  tempsBanc();
+  const reel=petit.querySelector('svg'),tuile=selection.querySelector('svg');
+  selection.dataset.playing='';
+  const observer=(i,fin)=>{
+    curseur.value=i+1;
+    $('#chronometre').textContent='Pose '+String(i+1).padStart(2,'0')+' / 15';
+    for(const b of poses.children)b.toggleAttribute('data-lu',Number(b.dataset.i)===i&&!fin);
+    if(!fin)return;
+    delete selection.dataset.playing;
+    if(boucle.matches('[aria-pressed=true]'))relance=setTimeout(rejouer,540);
+  };
+  if(svg)gestesPelote.jouer(svg,vitesse,observer,[reel,tuile]);
+  else jouerSignal([loupe,petit,selection].map(s=>s.querySelector('i')),observer);
+}
+function figer(i){
+  pauseBanc();
+  boucle.setAttribute('aria-pressed','false');
+  for(const q of poses.children)q.setAttribute('aria-pressed',String(Number(q.dataset.i)===i));
+  for(const s of [loupe,petit,selection]){
+    const svg=s.querySelector('svg');
+    if(svg)gestesPelote.pose(svg,i);else poseSignal(s.querySelector('i'),i);
+  }
+  $('#pose').value=i+1;
+  $('#chronometre').textContent='Pose '+String(i+1).padStart(2,'0')+' / 15';
+}
+$('#pose').oninput=e=>figer(Number(e.target.value)-1);
+// Les contacts clés ne tombent pas toujours sur une graduation régulière.
+// Conserver la pose 8 au centre pour la fermeture du clap.
+function instants(film){
+  const cles={
+    clap:[0,2,4,7,8,9,11],
+    maki:[0,3,4,7,9,10,12],projets:[0,2,4,6,7,10,12],travaux:[0,2,3,4,5,6,7],
+    micro:[0,2,4,6,8,10,12],reglages:[0,2,4,7,9,11,13],loupe:[0,2,4,6,9,11,12],
+    agenda:[0,2,4,6,8,10,12],cloche:[0,2,4,6,8,10,12],equipe:[0,1,3,5,7,9,10]
+  };
+  const cibles=cles[film.id]||[0,2,4,7,9,11,13];
+  const deja=new Set(),retenus=[];
+  // En cas de pose tenue, prendre la prochaine image différente. Conserver
+  // les temps d'exposition sur la piste et pendant la lecture.
+  for(const i of [...cibles,...film.dessins.keys()]){
+    const signature=film.dessins[i].join('|');
+    if(deja.has(signature))continue;
+    retenus.push(i);deja.add(signature);
+    if(retenus.length===7)break;
+  }
+  return retenus.sort((a,b)=>a-b);
+}
+function examiner(t){
+  const dessin=t.querySelector('.art > :is(svg,i)');
+  if(!dessin||reduit.matches)return;
+  const css=dessin.matches('i');
+  const film=css?null:gestesPelote.animation(dessin);
+  if(!css&&!film)return;
+  selection=t;
+  banc.hidden=false;
+  $('#nomPose').textContent=t.textContent.trim();
+  $('#intention').textContent=t.dataset.intention;
+  const grand=dessin.cloneNode(true);
+  loupe.replaceChildren(grand);
+  petit.prepend(dessin.cloneNode(true));
+  petit.querySelector('span').textContent=css?(t.dataset.id==='appui'?'10 px':'12 px'):'16 px';
+  const contacts={sablier:[0,2,4,6,8,10,12],interruption:[0,1,2,4,6,8,10],appui:[0,1,2,3,4,5,7]};
+  const selectionPose=css?contacts[t.dataset.id]:instants(film);
+  poses.style.gridTemplateColumns='repeat('+selectionPose.length+', minmax(0,1fr))';
+  for(const i of selectionPose){
+    const b=document.createElement('button'),silhouette=dessin.cloneNode(true);
+    b.type='button';b.setAttribute('aria-label','Afficher la pose '+(i+1)+' sur 15');
+    b.append(silhouette);poses.append(b);
+    if(css){
+      const duree=poseSignal(silhouette,i);
+      if(i===0)loupe.dataset.ms=duree;
+    }else gestesPelote.pose(silhouette,i);
+    b.dataset.i=i;b.onclick=()=>figer(i);
+  }
+  rejouer();
+  const manque=t.getBoundingClientRect().bottom-banc.getBoundingClientRect().top+12;
+  if(manque>0)window.scrollBy(0,manque);
+}
+loupe.onclick=rejouer;
+$('#encore').onclick=rejouer;
+$('#demi').onclick=()=>ralentir.click();
+boucle.onclick=()=>{
+  const actif=!boucle.matches('[aria-pressed=true]');
+  boucle.setAttribute('aria-pressed',String(actif));
+  if(actif)rejouer();else clearTimeout(relance);
+};
+$('#fermer').onclick=()=>fermerBanc(true);
+function arret(){
+  fermerBanc();
+  if(moteur!==null)cancelAnimationFrame(moteur);
+  moteur=null;jeu=[];
+  if(vague)coucher(reposInitial);
+  boutonLecture(false);
+  for(const a of animations)a.cancel();
+  animations.clear();
+  icones.forEach(eteindre);
+}
+function jouer(plan){
+  jeu=plan.sort((a,b)=>a[0]-b[0]);
+  let date=performance.now(),temps=0;
+  function pas(t){
+    // Après une image tardive, préserver le passage visible de chaque dessin.
+    temps+=Math.min(64,Math.max(0,t-date))*vitesse();date=t;
+    while(jeu.length && jeu[0][0]<=temps)jeu.shift()[1]();
+    if(jeu.length)moteur=requestAnimationFrame(pas);
+    else {moteur=null;boutonLecture(false)}
+  }
+  moteur=requestAnimationFrame(pas);
+}
+function heure(i){
+  const [phase,jour,soleil,lune,brume]=heures[i];
+  ciel.dataset.ifCiel=phase;ciel.style.setProperty('--jour',jour);
+  $('.if-soleil').style.cssText=soleil;$('.if-lune').style.cssText=lune;$('.if-brume').style.cssText=brume;
+  $('#ciel small').textContent=String(i).padStart(2,'0')+' h';
+}
+function coucher(auRepos){
+  nuit.classList.toggle('repos',auRepos);
+  nuit.setAttribute('aria-pressed',String(auRepos));
+  nuit.querySelector('small').textContent=auRepos?'Revenir':'Stay up';
+  reprendre(nuit);
+}
+function ajouterCiel(plan){
+  for(let i=0;i<=24;i++)plan.push([i*190,()=>heure(i%24)]);
+}
+function graphique(){
+  for(const groupe of tous('.barres'))Array.from(groupe.children).forEach((el,i)=>{
+    const a=el.animate([{opacity:.25,transform:'scaleY(.14)'},{opacity:1,transform:'scaleY(1)'}],
+      {duration:270,easing:'steps(6,end)',delay:18*i,fill:'backwards'});
+    a.playbackRate=vitesse();animations.add(a);
+    const fini=()=>animations.delete(a);a.finished.then(fini,fini);
+  });
+}
+function ajouterTuile(plan,t,instant){
+  plan.push([instant,()=>{
+    t.dataset.playing='';gestesPelote.jouer(t.querySelector('svg'),vitesse);reprendre(t);
+  }]);
+  const svg=t.querySelector('svg');
+  const duree=svg?gestesPelote.animation(svg).duree+85:t.dataset.id==='sablier'?1080:t.dataset.id==='appui'?490:650;
+  plan.push([instant+duree,()=>eteindre(t)]);
+}
+function deselection(){for(const t of icones)delete t.dataset.choisi}
+const grille=$('.grille');
+function entree(t){
+  for(const autre of icones)autre.tabIndex=autre===t?0:-1;
+}
+entree(icones[0]);
+grille.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  const visibles=icones.filter(t=>!t.hidden);
+  const i=visibles.indexOf(e.target);
+  if(i<0)return;
+  const n=getComputedStyle(grille).gridTemplateColumns.split(' ').length;
+  const k={ArrowRight:i+1,ArrowLeft:i-1,ArrowDown:i+n,ArrowUp:i-n,Home:0,End:visibles.length-1}[e.key];
+  if(!Number.isInteger(k))return;
+  e.preventDefault();
+  if(!visibles[k])return;
+  arret();deselection();
+  if(reduit.matches){
+    $('#motionHint').textContent='Mouvement réduit. Choisis une icône pour lire son geste.';
+    $('#info').textContent='';
+  }
+  entree(visibles[k]);visibles[k].focus();
+});
+$('#echelle').onclick=e=>{
+  e.currentTarget.setAttribute('aria-pressed',String(grille.classList.toggle('reelle')));
+};
+function ensemble(){
+  arret();deselection();
+  if(reduit.matches)return;
+  reposInitial=nuit.classList.contains('repos');
+  const plan=[[0,graphique],[120,()=>coucher(!reposInitial)],[3850,()=>coucher(reposInitial)]];
+  ajouterCiel(plan);
+  const visibles=icones.filter(t=>!t.hidden);
+  const ecart=Math.min(315,9200/visibles.length);
+  visibles.forEach((t,i)=>ajouterTuile(plan,t,80+i*ecart));
+  boutonLecture(true);jouer(plan);
+}
+for(const t of icones)t.addEventListener('click',()=>{
+  const clavier=t.matches(':focus-visible');
+  arret();deselection();entree(t);t.dataset.choisi='';
+  $('#info').textContent=t.textContent.trim();
+  if(reduit.matches){
+    $('#motionHint').textContent=t.textContent.trim()+' · '+t.dataset.intention;
+    $('#info').textContent=$('#motionHint').textContent;return;
+  }
+  examiner(t);
+  if(clavier)curseur.focus({preventScroll:true});
+});
+filtres.forEach(f=>f.addEventListener('click',()=>{
+  arret();deselection();
+  filtres.forEach(b=>b.setAttribute('aria-pressed',String(b===f)));
+  for(const t of icones)t.hidden=f.dataset.filter!=='All'&&f.dataset.filter!==t.dataset.family;
+  entree(icones.find(t=>!t.hidden));
+  $('#info').textContent=icones.filter(t=>!t.hidden).length+' dessins';
+  if(reduit.matches)$('#motionHint').textContent='Mouvement réduit. Choisis une icône pour lire son geste.';
+}));
+$('#fond').onclick=()=>{
+  const nuit=document.documentElement.dataset.fond!=='nuit',f=$('#fond');
+  document.documentElement.dataset.fond=nuit?'nuit':'clair';f.setAttribute('aria-pressed',String(nuit));
+  f.querySelector('span').textContent=nuit?'Light background':'Dark background';
+  f.setAttribute('aria-label',f.querySelector('span').textContent);
+  f.querySelector('path').setAttribute('d',nuit?'M7 0h2v3H7zM7 13h2v3H7zM0 7h3v2H0zM13 7h3v2h-3zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM6 5h4v1h1v4h-1v1H6v-1H5V6h1z':'M7 1h2v1H7v2H5v6h2v2h5v-2h2V8h1v4h-2v2H6v-1H4v-2H2V5h2V3h3z');
+};
+ralentir.onclick=()=>{
+  lent=!lent;ralentir.setAttribute('aria-pressed',String(lent));
+  $('#demi').setAttribute('aria-pressed',String(lent));
+  tempsBanc();
+  for(const a of animations)a.updatePlaybackRate(vitesse());
+  $('#info').textContent=lent?'Vitesse divisée par deux':'Vitesse normale';
+};
+lire.onclick=()=>vague?arret():ensemble();
+$('#ciel').onclick=()=>{
+  arret();
+  if(reduit.matches){heure(ciel.dataset.ifCiel==='nuit'?12:0);return}
+  const plan=[];ajouterCiel(plan);jouer(plan);
+};
+nuit.onclick=()=>{const suivant=!nuit.classList.contains('repos');arret();coucher(suivant)};
+$('#graph').onclick=()=>{arret();if(!reduit.matches)graphique()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){fermerBanc(true);arret()}});
+function preferences(){
+  arret();controles.hidden=reduit.matches;$('#motionHint').hidden=!reduit.matches;
+  $('#motionHint').textContent='Mouvement réduit. Choisis une icône pour lire son geste.'
+  if(reduit.matches&&lent)ralentir.click();
+  $('.title p').hidden=reduit.matches;$('#graph').disabled=reduit.matches;
+  heure(0);coucher(false);
+}
+reduit.addEventListener('change',preferences);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)arret()});
+preferences();
+</script>
+<style>body svg [fill="#192058"]{fill:#0b1f4e}
+body svg [fill="#343787"]{fill:#173b88}
+body svg [fill="#7054a0"]{fill:#2a5fc6}
+body svg [fill="#d96e85"]{fill:#5a93f4}
+body svg [fill="#ffad73"]{fill:#abcdff}
+body svg [fill="#ffecae"]{fill:#eaf2ff}
+body svg [fill="#fff6c2"]{fill:#ffffff}
+body svg [fill="#fff3b7"]{fill:#eaf2ff}
+body svg [fill="#ffef9a"]{fill:#eaf2ff}
+body svg [fill="#31386e"]{fill:#1b459c}
+body svg [fill="#ffce87"]{fill:#cfe1ff}
+body svg [fill="#ffe5ae"]{fill:#ffffff}
+body svg [fill="#f4624c"]{fill:#185eff}
+body svg [fill="#ffd353"]{fill:#ffffff}
+</style>
+</body></html>

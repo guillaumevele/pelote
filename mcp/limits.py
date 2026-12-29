@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Plan limits of the AI clients installed on this computer, as JSON.
+
+Each client is asked through its own usage screen, with the sign-in it already
+has. No token is read and no model is called. Grok and Vibe are left closed when
+they are signed out, because they would open a sign-in page. A client that is missing or signed out says so; a number is never guessed.
+
+  python3 limits.py [--fresh] [--only grok,mistral]
+"""
+import concurrent.futures, datetime as dt, fcntl, json, os, pty, queue, re, select, shutil
+import signal, struct, subprocess, sys, termios, threading, time
+
+HOME = os.path.expanduser("~")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "pelote")
+EMPTY = CACHE + "/empty"
+PATH = os.pathsep.join([os.environ.get("PATH", ""), HOME + "/.local/bin", HOME + "/.grok/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+KEEP = 600
+MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
+
+
+class SignIn(Exception):
+    pass
+
+
+def when(month, day, year=None, hour=0, minute=0, half=None):
+    hour, now = int(hour), dt.datetime.now()
+    if half: hour = hour % 12 + (12 if half == "pm" else 0)
+    d = dt.datetime(int(year or now.year), MONTHS[month[:3].lower()], int(day), hour, int(minute or 0))
+    if not year and d < now - dt.timedelta(days=1): d = d.replace(year=d.year + 1)
+    return iso(d.timestamp())
+
+
+def iso(seconds):
+    return dt.datetime.fromtimestamp(seconds, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if seconds else None
+
+
+def limit(name, used, resets=None):
+    return {"name": name, "used": max(0, min(100, round(used))), "resets": resets}
+
+
+def run(argv, timeout=30):
+    p = subprocess.Popen(argv, cwd=EMPTY, env=dict(os.environ, PATH=PATH), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+    try: return p.communicate(timeout=timeout)[0]
+    finally:
+        try: os.killpg(p.pid, signal.SIGKILL)
+        except OSError: pass
+
+
+def screen(argv, command, pattern):
+    """Open a client, type one command, and return the first match on its screen."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(EMPTY)
+            os.execve(argv[0], argv, dict(os.environ, PATH=PATH, TERM="xterm-256color"))
+        finally:
+            os._exit(127)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 140, 0, 0))
+    raw, last = b"", time.time()
+
+    def read(seconds, wanted=None, quiet=None):
+        nonlocal raw, last
+        end = time.time() + seconds
+        while time.time() < end:
+            if select.select([fd], [], [], .2)[0]:
+                try: more = os.read(fd, 65536)
+                except OSError: return None
+                raw += more; last = time.time()
+            text = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?<>=]*[ -/]*[@-~]", " ", raw.decode("utf-8", "replace"))
+            found = wanted and re.search(wanted, text, re.S)
+            if found: return found
+            if quiet and len(text.strip()) > 400 and time.time() - last > quiet: return None
+    try:
+        read(14, quiet=2)
+        for c in command:
+            os.write(fd, c.encode()); read(.15)
+        read(1.2); raw = b""; os.write(fd, b"\r")
+        return read(18, pattern)
+    finally:
+        for s in (signal.SIGTERM, signal.SIGKILL):
+            try: os.killpg(pid, s)
+            except OSError: pass
+            time.sleep(.3)
+        os.close(fd)  # first: on macOS an exiting client waits for its terminal to close
+        for _ in range(20):
+            try:
+                if os.waitpid(pid, os.WNOHANG)[0]: break
+            except OSError: break
+            time.sleep(.1)
+
+
+def claude(path):
+    if not json.loads(run([path, "auth", "status", "--json"]) or "{}").get("loggedIn"): raise SignIn()
+    text, out = run([path, "-p", "/usage"]), []
+    names = {"session": "5 hours", "week (all models)": "Week"}
+    for m in re.finditer(r"Current ([^:\n]+): (\d+)% used([^\n]*)", text):
+        t = re.search(r"resets (\w{3}) (\d+)(?:, (\d{4}))?(?: at|,)? (\d+)(?::(\d\d))?(am|pm)", m[3])
+        out.append(limit(names.get(m[1], m[1][0].upper() + m[1][1:]), int(m[2]), when(*t.groups()) if t else None))
+    return out
+
+
+def codex(path):
+    p = subprocess.Popen([path, "app-server"], cwd=EMPTY, env=dict(os.environ, PATH=PATH), text=True,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    lines = queue.Queue()
+    threading.Thread(target=lambda: [lines.put(x) for x in p.stdout], daemon=True).start()
+
+    def ask(**message):
+        p.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n"); p.stdin.flush()
+        end = time.time() + 15
+        while "id" in message and time.time() < end:
+            try: answer = json.loads(lines.get(timeout=1))
+            except (queue.Empty, ValueError): continue
+            if answer.get("id") == message["id"]: return answer
+        return {}
+    try:
+        ask(id=1, method="initialize", params={"clientInfo": {"name": "pelote", "version": "1"}})
+        ask(method="initialized", params={})
+        limits = (ask(id=2, method="account/rateLimits/read", params=None).get("result") or {}).get("rateLimits") or {}
+    finally:
+        p.kill(); p.wait()
+    names = {300: "5 hours", 10080: "Week"}
+    rows = [w for w in (limits.get("primary"), limits.get("secondary")) if w and w.get("usedPercent") is not None]
+    return [limit(names.get(w.get("windowDurationMins"), "Limit"), w["usedPercent"], iso(w.get("resetsAt"))) for w in rows]
+
+
+def gemini(path):
+    groups = json.loads(run([path, "usage", "--json"]))["command"]["data"]["groups"]
+    names = {"weekly": "Week", "5h": "5 hours"}
+    return [limit(names.get(b.get("window"), b["name"]), 100 * (1 - b["remaining_fraction"]), b.get("reset_time"))
+            for g in groups if g["name"].startswith("Gemini") for b in g["buckets"] if b.get("remaining_fraction") is not None]
+
+
+def grok(path):
+    if not os.path.exists(HOME + "/.grok/auth.json"): raise SignIn()
+    m = screen([path, "--minimal"], "/usage", r"(Weekly|Monthly) limit.*?(\d{1,3})\s*%.*?Resets:\s*([A-Z][a-z]+)\s+(\d+),\s*(\d+):(\d\d)")
+    return [limit("Week" if m[1] == "Weekly" else "Month", int(m[2]), when(m[3], m[4], None, m[5], m[6]))] if m else []
+
+
+def mistral(path):
+    # With an API key, /usage opens a sign-in page: only ask when the account is already connected.
+    try: ready = json.load(open(HOME + "/.vibe/auth_mechanism.json")).get("mechanism") == "oidc"
+    except (OSError, ValueError): ready = False
+    if not ready: raise SignIn()
+    # Vibe hides the plan while a model from another provider is selected.
+    try: config = open(HOME + "/.vibe/config.toml", encoding="utf-8").read()
+    except OSError: config = ""
+    models = [m[1] for block in re.split(r"(?m)^\[", config) if block.startswith("[models]]") and re.search(r'(?m)^provider\s*=\s*"mistral"', block)
+              for m in [re.search(r'(?m)^alias\s*=\s*"([^"]+)"', block)] if m]
+    m = screen([path, *(["--model", models[0]] if models else [])], "/usage", r"Vibe plan.*?(\d{1,3})\s*%\s+used.*?Resets on\s+(\d+)\s+([A-Z][a-z]+)\s+(\d{4})")
+    return [limit("Month", int(m[1]), when(m[3], m[2], m[4]))] if m else []
+
+
+CLIENTS = {"claude": ("Claude", "claude", claude), "openai": ("OpenAI", "codex", codex), "google": ("Google", "agy", gemini),
+           "grok": ("Grok", "grok", grok), "mistral": ("Mistral", "vibe", mistral)}
+
+
+def read_one(key):
+    name, binary, reader = CLIENTS[key]
+    row = {"provider": name, "client": binary, "state": "missing", "limits": [], "at": iso(time.time())}
+    path = shutil.which(binary, path=PATH)
+    if not path: return row
+    try:
+        row["limits"] = reader(path); row["state"] = "measured" if row["limits"] else "unknown"
+    except SignIn: row["state"] = "sign_in"
+    except Exception: row["state"] = "unknown"
+    return row
+
+
+def main(argv):
+    keys = list(CLIENTS)
+    if "--only" in argv: keys = [k for k in argv[argv.index("--only") + 1].split(",") if k in CLIENTS]
+    os.makedirs(EMPTY, exist_ok=True); file, now = CACHE + "/limits.json", time.time()
+    try: kept = json.load(open(file))
+    except (OSError, ValueError): kept = {}
+    # A failed read is kept for a shorter time; a measure past its reset is never reused.
+    def fresh(row):
+        age = now - row["t"]
+        past = any(l["resets"] and l["resets"] <= iso(now) for l in row["row"]["limits"])
+        return 0 <= age < (KEEP if row["row"]["state"] == "measured" else 60) and not past
+    todo = [k for k in keys if "--fresh" in argv or k not in kept or not fresh(kept[k])]
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        for k, row in zip(todo, pool.map(read_one, todo)): kept[k] = {"t": time.time(), "row": row}
+    if todo:
+        temporary = f"{file}.{os.getpid()}"
+        with open(temporary, "w") as f: json.dump(kept, f)
+        os.replace(temporary, file)
+    print(json.dumps({"schema": "pelote.limits.v1", "providers": [kept[k]["row"] for k in keys]}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

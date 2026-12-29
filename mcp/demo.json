@@ -1,0 +1,149 @@
+{
+  "schema": "pelote.v1",
+  "source": "demo",
+  "at": "2026-12-29T04:00:00.000Z",
+  "projects": [
+    {
+      "id": "video",
+      "name": "Video",
+      "status": "decision",
+      "phase": "Editing · 13 of 30 shots rendered",
+      "next": "Review the lighthouse at 00:01. Decide whether to soften the light.",
+      "agents": [
+        {
+          "name": "Mistral Vibe",
+          "status": "waiting",
+          "task": "Waiting for a note on shot 13."
+        },
+        {
+          "name": "Gemini",
+          "status": "active",
+          "task": "Check exposure across shots 14 and 15."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Render shot 13",
+          "status": "done"
+        },
+        {
+          "title": "Review the light at 00:01",
+          "status": "review"
+        },
+        {
+          "title": "Grade the approved shots",
+          "status": "todo"
+        }
+      ],
+      "usage": [
+        {
+          "provider": "Mistral",
+          "input": 405000000,
+          "output": 80000000
+        },
+        {
+          "provider": "Anthropic",
+          "input": 330000000,
+          "output": 50000000
+        },
+        {
+          "provider": "Google",
+          "input": 115000000,
+          "output": 20000000
+        }
+      ],
+      "machines": [
+        {
+          "name": "Mac",
+          "cpu": 14,
+          "gpu": null
+        },
+        {
+          "name": "HP",
+          "cpu": 12,
+          "gpu": 91
+        }
+      ]
+    },
+    {
+      "id": "website",
+      "name": "Website",
+      "status": "active",
+      "phase": "Mobile layout",
+      "next": "Check the navigation on a small screen.",
+      "agents": [
+        {
+          "name": "Codex",
+          "status": "active",
+          "task": "Review the mobile layout at 320 pixels."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Update the gallery",
+          "status": "done"
+        },
+        {
+          "title": "Check navigation at 320 pixels",
+          "status": "active"
+        }
+      ],
+      "usage": [
+        {
+          "provider": "OpenAI",
+          "input": 126000000,
+          "output": 23000000
+        },
+        {
+          "provider": "Mistral",
+          "input": 19000000,
+          "output": 3000000
+        }
+      ],
+      "machines": [
+        {
+          "name": "Mac",
+          "cpu": 22,
+          "gpu": 8
+        }
+      ]
+    },
+    {
+      "id": "podcast",
+      "name": "Podcast",
+      "status": "active",
+      "phase": "Audio review",
+      "next": "Finish checking episodes 11 to 14.",
+      "agents": [
+        {
+          "name": "Mistral Vibe",
+          "status": "active",
+          "task": "Check the sound on episode 10."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Check episode 10",
+          "status": "active"
+        },
+        {
+          "title": "Wait for the guest recording",
+          "status": "blocked"
+        }
+      ],
+      "usage": [
+        {
+          "provider": "Anthropic",
+          "input": 91000000,
+          "output": 13000000
+        },
+        {
+          "provider": "OpenAI",
+          "input": 4000000,
+          "output": 1000000
+        }
+      ],
+      "machines": []
+    }
+  ]
+}
