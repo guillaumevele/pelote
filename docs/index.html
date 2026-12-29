@@ -5940,7 +5940,7 @@ const rendreC = rendre; rendre = (z, h, n) => rendreC(z, colleH(h), n); const le
 const toutes = (L, U) => `<div class="toutes">${[['', 'Maintenant'], ['+', 'Quand tu veux'], ...GR].map(([g, n]) => { const G = L.filter(t => g ? !U.includes(t) && t.g === g : U.includes(t)); return G.length ? `<h3>${n}</h3>` + G.map(t => `<button class="lp fin" data-choix="${t.id}" data-k="c${t.id}">${tuile(pT(t.k), 'p')}<span class="lt"><b>${liens(titre1(t))}</b></span><span class="lq">${t.lim ? e(avantH(t.lim)) : ic('dr')}</span></button>`).join('') : '' }).join('')}</div>`;
 const aussi1 = () => `<nav class="aussi1" data-k="aussi" aria-label="Aussi">${['agenda', 'carnet', ...(VER() ? ['regarder'] : []), 'images'].map(k => `<button data-p="${k}">${ic(ecrans[k][0])}${ecrans[k][1]}</button>`).join('')}</nav>`;
 /* ce que « À regarder » et « Ce qui a changé » disent déjà ne revient pas sous le nom du projet : la nouvelle suivante, ou rien */
-const ditsA = () => [...neufF(), ...aVoirF().slice(0, 1)].map(f => f.fait || f.rep).filter(Boolean).flatMap(z => [clair(z.h), coupeF(clair(z.h), 110)]);
+const ditsA = () => [...neufF(), ...aVoirF().slice(0, 1)].map(f => f.fait || f.rep).filter(Boolean).flatMap(z => [clair(z.h), coupeF(clair(z.h), 110).replace(/\s+…$/,'…')]);
 const ligneA1 = (p, T) => { const s = etat1(p), dj = h => !!h && T.some(d => memeD(d, h)); if (!s || !dj(s.h) && !dj(p.st?.hc)) return ligneP(p); const v = [...p.nv, ...p.ev].sort((a, b) => b.t - a.t).find(v => propre(v.h) && !dj(v.h)); return ligneP(p).replace(/<span class="lh(?: ent)?">.*?<\/span>(?=<\/span><span class="lq)/s, () => v ? `<span class="lh"><span class="n">${maj(jour(v.t))} :</span> ${e(maj(propre(v.h)))}</span>` : '') };
 V[''] = () => {
   avLa = []; const rap = rapAv();
@@ -6599,7 +6599,7 @@ const nulF = () => { if (!D.fl || vieux || aToi().length || plusTard().length ||
 const videF = () => { const n = avancentF(), S = surveille(), w = /<h2>Ce qui coince/.test(S) ? (S.match(/<(?:button|div) class="r[ "]/g) || []).length : 0, s = w ? `<button class="d-neuf" data-vers="surv">${w} à régler</button>` : '';
   return `<section class="d-vide" data-k="videF">${chat('buste')}<h2>Aucune décision en attente</h2><p>${n ? plF(n, 'demande avance', 'demandes avancent') + (w ? ', ' + s : ' sans toi. Tu peux fermer.') : s || 'Tu peux fermer.'}${dirF()}</p></section>` };
 const changeF = () => { if (!D.fl) return demandes(); const N = neufF(), o = ouvert.has('dchg'), C = o || N.length < 6 ? N : N.slice(0, 4), n = avancentF(), v = nbF('averifier');
-  return `<section class="d-dep" id="depF" data-k="depF">${C.length ? `<h2 class="d-t">Ce qui a changé<span>depuis ${quandF(depuis())}</span></h2>${C.map(f => { const z = f.fait || f.rep, fin = f.e === 'finie'; return ligneF(f, fin ? 'fait' : f.e === 'averifier' ? 'rien' : 'cours', fin ? 'Finie, tu l’as dit' : envPas(f.id) ? (envPas(f.id).mo ? 'Message envoyé' : 'Repartie avec ta remarque') : e(sansAdr(coupeF(clair(z.h), 110)))) }).join('')}${N.length > 5 ? `<button class="d-plus" data-o="dchg" aria-expanded="${o}">${o ? 'Replier' : `Voir les ${N.length - 4} autres`}</button>` : ''}` : ''}<button class="d-tout" data-p="fils"><span><b>${n ? plF(n, 'demande avance', 'demandes avancent') : 'Toutes tes demandes'}</b>${v ? `, ${v} à vérifier` : ''}</span>${ic('dr')}</button></section>` };
+  return `<section class="d-dep" id="depF" data-k="depF">${C.length ? `<h2 class="d-t">Ce qui a changé<span>depuis ${quandF(depuis())}</span></h2>${C.map(f => { const z = f.fait || f.rep, fin = f.e === 'finie'; return ligneF(f, fin ? 'fait' : f.e === 'averifier' ? 'rien' : 'cours', fin ? 'Finie, tu l’as dit' : envPas(f.id) ? (envPas(f.id).mo ? 'Message envoyé' : 'Repartie avec ta remarque') : e(sansAdr(coupeF(clair(z.h), 110).replace(/\s+…$/,'…')))) }).join('')}${N.length > 5 ? `<button class="d-plus" data-o="dchg" aria-expanded="${o}">${o ? 'Replier' : `Voir les ${N.length - 4} autres`}</button>` : ''}` : ''}<button class="d-tout" data-p="fils"><span><b>${n ? plF(n, 'demande avance', 'demandes avancent') : 'Toutes tes demandes'}</b>${v ? `, ${v} à vérifier` : ''}</span>${ic('dr')}</button></section>` };
 /* ouvrir une demande : #demande/clé, et le retour revient d'où il vient */
 let VENU = ''; const va3 = va; va = function (p, ev, retour) { if (p !== 'demande') return va3(p, ev, retour); if (page !== 'demande') VENU = page === 'fils' ? 'fils' : ''; const ici = DM; DM = ev || DM; if (page === 'demande' && ici !== DM) { haut.demande = 0; if (!retour) history.pushState(null, '', '#demande/' + DM); dessine(); return scrollTo(0, 0) } va3(p, '', retour); if (!retour) history.replaceState(null, '', '#demande/' + DM); scrollTo(0, 0) };
 /* « C'est bon » : le trait se remplit entre deux coches, puis la carte s'en va. Un toucher coupe court */
@@ -11229,7 +11229,7 @@ const irisFil=(()=>{
         </div>
         <button type="button" data-if-pas="1" aria-label="Heure suivante" ${i===23?'disabled':''}>${ic('dr')}</button>
       </div>
-      <output for="if-heure" aria-live="polite">${txt}</output><small>Les projets simultanés s’additionnent.</small>
+      <div class="if-instant"><output for="if-heure" aria-live="polite">${txt}</output><button type="button" data-if-maintenant ${i===23?'hidden':''}>Maintenant</button></div><small>Les projets simultanés s’additionnent.</small>
       <div class="if-detail">${tranche===null?'':detail(serie,i)}</div><span class="lu">${legende}</span></div></div>`;
   }
   function detail(s,i){
@@ -11263,6 +11263,7 @@ const irisFil=(()=>{
       bouton.disabled=suivant<0||suivant>23;
     }
     lecteur.querySelector('output').textContent=texte;
+    lecteur.querySelector('[data-if-maintenant]').hidden=i===23;
     lecteur.querySelector('.if-detail').innerHTML=detail(s,i);
     lecteur.parentElement.style.setProperty('--pos',((i+.5)/24*100)+'%');
     eclairer(lecteur.parentElement,s,i);
@@ -11272,6 +11273,7 @@ const irisFil=(()=>{
     if(page===''&&ev.target.closest?.('#m :is(.if-liens,.ir-comptes) [data-p="travaux"]:not([data-g],[data-e])'))etapeW='';
   },true);
   document.addEventListener('click',ev=>{
+    if(ev.target.closest?.('[data-if-maintenant]')){lecture(23);document.getElementById('if-heure')?.focus({preventScroll:true});return}
     const pas=ev.target.closest?.('[data-if-pas]');
     if(pas){
       if(!pas.disabled&&tranche!==null)lecture(tranche+Number(pas.dataset.ifPas));
@@ -12805,4 +12807,10 @@ html.film-ouvert{overflow:hidden}
 @media(max-width:599px){:root[data-encre] #m .ita-filtres:has(>button:nth-child(4):last-child){display:grid;grid-template-columns:1fr 1fr}}
 @media(min-width:1100px){:root[data-encre] #m .ps-fiche>.ps-part>.ps-machine{margin-block:12px 0}}
 :root[data-encre] #m .ir-filtres button[aria-pressed=true],:root[data-encre] #m>.seg[data-k=volet] button[aria-pressed=true],:root[data-encre] #m .ir-modes button[aria-pressed=true]{background:transparent!important}</style>
+<style>
+#m #if-lecture .if-instant{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+#m #if-lecture .if-instant [data-if-maintenant]{flex:none;min-height:36px;padding:0 13px;border-radius:9px;background:var(--lavis);color:var(--ton);font-weight:600;font-size:.84rem}
+#m #if-lecture .if-instant [data-if-maintenant][hidden]{display:none}
+#m #if-lecture .if-instant [data-if-maintenant]:focus-visible{outline:2px solid var(--ton);outline-offset:2px}
+</style>
 </body></html>
