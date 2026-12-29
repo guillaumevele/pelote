@@ -52,6 +52,18 @@ function capture(program, args) {
   });
 }
 
+// The guide adds these two options after server.mjs, each with its value.
+function documented(options) {
+  const seen = new Set();
+  for (let i = 0; i < options.length; i += 2) {
+    const [name, value] = [options[i], options[i + 1]];
+    if (!['--snapshot', '--repo'].includes(name) || seen.has(name)) return false;
+    if (typeof value !== 'string' || !value || value.startsWith('--')) return false;
+    seen.add(name);
+  }
+  return true;
+}
+
 function classify(row) {
   if (!row) return 'unconfigured';
   if (row.disabled === true || row.enabled === false) return 'disabled';
@@ -60,7 +72,7 @@ function classify(row) {
   const { command, args = [] } = transport;
   if (type !== 'stdio' || !Array.isArray(args)) return 'different';
   const argv = [...(Array.isArray(command) ? command : [command]), ...args];
-  if (argv.length !== 2 || argv[1] !== entry) return 'different';
+  if (argv[1] !== entry || !documented(argv.slice(2))) return 'different';
   if (argv[0] === 'node' || argv[0] === process.execPath) return 'configured';
   return 'different';
 }
@@ -152,7 +164,10 @@ function jsonDeclaration(file) {
   return row;
 }
 
-export function inspectClients({ home = homedir(), bins, codexList } = {}) {
+export function inspectClients({ home, claudeDir, bins, codexList } = {}) {
+  // Like Claude Code itself: another settings folder replaces the one in the home directory.
+  claudeDir ??= home === undefined && process.env.CLAUDE_CONFIG_DIR || undefined;
+  home ??= homedir();
   const dirs = [join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
   return ids.map(id => {
     try {
@@ -165,7 +180,7 @@ export function inspectClients({ home = homedir(), bins, codexList } = {}) {
         return { id, state: classify(rows[0]) };
       }
       if (id === 'gemini' && !realpathSync(binary).includes('/@google/gemini-cli/')) throw new Error();
-      const file = join(home, {
+      const file = join(id === 'claude' && claudeDir || home, {
         claude: '.claude.json', vibe: '.vibe/config.toml', gemini: '.gemini/settings.json'
       }[id]);
       const stat = lstatSync(file);

@@ -17,7 +17,11 @@ test('the Codex list is filtered, a foreign command never becomes a connection',
     [[], 'unconfigured'],
     [[{ enabled: true, transport: { type: 'stdio', ...launch } }], 'configured'],
     [[{ enabled: false, transport: launch }], 'disabled'],
-    [[{ transport: { command: 'node', args: [script, '--snapshot', marker] } }], 'different'],
+    // The launch line given in the guide, then forms it never gives.
+    [[{ transport: { command: 'node', args: [script, '--snapshot', marker, '--repo', marker] } }], 'configured'],
+    [[{ transport: { command: 'node', args: [script, '--snapshot'] } }], 'different'],
+    [[{ transport: { command: 'node', args: [script, '--snapshot', '--repo'] } }], 'different'],
+    [[{ transport: { command: 'node', args: [script, '--other', marker] } }], 'different'],
     [[{ transport: { command: 'node', args: ['/ailleurs/server.mjs'] } }], 'different'],
     [[{ transport: { command: 'sh', args: [script] } }], 'different'],
     [[{ transport: launch }, { transport: launch }], 'unknown']
@@ -76,6 +80,12 @@ test('isolated macOS home, dedicated MCP settings and failures without private o
       const observed = states().filter(c => ['claude', 'gemini'].includes(c.id));
       assert.deepEqual(observed.map(c => c.state), [expected, expected]);
     }
+    // CLAUDE_CONFIG_DIR: that folder is read, not the home directory.
+    write('.claude.json', json(undefined));
+    write('second/.claude.json', json(launch));
+    const claude = claudeDir => inspectClients({ home, claudeDir, bins, codexList: () => '[]' })[1].state;
+    assert.equal(claude(), 'unconfigured');
+    assert.equal(claude(join(home, 'second')), 'configured');
     write('.claude.json', '{');
     write('.vibe/config.toml', '[invalid');
     bins.gemini = script;

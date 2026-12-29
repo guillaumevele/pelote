@@ -67,11 +67,11 @@ Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote 
 mkdir -p ~/.cache/pelote/empty && cd ~/.cache/pelote/empty && grok
 ```
 
-[diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that.
+[diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI.
 
 ## Import GitHub issues
 
-[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision` and that issue becomes its next step. Without the label, the project keeps the status you type (`active` below). With the GitHub CLI signed in:
+[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision` and that issue becomes its next step. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). With the GitHub CLI signed in:
 
 ```sh
 gh issue list --repo OWNER/REPO --state all --limit 100 \

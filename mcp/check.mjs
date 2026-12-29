@@ -39,7 +39,7 @@ try{
     if(count!==null){total+=count;measured=true}
   }
   check(!errors);
-  console.log('OK · 5 tools · %d projects · %s tokens / 24h', projects.length, measured?String(total):'not measured');
+  console.log('OK · 5 tools · %d %s · %s tokens / 24h', projects.length, projects.length===1?'project':'projects', measured?String(total):'not measured');
 } catch (error) {
   console.error('Check failed. '+(error.code==='ENOENT'?'File not found.':error.message.startsWith('Invalid snapshot')?error.message:'Verify the file and the dependencies.'));
   process.exitCode=1;
