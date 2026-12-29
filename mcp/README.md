@@ -4,7 +4,7 @@ A read-only server over standard input and output (stdio). It listens on no port
 
 ## Try it
 
-From this folder, with Node.js 22.22.3 or later:
+From this folder, with Node.js 22.22.3 or later, and Python 3 on macOS or Linux for the plan limits:
 
 ```sh
 npm ci --ignore-scripts
@@ -16,7 +16,7 @@ The tests start a real server process with the official client and temporary mad
 
 ## Add it to a client
 
-Replace the example path with your own. Without options, the server reads `demo.json`. To use another file, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
+The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads `demo.json`. To use another file, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
 
 ```json
 {
@@ -57,9 +57,9 @@ The `pelote://contract` resource describes the statuses and how to read them. Th
 | `grok` | The `/usage` screen |
 | `vibe` | The `/usage` screen, once Vibe is connected to a Mistral account |
 
-Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. Only `measured` has limits. `used` is the percentage already used and `resets` is a UTC date.
+Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. A failed sign-in may appear as `sign_in` or `unknown`. Only `measured` has limits. `used` is the percentage already used and `resets` is a UTC date.
 
-No token is read by the script and no model is called. Results stay in `~/.cache/pelote` for ten minutes, because opening five clients takes about twenty seconds. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
+The script itself reads no token and sends no prompt to a model: each client answers with the sign-in it already has. Results stay in `~/.cache/pelote`, readable by you only, for ten minutes. They are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`. The cache exists because opening five clients takes about twenty seconds. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
 
 [diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that.
 
@@ -74,7 +74,9 @@ gh issue list --repo OWNER/REPO --state all --limit 100 \
 node check.mjs pelote-import.json
 ```
 
-Start the server with `--snapshot pelote-import.json --repo OWNER/REPO` so that it refuses a file from another repository. The import never overwrites an existing file.
+`owner-repo` is the repository name in lower case, with a hyphen in place of any other sign: `Studio/Demo.App` becomes `studio-demo-app`.
+
+Start the server with `--snapshot /absolute/path/to/pelote-import.json --repo OWNER/REPO` so that it refuses a file from another repository. The import never overwrites an existing file.
 
 ## Write your own snapshot
 

@@ -3,7 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { contract, decodeSnapshot, id, projectStatus, taskStatus, text } from './contract.mjs';
 import { fileSource } from './sources.mjs';
-import { readLimits } from './limits.mjs';
+import { providers, readLimits } from './limits.mjs';
 
 const failure = message => ({ isError: true, content: [{ type: 'text', text: message }] });
 
@@ -76,11 +76,11 @@ export function createPeloteServer({ load, repository, limits = readLimits }) {
   server.registerTool('pelote_limits', {
     description: 'Read the plan limits of the AI clients installed on this computer: share used and reset time. ' +
       'It adapts to what is installed. Never treat "sign_in", "missing" or "unknown" as free capacity.',
-    inputSchema: z.strictObject({ provider: z.enum(['Claude', 'OpenAI', 'Google', 'Grok', 'Mistral']).optional() }),
+    inputSchema: z.strictObject({ provider: z.enum(providers).optional() }),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
   }, async ({ provider }) => {
     try {
-      const data = await limits();
+      const data = await limits(provider);
       const result = { ...data, providers: data.providers.filter(p => !provider || p.provider === provider) };
       return { structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
     } catch {

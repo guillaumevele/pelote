@@ -18,11 +18,19 @@ const shape = z.strictObject({
 
 export const decodeLimits = value => shape.parse(value);
 
-let running;
-// Two agents asking together share one reading.
-export function readLimits() {
-  running ??= promisify(execFile)('python3', ['-I', '-B', script], { timeout: 90_000, maxBuffer: 1_000_000 })
-    .then(({ stdout }) => decodeLimits(JSON.parse(stdout)))
-    .finally(() => { running = undefined; });
-  return running;
+const keys = { Claude: 'claude', OpenAI: 'openai', Google: 'google', Grok: 'grok', Mistral: 'mistral' };
+export const providers = Object.keys(keys);
+
+const running = new Map();
+// Only the requested client is opened. Two agents asking the same thing share one reading.
+export function readLimits(provider) {
+  const key = provider ? keys[provider] : 'all';
+  if (!key) throw new TypeError('Unknown provider.');
+  if (!running.has(key)) {
+    const args = ['-I', '-B', script, ...(provider ? ['--only', key] : [])];
+    running.set(key, promisify(execFile)('python3', args, { timeout: 90_000, maxBuffer: 1_000_000 })
+      .then(({ stdout }) => decodeLimits(JSON.parse(stdout)))
+      .finally(() => running.delete(key)));
+  }
+  return running.get(key);
 }

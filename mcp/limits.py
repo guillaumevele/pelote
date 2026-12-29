@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Plan limits of the AI clients installed on this computer, as JSON.
 
-Each client is asked through its own usage screen, with the sign-in it already
-has. No token is read and no model is called. Grok and Vibe are left closed when
+Each client is asked through its own usage command, with the sign-in it already
+has. This script reads no token and sends no prompt to a model. Grok and Vibe are left closed when
 they are signed out, because they would open a sign-in page. A client that is missing or signed out says so; a number is never guessed.
 
   python3 limits.py [--fresh] [--only grok,mistral]
 """
-import concurrent.futures, datetime as dt, fcntl, json, os, pty, queue, re, select, shutil
+import concurrent.futures, datetime as dt, fcntl, hashlib, json, os, pty, queue, re, select, shutil
 import signal, struct, subprocess, sys, termios, threading, time
 
 HOME = os.path.expanduser("~")
@@ -35,7 +35,8 @@ def iso(seconds):
 
 
 def limit(name, used, resets=None):
-    return {"name": name, "used": max(0, min(100, round(used))), "resets": resets}
+    if not 0 <= used <= 100: raise ValueError("Not a percentage.")
+    return {"name": name, "used": round(used), "resets": resets}
 
 
 def run(argv, timeout=30):
@@ -72,10 +73,12 @@ def screen(argv, command, pattern):
             if found: return found
             if quiet and len(text.strip()) > 400 and time.time() - last > quiet: return None
     try:
-        read(14, quiet=2)
+        read(14, quiet=2); raw = b""
         for c in command:
             os.write(fd, c.encode()); read(.15)
-        read(1.2); raw = b""; os.write(fd, b"\r")
+        # Press Enter only once the client shows the command: never into another dialog.
+        if not read(3, r"\s*".join(command)): return None
+        read(.8); raw = b""; os.write(fd, b"\r")
         return read(18, pattern)
     finally:
         for s in (signal.SIGTERM, signal.SIGKILL):
@@ -171,7 +174,10 @@ def read_one(key):
 def main(argv):
     keys = list(CLIENTS)
     if "--only" in argv: keys = [k for k in argv[argv.index("--only") + 1].split(",") if k in CLIENTS]
-    os.makedirs(EMPTY, exist_ok=True); file, now = CACHE + "/limits.json", time.time()
+    os.makedirs(EMPTY, mode=0o700, exist_ok=True); os.chmod(CACHE, 0o700)
+    # Two accounts never share a measure: the settings folders are part of the name.
+    account = "\0".join(os.environ.get(k, "") for k in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"))
+    file, now = f"{CACHE}/limits-{hashlib.sha256(account.encode()).hexdigest()[:12]}.json", time.time()
     try: kept = json.load(open(file))
     except (OSError, ValueError): kept = {}
     # A failed read is kept for a shorter time; a measure past its reset is never reused.
@@ -184,7 +190,7 @@ def main(argv):
         for k, row in zip(todo, pool.map(read_one, todo)): kept[k] = {"t": time.time(), "row": row}
     if todo:
         temporary = f"{file}.{os.getpid()}"
-        with open(temporary, "w") as f: json.dump(kept, f)
+        with open(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(kept, f)
         os.replace(temporary, file)
     print(json.dumps({"schema": "pelote.limits.v1", "providers": [kept[k]["row"] for k in keys]}))
 

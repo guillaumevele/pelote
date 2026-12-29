@@ -89,13 +89,16 @@ npm ci --ignore-scripts
 node check.mjs
 ```
 
-Then add it to your client. With Claude Code, from the same folder:
+Then add it to your client, from the same folder:
 
 ```sh
-claude mcp add pelote -- node "$(pwd)/server.mjs"
+claude mcp add --scope user pelote -- node "$(pwd)/server.mjs"  # Claude Code
+codex mcp add pelote -- node "$(pwd)/server.mjs"  # Codex
+grok mcp add pelote -- node "$(pwd)/server.mjs"  # Grok Build
+vibe mcp add pelote --transport stdio --command node --arg "$(pwd)/server.mjs"  # Mistral Vibe
 ```
 
-For Codex, Mistral Vibe, Gemini or Grok, use the [configuration in the guide](mcp/README.md#add-it-to-a-client).
+For another client, use the [JSON configuration in the guide](mcp/README.md#add-it-to-a-client).
 
 ### How much is left on each plan?
 
@@ -109,7 +112,7 @@ Ask your agent: "Which of my AI plans has room left?" The `pelote_limits` tool f
 | Grok | Grok Build | Week or month |
 | Mistral | Vibe | Month |
 
-It adapts to your setup. A client you don't have is `missing`, one that is signed out is `sign_in`, and a number is never guessed. It reads no token and calls no model. It works on macOS and Linux with Python 3.
+It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. Pelote itself reads no token and sends no prompt to a model. It works on macOS and Linux with Python 3.
 
 ### Which project is waiting for me?
 

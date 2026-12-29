@@ -22,11 +22,13 @@ async function open(limits) {
 }
 
 test('limits: every provider, or one', async () => {
-  const client = await open(async () => sample);
+  const asked = [];
+  const client = await open(async provider => { asked.push(provider); return sample; });
   const all = await client.callTool({ name: 'pelote_limits', arguments: {} });
   assert.deepEqual(all.structuredContent, sample);
   const one = await client.callTool({ name: 'pelote_limits', arguments: { provider: 'Grok' } });
   assert.deepEqual(one.structuredContent.providers, [sample.providers[1]]);
+  assert.deepEqual(asked, [undefined, 'Grok']);
   await client.close();
 });
 
@@ -47,4 +49,15 @@ test('limits: an empty computer reports missing clients', () => {
   const { providers } = decodeLimits(JSON.parse(out));
   assert.equal(providers.length, 5);
   assert.ok(providers.every(p => p.state === 'missing' && !p.limits.length));
+});
+
+test('limits: two accounts never share a measure', () => {
+  const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  const code = "import runpy,sys;m=runpy.run_path(sys.argv[1]);g=m['main'].__globals__;" +
+    "g['read_one']=lambda k:{'provider':'Claude','client':'claude','state':'measured','limits':[{'name':'Week','used':int(sys.argv[2]),'resets':None}],'at':'x'};m['main'](['--only','claude'])";
+  const read = (account, used) => JSON.parse(execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py'), String(used)],
+    { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH, CLAUDE_CONFIG_DIR: account } })).providers[0].limits[0].used;
+  assert.equal(read('/a', 10), 10);
+  assert.equal(read('/b', 20), 20);
+  assert.equal(read('/a', 99), 10); // still in the cache of the first account
 });
