@@ -12,9 +12,9 @@ This repository has two things you can use today: an **interactive demo** that o
 
 ## Why I built it
 
-I work with several AIs every day: Claude, Codex, Gemini, Grok and Mistral Vibe. I run them all in [T3 Code](https://github.com/pingdotgg/t3code), and I'm keeping it.
+I work on a lot of projects at once, with several AIs: Claude, Codex, Gemini, Grok and Mistral Vibe. I run them all in [T3 Code](https://github.com/pingdotgg/t3code), and I'm keeping it.
 
-My problem was never starting one more agent. It was knowing where everything stood. Which one had finished? Which one was stuck? Which one had been waiting for a yes since this morning?
+One main orchestrator reports to me on all of it, and it kept spamming me. With that many projects in the same conversation, I was getting lost. Which one had finished? Which one was stuck? Which one had been waiting for a yes since this morning?
 
 So I made the screen I was missing. I open it on my phone, I see what needs me, I answer, and I close it.
 
