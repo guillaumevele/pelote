@@ -111,7 +111,7 @@ Ask your agent: "Which of my AI plans has room left?" The `pelote_limits` tool f
 | Grok | Grok Build | Week or month |
 | Mistral | Vibe | Month |
 
-It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. Pelote itself reads no token and sends no prompt to a model. It needs Python 3. I use it on macOS; it is written for Linux too, but not tested there yet.
+It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. Pelote itself reads no token and sends no prompt to a model. It needs Python 3. The tests run on Linux and macOS, but real accounts have only been read on macOS so far.
 
 ### Which project is waiting for me?
 
