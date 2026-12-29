@@ -11331,7 +11331,7 @@ const irisFil=(()=>{
     const bilan=iris.bilan(F);
     return haut+(large()?`<div class="grandA if-grand"><div class="col1">${introduction}${decisions}${g}</div><div class="col2">${liens}${bilan}${d1}${d2}${sortie()}</div></div>`:introduction+decisions+g+liens+bilan+d1+d2+sortie());
   }
-  return {actif:modeFil,accueil,nuit};
+  return {actif:modeFil,accueil,nuit,ciel};
 })();
 
 ;/* Le journal et le choix d'accent fonctionnent sans connexion. */
@@ -12226,6 +12226,7 @@ const liensPelote=(()=>{
  Object.assign(dico,{"{0} à décider maintenant":["{0} to decide now","今決めること {0}件","지금 결정할 {0}개","现在需决定 {0} 项","現在需決定 {0} 項","{0} por decidir ahora","{0} da decidere ora"],"{0} quand tu veux":["{0} whenever you like","{0}件はいつでも","{0}개는 원할 때","{0} 项随时处理","{0} 項隨時處理","{0} cuando quieras","{0} quando vuoi"],"{0} décisions, sans urgence":["{0} decisions, no rush","決定 {0}件、急ぎません","결정 {0}개, 급하지 않음","{0} 项决定，不着急","{0} 項決定，不急","{0} decisiones, sin prisa","{0} decisioni, senza fretta"],"Une décision, sans urgence":["One decision, no rush","決定 1件、急ぎません","결정 1개, 급하지 않음","1 项决定，不着急","1 項決定，不急","Una decisión, sin prisa","Una decisione, senza fretta"],"Sans nouvelles":["No recent news","最近の動きなし","최근 소식 없음","暂无新进展","暫無新進展","Sin novedades","Nessuna novità"]});
  Object.assign(dico,{"Tu peux fermer.": ["You can close this.", "閉じて大丈夫です。", "닫아도 됩니다.", "你可以关闭。", "你可以關閉。", "Puedes cerrar.", "Puoi chiudere."], "Dernier travail il y a {0} min": ["Last work {0} min ago", "最後の作業：{0}分前", "마지막 작업: {0}분 전", "上次工作：{0} 分钟前", "上次工作：{0} 分鐘前", "Último trabajo hace {0} min", "Ultimo lavoro {0} min fa"], "État de {0}:{1}": ["Status at {0}:{1}", "{0}:{1}時点の状態", "{0}:{1} 기준 상태", "{0}:{1} 的状态", "{0}:{1} 的狀態", "Estado de las {0}:{1}", "Stato delle {0}:{1}"], "Vient de s’arrêter": ["Just stopped", "停止したばかり", "방금 멈춤", "刚刚停止", "剛剛停止", "Acaba de parar", "Si è appena fermato"], "Historique indisponible.": ["History unavailable.", "履歴はありません。", "기록을 볼 수 없습니다.", "历史记录不可用。", "無法取得記錄。", "Historial no disponible.", "Cronologia non disponibile."], "Aucune nouvelle depuis 24 heures.": ["No news in the last 24 hours.", "24時間以内の新しい情報はありません。", "지난 24시간 동안 새 소식이 없습니다.", "过去 24 小时没有新消息。", "過去 24 小時沒有新消息。", "Sin novedades en las últimas 24 horas.", "Nessuna novità nelle ultime 24 ore."], "Aucune activité enregistrée sur cette période.": ["No activity recorded for this period.", "この期間の記録はありません。", "이 기간에 기록된 활동이 없습니다.", "此时段没有活动记录。", "此時段沒有活動記錄。", "Sin actividad registrada en este periodo.", "Nessuna attività registrata in questo periodo."], "à l’instant": ["just now", "たった今", "방금", "刚刚", "剛剛", "ahora mismo", "proprio ora"], "Pas de compte rendu.": ["No report.", "報告はありません。", "보고가 없습니다.", "没有报告。", "沒有報告。", "Sin informe.", "Nessun resoconto."], "Le Mac n’a pas encore préparé la réponse.": ["The Mac hasn’t prepared the answer yet.", "Macの回答はまだ準備中です。", "Mac이 아직 답변을 준비하지 않았습니다.", "Mac 尚未准备好回答。", "Mac 尚未準備好回答。", "El Mac aún no ha preparado la respuesta.", "Il Mac non ha ancora preparato la risposta."], "ne répond plus depuis {0} min": ["not responding for {0} min", "{0}分間応答なし", "{0}분째 응답 없음", "已 {0} 分钟无响应", "已 {0} 分鐘無回應", "sin respuesta desde hace {0} min", "non risponde da {0} min"], "ne répond plus depuis {0} h": ["not responding for {0} h", "{0}時間応答なし", "{0}시간째 응답 없음", "已 {0} 小时无响应", "已 {0} 小時無回應", "sin respuesta desde hace {0} h", "non risponde da {0} h"]});
  Object.assign(dico,{"Ouvrir dans T3": ["Open in T3", "T3で開く", "T3에서 열기", "在 T3 中打开", "在 T3 中開啟", "Abrir en T3", "Apri in T3"], "Voir": ["View", "表示", "보기", "查看", "查看", "Ver", "Vedi"], "Voir la page": ["View page", "ページを表示", "페이지 보기", "查看页面", "查看頁面", "Ver la página", "Vedi la pagina"], "Ouvrir le site": ["Open the site", "サイトを開く", "사이트 열기", "打开网站", "開啟網站", "Abrir el sitio", "Apri il sito"], "Lire la réponse de l’équipe": ["Read the team’s reply", "チームの返信を読む", "팀 답변 읽기", "阅读团队回复", "閱讀團隊回覆", "Leer la respuesta del equipo", "Leggi la risposta del team"]});
+ Object.assign(dico,{"Rien à décider ce soir": ["Nothing to decide tonight", "今夜決めることはありません", "오늘 밤 결정할 일 없음", "今晚没有要决定的事", "今晚沒有要決定的事", "Nada que decidir esta noche", "Niente da decidere stasera"], "Une décision à prendre ce soir": ["One decision to make tonight", "今夜決めること 1件", "오늘 밤 결정할 일 1개", "今晚有 1 项决定", "今晚有 1 項決定", "Una decisión para esta noche", "Una decisione per stasera"], "{0} décisions à prendre ce soir": ["{0} decisions to make tonight", "今夜決めること {0}件", "오늘 밤 결정할 일 {0}개", "今晚有 {0} 项决定", "今晚有 {0} 項決定", "{0} decisiones para esta noche", "{0} decisioni per stasera"], "À décider ce soir": ["To decide tonight", "今夜決めること", "오늘 밤 결정할 일", "今晚决定", "今晚決定", "Por decidir esta noche", "Da decidere stasera"], "Prochaine échéance": ["Next deadline", "次の期限", "다음 마감", "下一个截止时间", "下一個截止時間", "Próxima fecha límite", "Prossima scadenza"], "Tes décisions peuvent attendre demain.": ["Your decisions can wait until tomorrow.", "決定は明日で大丈夫です。", "결정은 내일 해도 됩니다.", "这些决定可以等到明天。", "這些決定可以等到明天。", "Tus decisiones pueden esperar a mañana.", "Le tue decisioni possono aspettare domani."], "Demain": ["Tomorrow", "明日", "내일", "明天", "明天", "Mañana", "Domani"], "Rien de prévu demain.": ["Nothing planned tomorrow.", "明日の予定はありません。", "내일 일정이 없습니다.", "明天没有安排。", "明天沒有安排。", "Nada previsto mañana.", "Niente in programma domani."], "Pendant la nuit": ["Overnight", "夜のあいだ", "밤사이", "夜间", "夜間", "Durante la noche", "Durante la notte"], "Terminé aujourd’hui": ["Finished today", "今日終わったこと", "오늘 완료", "今天完成", "今天完成", "Terminado hoy", "Finito oggi"], "Tout voir": ["See all", "すべて見る", "모두 보기", "查看全部", "查看全部", "Ver todo", "Vedi tutto"], "Une décision peut attendre": ["One decision can wait", "決定1件は後で大丈夫", "결정 1개는 나중에", "1 项决定可以等", "1 項決定可以等", "Una decisión puede esperar", "Una decisione può aspettare"], "{0} décisions peuvent attendre": ["{0} decisions can wait", "決定{0}件は後で大丈夫", "결정 {0}개는 나중에", "{0} 项决定可以等", "{0} 項決定可以等", "{0} decisiones pueden esperar", "{0} decisioni possono aspettare"], "Noter une idée pour demain": ["Write down an idea for tomorrow", "明日のためにメモする", "내일을 위한 메모 남기기", "为明天记下想法", "為明天記下想法", "Anotar una idea para mañana", "Annota un’idea per domani"], "Comptes libres": ["Available accounts", "空いているアカウント", "사용 가능한 계정", "可用账户", "可用帳戶", "Cuentas libres", "Account liberi"], "Aucun compte libre": ["No account available", "空きアカウントなし", "사용 가능한 계정 없음", "没有可用账户", "沒有可用帳戶", "Ninguna cuenta libre", "Nessun account libero"], "Réglages": ["Settings", "設定", "설정", "设置", "設定", "Ajustes", "Impostazioni"], "Tous les réglages": ["All settings", "すべての設定", "모든 설정", "所有设置", "所有設定", "Todos los ajustes", "Tutte le impostazioni"], "L’apparence reste sur cet appareil. L’icône est la même partout.": ["Appearance stays on this device. The icon is shared everywhere.", "外観はこのデバイスだけ、アイコンは全デバイス共通です。", "화면 설정은 이 기기에만, 아이콘은 모든 기기에 적용됩니다.", "外观仅用于此设备，图标在所有设备通用。", "外觀僅用於此裝置，圖示在所有裝置通用。", "La apariencia es de este dispositivo. El icono es el mismo en todos.", "L’aspetto resta su questo dispositivo. L’icona è uguale ovunque."], "Thème": ["Theme", "テーマ", "테마", "主题", "主題", "Tema", "Tema"], "Icône": ["Icon", "アイコン", "아이콘", "图标", "圖示", "Icono", "Icona"], "Icône de l’app": ["App icon", "アプリのアイコン", "앱 아이콘", "应用图标", "應用程式圖示", "Icono de la app", "Icona dell’app"], "Bleu": ["Blue", "青", "파랑", "蓝色", "藍色", "Azul", "Blu"], "Nuit": ["Night", "夜", "밤", "夜晚", "夜晚", "Noche", "Notte"], "Ciel": ["Sky", "空", "하늘", "天空", "天空", "Cielo", "Cielo"], "L’icône déjà posée ne change pas seule. Ouvre Pelote dans Safari, touche Partager, puis « Sur l’écran d’accueil ».": ["The icon already on your screen won’t change by itself. Open Pelote in Safari, tap Share, then “Add to Home Screen”.", "追加済みのアイコンは自動では変わりません。SafariでPeloteを開き、共有から「ホーム画面に追加」を選んでください。", "이미 추가한 아이콘은 저절로 바뀌지 않습니다. Safari에서 Pelote를 열고 공유, ‘홈 화면에 추가’를 누르세요.", "已添加的图标不会自动更改。在 Safari 中打开 Pelote，轻点“共享”，再选“添加到主屏幕”。", "已加入的圖示不會自動更改。在 Safari 開啟 Pelote，點「分享」，再選「加入主畫面」。", "El icono ya instalado no cambia solo. Abre Pelote en Safari, toca Compartir y luego «Añadir a pantalla de inicio».", "L’icona già aggiunta non cambia da sola. Apri Pelote in Safari, tocca Condividi, poi «Aggiungi alla schermata Home»."], "Touche Partager, puis « Sur l’écran d’accueil » : cette icône sera utilisée.": ["Tap Share, then “Add to Home Screen”: this icon will be used.", "共有から「ホーム画面に追加」を選ぶと、このアイコンが使われます。", "공유, ‘홈 화면에 추가’를 누르면 이 아이콘이 사용됩니다.", "轻点“共享”，再选“添加到主屏幕”，即会使用此图标。", "點「分享」，再選「加入主畫面」，就會使用此圖示。", "Toca Compartir y luego «Añadir a pantalla de inicio»: se usará este icono.", "Tocca Condividi, poi «Aggiungi alla schermata Home»: verrà usata questa icona."], "Elle sera utilisée la prochaine fois que tu poses Pelote sur l’écran d’accueil.": ["It will be used the next time you add Pelote to a home screen.", "次にPeloteをホーム画面に追加するときに使われます。", "다음에 Pelote를 홈 화면에 추가할 때 사용됩니다.", "下次将 Pelote 添加到主屏幕时使用。", "下次將 Pelote 加入主畫面時使用。", "Se usará la próxima vez que añadas Pelote a la pantalla de inicio.", "Sarà usata la prossima volta che aggiungi Pelote alla schermata Home."], "Gardée sur cet appareil seulement. Le Mac ne répond pas.": ["Saved on this device only. The Mac isn’t responding.", "このデバイスだけに保存しました。Macが応答しません。", "이 기기에만 저장했습니다. Mac이 응답하지 않습니다.", "仅保存在此设备。Mac 没有响应。", "僅儲存在此裝置。Mac 沒有回應。", "Guardado solo en este dispositivo. El Mac no responde.", "Salvata solo su questo dispositivo. Il Mac non risponde."], "Technique": ["Technical", "技術情報", "기술 정보", "技术信息", "技術資訊", "Técnico", "Tecnico"], "Version": ["Version", "バージョン", "버전", "版本", "版本", "Versión", "Versione"], "Dernier relevé": ["Last update", "最終更新", "마지막 업데이트", "上次更新", "上次更新", "Última lectura", "Ultimo rilievo"], "Connexion": ["Connection", "接続", "연결", "连接", "連線", "Conexión", "Connessione"], "Relié au Mac": ["Connected to the Mac", "Macに接続中", "Mac에 연결됨", "已连接 Mac", "已連接 Mac", "Conectado al Mac", "Collegato al Mac"], "Ouverture": ["Opened from", "起動元", "실행 위치", "打开方式", "開啟方式", "Abierto desde", "Aperta da"], "Depuis l’écran d’accueil": ["Home screen", "ホーム画面", "홈 화면", "主屏幕", "主畫面", "Pantalla de inicio", "Schermata Home"], "Dans le navigateur": ["Browser", "ブラウザ", "브라우저", "浏览器", "瀏覽器", "Navegador", "Browser"], "Appareils prévenus": ["Devices notified", "通知先デバイス", "알림 받는 기기", "接收提醒的设备", "接收提醒的裝置", "Dispositivos avisados", "Dispositivi avvisati"], "Recharger l’app": ["Reload the app", "アプリを再読み込み", "앱 새로고침", "重新加载应用", "重新載入應用程式", "Recargar la app", "Ricarica l’app"], "Voir les appareils": ["View devices", "デバイスを見る", "기기 보기", "查看设备", "查看裝置", "Ver dispositivos", "Vedi i dispositivi"], "L’Orchestration est prévenue et les alertes se taisent, sauf urgence. Cela ne donne aucun accord.": ["Orchestration is told and alerts go quiet, except emergencies. This approves nothing.", "オーケストレーションに伝え、緊急時以外は通知を止めます。承認にはなりません。", "오케스트레이션에 알리고 긴급 상황 외에는 알림을 끕니다. 어떤 승인도 아닙니다.", "会通知协调者并静音提醒，紧急情况除外。这不代表任何批准。", "會通知協調者並靜音提醒，緊急情況除外。這不代表任何核准。", "Se avisa a la Orquestación y las alertas callan, salvo urgencia. Esto no aprueba nada.", "L’Orchestrazione viene avvisata e gli avvisi tacciono, salvo urgenze. Questo non approva nulla."]});
  const net=x=>x.replace(/\s+/g,' ').replace(/'/g,'’').trim();
  const fixes=new Map(),motifs=[];
  for(const [source,versions] of Object.entries(dico)){
@@ -12384,6 +12385,123 @@ const liensPelote=(()=>{
  });
  window.addEventListener('languagechange',()=>{if(select.value==='auto')changer()});
  if(indice>=0)traiter(document.body);
+})();
+
+;/* Avant de dormir : quatre questions, dans l'ordre. Que régler ce soir, que se passe-t-il cette nuit, qu'y a-t-il demain, qu'est-ce qui est fini. Le reste se replie. (Guillaume, 29/12, 23 h 12) */
+(()=>{
+  const avant=irisFil.nuit;
+  let suite=false;
+  const minuit=n=>{const d=new Date();d.setHours(0,0,0,0);if(new Date().getHours()<5)n--;d.setDate(d.getDate()+n);return d/1000};
+  const langue=()=>document.documentElement.lang||'fr';
+  const fr=()=>langue().startsWith('fr');
+  const date=t=>fr()?nomJour(t).toLowerCase()+' à '+hm(t):new Date(t*1000).toLocaleString(langue(),{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit',hourCycle:'h23'});
+  const heure=t=>fr()?hm(t):new Date(t*1000).toLocaleTimeString(langue(),{hour:'numeric',minute:'2-digit',hourCycle:'h23'});
+  const nomP=k=>{const p=pT(k);return p?e(noms(p)):''};
+  const bloc=(titre,contenu,k,action='')=>`<section data-k="${k}"><div class="nu-t"><h2>${titre}</h2>${action}</div>${contenu}</section>`;
+  const demande=(t,seule)=>`<button class="lp fin" data-p="" data-g="${t.id}" data-k="nq${t.id}">${tuile(pT(t.k),'p')}<span class="lt"><b>${e(titre1(t))}</b>${t.lim?`<span class="lh pres" translate="no">${e(maj(date(t.lim)))}</span>`:seule?`<span class="lh">${nomP(t.k)}</span>`:''}</span><span class="lq">${ic('dr')}</span></button>`;
+  const moment=a=>`<button class="lp fin nu-m" data-p="${P(a.k)&&a.k!=='coulisses'?a.k:'agenda'}" data-k="nm${e(a.id)}"><time class="n">${a.j?'':heure(a.t)}</time><span class="lt"><b>${e(a.n)}</b>${nomP(a.k)&&!a.n.startsWith(noms(pT(a.k)))?`<span class="lh">${nomP(a.k)}</span>`:''}</span><span class="lq">${ic('dr')}</span></button>`;
+  const finis=()=>{                /* un travail livré, pas une réponse de conversation (celles-ci portent `x`) */
+    const vus=new Set(),d=minuit(0);
+    return (D.tv||[]).filter(t=>/^(livre|verif)$/.test(t.e)&&t.pv?.t>=d&&!t.pv.x&&P(t.k)).sort((a,b)=>b.pv.t-a.pv.t).filter(t=>{const c=t.k+(t.ti||t.pv.h);return !vus.has(c)&&vus.add(c)});
+  };
+  const nomF=t=>t.ti&&!/^[«"“]/.test(t.ti)?t.ti:String(t.pv.h).split(/ : |: |\. /)[0];
+  irisFil.nuit=function(ret,A,C,eq,questions,enCours,alertes){
+    if(dortIl())return avant(ret,A,C,eq,questions,enCours,alertes);
+    const demain=minuit(1),apres=minuit(2),midi=demain+43200;
+    const presse=A.filter(t=>t.lim&&t.lim<midi),reste=A.filter(t=>!presse.includes(t)),proche=reste.filter(t=>t.lim).sort((a,b)=>a.lim-b.lim)[0];
+    const AG=(D.ag||[]).filter(a=>!presse.some(t=>a.id==='l'+t.id)&&!(a.s==='tests'));
+    const J=AG.filter(a=>a.t>=demain&&a.t<apres&&a.t>now()&&!(a.s==='quota'&&a.t<demain+32400)),Q=AG.filter(a=>a.s==='quota'&&a.t>now()&&a.t<demain+32400);
+    const F=finis(),comptes=(D.moy?.ia||[]).filter(a=>a.e==='Libre').map(a=>a.n);
+    const verdict=vieux?'Dernier relevé indisponible.':presse.length?presse.length===1?'Une décision à prendre ce soir':presse.length+' décisions à prendre ce soir':'Rien à décider ce soir';
+    const rassure=vieux||presse.length?'':proche?`<p><span>Prochaine échéance</span> <time translate="no">${e(date(proche.lim))}</time></p>`:'<p>Tes décisions peuvent attendre demain.</p>';
+    const travaux=C.length||eq.length||Q.length;
+    return `<div class="if-nuit nu" data-k="if-nuit">${ret}<div class="if-page">
+      <section class="if-soir" data-k="bn"><div class="if-ciel">${irisFil.ciel(false)}</div>
+       <div class="if-rituel"><h1>Avant de dormir</h1><p class="if-etat">${verdict}</p>${rassure}
+       <button class="b" type="button" data-nuit="1">${ic('lune')}Bonne nuit</button>
+       <small>L’Orchestration est prévenue et les alertes se taisent, sauf urgence. Cela ne donne aucun accord.</small></div></section>
+      <div class="if-veille">
+       <div class="nu-c">
+       ${presse.length?bloc('À décider ce soir',`<div class="lps">${presse.map(t=>demande(t,1)).join('')}</div>`,'nq'):''}
+       ${bloc('Demain',J.length?`<div class="lps">${J.map(moment).join('')}</div>`:'<p class="vide">Rien de prévu demain.</p>','nd',`<button type="button" class="nu-l" data-p="agenda">Calendrier ${ic('dr')}</button>`)}
+       ${bloc('Pendant la nuit',travaux?`${C.length||eq.length?enCours:''}${Q.length?`<div class="lps">${Q.map(moment).join('')}</div>`:''}`:enCours,'nt')}
+       </div><div class="nu-c">
+       ${alertes.length?`<section class="sav" data-k="nsav"><h2>À savoir</h2>${alertes.map(x=>`<p>${e(x)}</p>`).join('')}</section>`:''}
+       ${F.length?bloc('Terminé aujourd’hui',`<div class="lps">${F.slice(0,3).map(t=>`<button class="lp fin" data-p="${t.k}" data-k="nf${e(t.id)}">${tuile(pT(t.k),'p')}<span class="lt"><b>${e(maj(nomF(t)))}</b><span class="lh"><span>${nomP(t.k)}</span>${t.e==='verif'?' · <span>À vérifier</span>':''}</span></span><span class="lq">${ic('dr')}</span></button>`).join('')}</div>`,'nf',F.length>3?`<button type="button" class="nu-l" data-p="travaux"><span>Tout voir</span> <b>${F.length}</b> ${ic('dr')}</button>`:''):''}
+       </div><div class="nu-c nu-f">
+       ${reste.length?`<details class="nu-s" data-nu-suite data-k="ns" ${suite?'open':''}><summary><span>${reste.length===1?'Une décision peut attendre':reste.length+' décisions peuvent attendre'}</span>${ic('dr')}</summary><div class="lps">${reste.map(t=>demande(t)).join('')}</div></details>`:''}
+       <div class="nu-b"><button type="button" data-p="carnet">${ic('ecrire')}<span>Noter une idée pour demain</span></button><button type="button" data-ia>${ic('appareils')}<span>${comptes.length?`<span>Comptes libres</span> <b>${comptes.length}</b>`:'Aucun compte libre'}</span></button></div></div>
+      </div></div></div>`;
+  };
+  document.addEventListener('toggle',ev=>{if(ev.target.matches?.('[data-nu-suite]'))suite=ev.target.open},true);
+})();
+
+;/* Réglages : une seule page. L'apparence reste sur l'appareil ; l'icône est la même partout (`/reglage`). */
+(()=>{
+  const root=document.documentElement,menu=document.getElementById('ir-palette'),cle='pelote.icone.v1';
+  const ICONES={clair:'Clair',bleu:'Bleu',nuit:'Nuit',ciel:'Ciel'},adresse=k=>k==='clair'?'ic/pommemaki.png?v=encre1':`ic/pomme${k}.png?v=e28`;
+  let enCours='',etat='';
+  const locale=()=>{try{return window.stockReperes?.getItem(cle)}catch{return ''}};
+  const choisie=()=>{const k=enCours||(typeof D!=='undefined'&&D?.mp?.o?.icone)||locale();return Object.hasOwn(ICONES,k)?k:'clair'};
+  let lien=document.querySelector('link[rel="apple-touch-icon"]');
+  const demo=!lien;              /* la démo n'a pas de Mac : tout y reste sur l'appareil */
+  if(demo){lien=document.createElement('link');lien.rel='apple-touch-icon';document.head.append(lien)}
+  function poseIcone(){
+    const l=lien,u=adresse(choisie());
+    if(l&&l.getAttribute('href')!==u)l.setAttribute('href',u);
+  }
+  const boutons=(sel,attr)=>[...menu.querySelectorAll(sel)].map(b=>`<button type="button" data-reg-relais="${attr}" data-reg-v="${e(b.dataset[attr])}" ${attr==='nuance'?`class="reg-n" data-n="${e(b.dataset.nuance)}"`:''} aria-pressed="${b.getAttribute('aria-pressed')}">${attr==='nuance'?`<i style="background:${e(getComputedStyle(b.querySelector('i')).backgroundImage!=='none'?getComputedStyle(b.querySelector('i')).backgroundImage:getComputedStyle(b.querySelector('i')).backgroundColor)}"></i>`:''}<span>${e(b.textContent.trim())}</span></button>`).join('');
+  const choix=(titre,contenu,classe='')=>`<div class="reg-l"><h3>${titre}</h3><div class="reg-c ${classe}" role="group" aria-label="${titre}">${contenu}</div></div>`;
+  const ligne=(a,b)=>`<div class="reg-i"><span>${a}</span><b>${b}</b></div>`;
+  const nomPicto=window.pictoPelote?'pictoPelote':'pictoMaison',picto=window[nomPicto],roue='<svg class="i outil-px" viewBox="0 0 16 16" data-pixel="reglages" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M6 1h4v1H6zM2 2h2v1H2zM6 2h4v1H6zM12 2h2v1H12zM1 3h14v1H1zM1 4h14v1H1zM2 5h4v1H2zM10 5h4v1H10zM2 6h3v1H2zM11 6h3v1H11zM0 7h4v1H0zM12 7h4v1H12zM0 8h4v1H0zM12 8h4v1H12zM2 9h3v1H2zM11 9h3v1H11zM2 10h4v1H2zM10 10h4v1H10zM1 11h14v1H1zM1 12h14v1H1zM2 13h2v1H2zM6 13h4v1H6zM12 13h2v1H12zM6 14h4v1H6z"/><path class="accent-px" d="M7 7h2v1H7zM7 8h2v1H7z"/></svg>';
+  window[nomPicto]=k=>k==='reglages'?roue:picto?.(k);
+  ecrans.reglages=['reglages','Réglages'];MERE.reglages='activite';SOUS.activite=['reglages'];
+  V.reglages=()=>{
+    const t=root.dataset.theme||'',langue=document.getElementById('ir-langue');
+    const act=choisie(),pose=POSE;
+    const il=D.t?(root.lang||'fr').startsWith('fr')?hm(D.t):new Date(D.t*1000).toLocaleTimeString(root.lang||'fr',{hour:'numeric',minute:'2-digit',hourCycle:'h23'}):'';
+    const apparence=[
+      choix('Thème',[['','Automatique'],['light','Clair'],['dark','Sombre']].map(([k,n])=>`<button type="button" data-theme-v="${k}" aria-pressed="${t===k}">${n}</button>`).join('')),
+      choix('Disposition',boutons('[data-disposition]','disposition')),
+      choix('Couleur d’accent',boutons('[data-nuance]','nuance'),'reg-6'),
+      langue?`<div class="reg-l"><h3>Langue</h3><select data-reg-langue aria-label="Langue">${langue.innerHTML.replace(/ selected(="")?/g,'').replace(`value="${langue.value}"`,`value="${langue.value}" selected`)}</select></div>`:''].join('');
+    const icone=`<div class="reg-g" role="group" aria-label="Icône de l’app">${Object.entries(ICONES).map(([k,n])=>`<button type="button" data-reg-icone="${k}" aria-pressed="${k===act}"><img src="${adresse(k)}" width="60" height="60" alt=""><span>${n}</span></button>`).join('')}</div>
+      <p class="g s" role="status">${etat||(IOS?pose?'L’icône déjà posée ne change pas seule. Ouvre Pelote dans Safari, touche Partager, puis « Sur l’écran d’accueil ».':'Touche Partager, puis « Sur l’écran d’accueil » : cette icône sera utilisée.':'Elle sera utilisée la prochaine fois que tu poses Pelote sur l’écran d’accueil.')}</p>
+      <button type="button" class="reg-b" data-reg-mascotte><span>Changer de mascotte</span>${ic('dr')}</button>`;
+    const technique=`<div class="reg-t">${ligne('Version',`<span translate="no">${e(D.v||'')}</span>`)}${ligne('Dernier relevé',`<span translate="no">${il}</span>`)}${ligne('Connexion',vieux?'Le Mac ne répond pas':'Relié au Mac')}${ligne('Ouverture',pose?'Depuis l’écran d’accueil':'Dans le navigateur')}${D.na?ligne('Appareils prévenus',D.na):''}</div>
+      <div class="reg-a"><button type="button" class="b" data-reg-recharge>Recharger l’app</button><button type="button" class="b" data-p="activite">Voir les appareils</button></div>`;
+    const bloc=(h,c,k)=>`<section data-k="reg-${k}"><header><h2>${h}</h2></header><div class="carte reg-k">${c}</div></section>`;
+    return tete('<h1>Réglages</h1>','L’apparence reste sur cet appareil. L’icône est la même partout.')+`<div class="reg"><div>${bloc('Apparence',apparence,'app')}</div><div>${bloc('Icône',icone,'ico')}${reglage()}${bloc('Technique',technique,'tec')}</div></div>`;
+  };
+  const tous=document.createElement('button');
+  tous.type='button';tous.dataset.regTous='';tous.innerHTML=`<span>Tous les réglages</span> ${ic('dr')}`;
+  menu.append(tous);
+  tous.addEventListener('click',ev=>{ev.stopPropagation();menu.hidePopover();va('reglages')});
+  document.addEventListener('click',async ev=>{
+    const b=ev.target.closest?.('[data-reg-relais],[data-reg-icone],[data-reg-mascotte],[data-reg-recharge]');
+    if(!b)return;
+    const d=b.dataset;
+    if(d.regRelais){menu.querySelector(`[data-${d.regRelais}="${CSS.escape(d.regV)}"]`)?.click();return dessine()}
+    if('regMascotte' in d)return document.getElementById('mascotte').click();
+    if('regRecharge' in d){b.disabled=true;try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch{}return location.reload()}
+    enCours=d.regIcone;etat='';poseIcone();dessine();
+    try{window.stockReperes?.setItem(cle,enCours)}catch{}
+    if(demo)return;
+    try{
+      const r=await poste('/reglage',{v:D.mp?.v||0,c:crypto.randomUUID().replaceAll('-',''),o:{...(D.mp?.o||{}),icone:enCours}});
+      const x=await r.json();if(x.mp)D.mp=x.mp;
+      if(!r.ok||!x.ok)throw 0;
+    }catch{etat='Gardée sur cet appareil seulement. Le Mac ne répond pas.';}
+    if(D.mp?.o?.icone===enCours)enCours='';
+    dessine();
+  });
+  document.addEventListener('change',ev=>{
+    if(!ev.target.matches?.('[data-reg-langue]'))return;
+    const l=document.getElementById('ir-langue');l.value=ev.target.value;l.dispatchEvent(new Event('change'));
+  });
+  const dessineAvant=dessine;
+  dessine=function(...a){poseIcone();return dessineAvant.apply(this,a)};
+  poseIcone();
 })();
 
 ;window.PRET = 1; if (D) { const [a, b] = location.hash.slice(1).split('/'); b ? va(a === 'x' ? '' : a, b, true) : dessine() }
@@ -12812,5 +12930,66 @@ html.film-ouvert{overflow:hidden}
 #m #if-lecture .if-instant [data-if-maintenant]{flex:none;min-height:36px;padding:0 13px;border-radius:9px;background:var(--lavis);color:var(--ton);font-weight:600;font-size:.84rem}
 #m #if-lecture .if-instant [data-if-maintenant][hidden]{display:none}
 #m #if-lecture .if-instant [data-if-maintenant]:focus-visible{outline:2px solid var(--ton);outline-offset:2px}
+</style>
+<style>#m .if-veille .nu-t{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#m .if-veille .nu-t h2{min-width:0}
+#m .if-veille .nu-l{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;margin:-12px 0 -4px;padding:0;background:none;border:0;box-shadow:none;color:var(--ton);font-size:.86rem;font-weight:600}
+#m .if-veille .nu-l svg{width:13px;height:13px}
+#m .if-veille .nu-m{grid-template-columns:auto minmax(0,1fr) auto}
+#m .if-veille .nu-m time{min-width:4.6em;color:var(--ink);font-size:.925rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#m .if-veille .vide{margin:0;padding:0;color:var(--g);font-size:.925rem;text-align:left}
+#m .if-veille .sav p{margin:0 0 8px;line-height:1.42;font-size:.925rem}
+#m .if-veille .sav p:last-child{margin-bottom:0}
+#m .if-veille .nu-s summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 16px;border-radius:12px;background:var(--surface);font-size:.925rem;font-weight:600;cursor:pointer;list-style:none}
+#m .if-veille .nu-s summary::-webkit-details-marker{display:none}
+#m .if-veille .nu-s summary svg{width:14px;height:14px;flex:none}
+#m .if-veille .nu-s[open] summary svg{transform:rotate(90deg)}
+#m .if-veille .nu-s .lps{border-top:0;margin-top:4px}
+#m .if-veille .nu-b{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#m .if-veille .nu-b button{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border:0;border-radius:12px;background:var(--surface);box-shadow:none;color:var(--ink);font-size:.86rem;font-weight:570;line-height:1.25;text-align:left}
+#m .if-veille .nu-b svg{width:18px;height:18px;flex:none}
+#m .if-rituel p time{white-space:nowrap;font-weight:600}
+#m .reg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;align-items:start}
+#m .reg>div{display:grid;gap:28px;min-width:0}
+#m .reg section{margin:0}
+#m .reg .reg-k{display:grid;gap:20px;padding:18px}
+#m .reg .reg-l{display:grid;gap:8px;min-width:0}
+#m .reg h3{margin:0;font-size:.86rem;font-weight:600;color:var(--g);letter-spacing:0}
+#m .reg-c{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#m .reg :is(.reg-c,.reg-g) button{min-width:0;min-height:44px;padding:8px 6px;border:0;border-radius:10px;background:var(--lavis);color:var(--ink);font-size:.86rem;font-weight:560;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;overflow-wrap:anywhere}
+#m .reg :is(.reg-c,.reg-g) button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ton);font-weight:650}
+#m .reg-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#m .reg .reg-g button{flex-direction:column;padding:12px 4px 10px}
+#m .reg-g img{width:min(60px,100%);height:auto;aspect-ratio:1;border-radius:22%;image-rendering:pixelated;box-shadow:0 0 0 1px var(--l)}
+#m .reg-n i{width:14px;height:14px;border-radius:4px;flex:none;background:var(--reg-n,var(--ton))}
+#m .reg .reg-b{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ton);font-weight:600;font-size:.925rem}
+#m .reg .reg-b svg{width:14px;height:14px}
+#m .reg-k p{margin:0;line-height:1.42}
+#m .reg select{width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--l);border-radius:10px;background:var(--lavis);color:var(--ink);font:550 16px/1.2 var(--texte,system-ui)}
+#m .reg-t{display:grid}
+#m .reg-i{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--l);font-size:.925rem}
+#m .reg-i:first-child{border-top:0;padding-top:0}
+#m .reg-i>span{color:var(--g)}
+#m .reg-i b{font-weight:570;text-align:right;overflow-wrap:anywhere}
+#m .reg-a{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#m .reg-a .b{min-height:44px;margin:0;white-space:normal}
+#ir-palette [data-reg-tous]{width:100%;display:flex;align-items:center;justify-content:space-between}
+#m .reg :is(button,select):focus-visible,#m .if-veille :is(summary,.nu-l,.nu-b button):focus-visible{outline:2px solid var(--ton);outline-offset:2px}
+@media(max-width:1099px){#m .reg{grid-template-columns:minmax(0,1fr);max-width:590px}}
+#m .if-veille .nu-c{display:grid;gap:24px;min-width:0;align-content:start}
+@media(min-width:1100px){
+ #m .nu .if-page{grid-template-columns:minmax(0,1fr);gap:32px}
+ #m .nu .if-soir{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:stretch}
+ #m .nu .if-ciel{order:2;height:270px;position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 56px);mask-image:linear-gradient(90deg,transparent,#000 56px)}
+ #m .nu .if-ciel svg{position:absolute;top:0;left:-126px;height:270px;width:auto;aspect-ratio:3.2}
+ #m .nu .if-rituel{padding:28px 32px;align-content:center}
+ #m .nu .if-rituel small{text-align:left}
+ #m .nu .if-veille{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 48px}
+ #m .nu .nu-f{grid-column:1/-1;gap:12px}
+ #m .nu .nu-s[open] .lps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px}
+}
+#m .reg .reg-k>*{border-top:0}
+:root #m .reg .reg-l select{height:44px;box-sizing:border-box;appearance:none;-webkit-appearance:none;padding-right:34px;background-repeat:no-repeat;background-position:right 12px center;background-size:12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23809fc8' d='M0 2h2v1H0zM1 3h2v1H1zM2 4h2v1H2zM3 5h2v1H3zM4 4h2v1H4zM5 3h2v1H5zM6 2h2v1H6z'/%3E%3C/svg%3E")}
+@media(max-width:350px){#m .reg-c{grid-template-columns:repeat(2,minmax(0,1fr))}#m .reg .reg-g{grid-template-columns:repeat(2,minmax(0,1fr))}#m .reg-a{grid-template-columns:minmax(0,1fr)}}
 </style>
 </body></html>
