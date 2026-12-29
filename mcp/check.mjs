@@ -3,6 +3,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { decodeSnapshot } from './contract.mjs';
 
 const custom = process.argv[2];
 const file = custom ?? join(import.meta.dirname,'demo.json');
@@ -19,6 +20,7 @@ async function call(name, parameters={}) {
   return result.structuredContent;
 }
 try{
+  decodeSnapshot(await readFile(file,'utf8'));
   await client.connect(transport);
   const {tools}=await client.listTools();
   check(tools.length===5 && tools.every(t=>t.annotations?.readOnlyHint===true));
@@ -38,8 +40,8 @@ try{
   }
   check(!errors);
   console.log('OK · 5 tools · %d projects · %s tokens / 24h', projects.length, measured?String(total):'not measured');
-} catch {
-  console.error('Check failed. Verify the file and the dependencies.');
+} catch (error) {
+  console.error('Check failed. '+(error.code==='ENOENT'?'File not found.':error.message.startsWith('Invalid snapshot')?error.message:'Verify the file and the dependencies.'));
   process.exitCode=1;
 } finally {
   await client.close();

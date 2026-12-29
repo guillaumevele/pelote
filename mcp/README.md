@@ -4,7 +4,7 @@ A read-only server over standard input and output (stdio). It listens on no port
 
 ## Try it
 
-From this folder, with Node.js 22.22.3 or later, and Python 3 on macOS or Linux for the plan limits:
+From this folder, with Node.js 20.19 or later, and Python 3 on macOS or Linux for the plan limits:
 
 ```sh
 npm ci --ignore-scripts
@@ -51,7 +51,7 @@ The `pelote://contract` resource describes the statuses and how to read them. Th
 
 | Client | Where the number comes from |
 | --- | --- |
-| `claude` | `claude -p "/usage"`. It follows `CLAUDE_CONFIG_DIR` when you have several accounts. |
+| `claude` | `claude -p "/usage"`, without your hooks or a saved session. It follows `CLAUDE_CONFIG_DIR` when you have several accounts. |
 | `codex` | The rate limits of `codex app-server` |
 | `agy` | `agy usage --json` |
 | `grok` | The `/usage` screen |
@@ -59,24 +59,39 @@ The `pelote://contract` resource describes the statuses and how to read them. Th
 
 Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. A failed sign-in may appear as `sign_in` or `unknown`. Only `measured` has limits. `used` is the percentage already used and `resets` is a UTC date.
 
-The script itself reads no token and sends no prompt to a model: each client answers with the sign-in it already has. Results stay in `~/.cache/pelote`, readable by you only, for ten minutes. They are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`. The cache exists because opening five clients takes about twenty seconds. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
+The script itself reads no token and sends no prompt to a model: each client answers with the sign-in it already has. Results stay in `~/.cache/pelote`, readable by you only, for ten minutes. They are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`. The cache exists because opening five clients takes about twenty seconds. Grok and Vibe are opened for a few seconds, so each new reading may add an empty session to their own history. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
+
+Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote never answers for you. If Grok stays `unknown`, open it there once and accept:
+
+```sh
+mkdir -p ~/.cache/pelote/empty && cd ~/.cache/pelote/empty && grok
+```
 
 [diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that.
 
 ## Import GitHub issues
 
-[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It keeps only the number, title, state and closing reason. With the GitHub CLI signed in:
+[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision` and that issue becomes its next step. Without the label, the project keeps the status you type (`active` below). With the GitHub CLI signed in:
 
 ```sh
 gh issue list --repo OWNER/REPO --state all --limit 100 \
-  --json number,title,state,stateReason |
+  --json number,title,state,stateReason,labels |
   node from-issues.mjs owner-repo OWNER/REPO active --save &&
 node check.mjs pelote-import.json
 ```
 
 `owner-repo` is the repository name in lower case, with a hyphen in place of any other sign: `Studio/Demo.App` becomes `studio-demo-app`.
 
-Start the server with `--snapshot /absolute/path/to/pelote-import.json --repo OWNER/REPO` so that it refuses a file from another repository. The import never overwrites an existing file.
+Then point your client at the file. In Claude Code:
+
+```sh
+claude mcp remove --scope user pelote
+claude mcp add --scope user pelote -- node "$(pwd)/server.mjs" --snapshot "$(pwd)/pelote-import.json" --repo OWNER/REPO
+```
+
+Skip the first line if you never added Pelote. Another client takes the same options after `server.mjs`. With `--repo`, the server refuses a file from another repository.
+
+The import never overwrites a file. To refresh, rename the old one and import again. The next question reads the new file.
 
 ## Write your own snapshot
 
@@ -87,6 +102,8 @@ Copy the structure of [demo.json](demo.json) into a file outside this repository
 - Project status: `decision`, `active`, `idle`. Agent status: `active`, `waiting`, `idle`.
 - Task status: `todo`, `active`, `blocked`, `done`, `review`, `waiting`, `interrupted`, `stopped`, `answered`, `researching`.
 - Use `null` for an unknown phase, next step, agent task or CPU/GPU value. CPU and GPU go from 0 to 100.
+
+If a file is refused, `node check.mjs /path/to/snapshot.json` names the first field to fix.
 
 Validation checks structure. It cannot detect a secret written in a title, so read a snapshot before sharing it.
 

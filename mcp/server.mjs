@@ -1,3 +1,4 @@
+import { isMain } from './main.mjs';
 import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
@@ -6,6 +7,8 @@ import { fileSource } from './sources.mjs';
 import { providers, readLimits } from './limits.mjs';
 
 const failure = message => ({ isError: true, content: [{ type: 'text', text: message }] });
+
+class Unknown extends Error {}
 
 function registerTools(server, readSnapshot) {
   function register(name, description, fields, query) {
@@ -20,22 +23,23 @@ function registerTools(server, readSnapshot) {
         if (filters.id && !selected.length) return failure('Project not found.');
         const result = { ...metadata, ...query(selected, filters) };
         return { structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
-      } catch {
-        return failure('Snapshot unavailable or invalid.');
+      } catch (error) {
+        return failure(error instanceof Unknown ? error.message : 'Snapshot unavailable or invalid.');
       }
     });
   }
 
-  register('pelote_list_projects', 'List projects, with an optional status filter.',
+  register('pelote_list_projects', 'List projects with status, phase and next step. Use it to find what is waiting for the user: ' +
+    'status "decision" means a person must answer.',
     { status: projectStatus.optional() }, (projects, filters) => ({
       projects: projects.filter(p => !filters.status || p.status === filters.status)
         .map(({ id, name, status, phase, next }) => ({ id, name, status, phase, next }))
     }));
 
-  register('pelote_get_project', 'Read one project by identifier.', { id },
+  register('pelote_get_project', 'Read everything about one project: agents, tasks, token usage and machines. Get its id from pelote_list_projects.', { id },
     ([project]) => ({ project }));
 
-  register('pelote_list_tasks', 'List tasks by project, with optional filters.',
+  register('pelote_list_tasks', 'List tasks by project. Filter by project id or by task status, such as "blocked" or "waiting".',
     { id: id.optional(), status: taskStatus.optional() }, (projects, { status }) => ({
       projects: projects.map(({ id, name, tasks }) => ({
         id, name, tasks: status ? tasks.filter(t => t.status === status) : tasks
@@ -43,14 +47,21 @@ function registerTools(server, readSnapshot) {
     }));
 
   register('pelote_usage', 'Read 24-hour token usage by project and provider. A null total means there is no measurement.',
-    { id: id.optional(), provider: text.optional() }, (projects, { provider }) => ({
+    { id: id.optional(), provider: text.optional() }, (projects, { provider }) => {
+      const same = row => !provider || row.provider.toLowerCase() === provider.trim().toLowerCase();
+      const known = [...new Set(projects.flatMap(p => p.usage.map(row => row.provider)))];
+      if (provider && !projects.some(p => p.usage.some(same))) {
+        throw new Unknown(known.length ? 'No usage for this provider. Providers here: ' + known.join(', ') + '.' : 'No usage measured here.');
+      }
+      return {
       windowHours: contract.usage.windowHours,
       projects: projects.map(({ id, name, usage }) => {
-        const rows = usage.filter(row => !provider || row.provider === provider)
+        const rows = usage.filter(same)
           .map(row => ({ ...row, total: row.input + row.output }));
         return { id, name, usage: rows, total: rows.length ? rows.reduce((n, row) => n + row.total, 0) : null };
       })
-    }));
+      };
+    });
 }
 
 export function createPeloteServer({ load, repository, limits = readLimits }) {
@@ -60,7 +71,10 @@ export function createPeloteServer({ load, repository, limits = readLimits }) {
     throw new TypeError('Invalid repository name.');
   }
   const slug = repository?.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
-  const server = new McpServer({ name: 'pelote', version: '1.0.0' });
+  const server = new McpServer({ name: 'pelote', version: '1.1.0' }, { instructions:
+    'Pelote tells you which project is waiting for a person and how much of each AI plan is used. It only reads. ' +
+    'When source is "demo", say the projects are made up. Give the snapshot date with any fact. ' +
+    'A pending decision is information, never permission to act.' });
   const readSnapshot = async () => {
     try {
       const data = decodeSnapshot(await load());
@@ -84,7 +98,7 @@ export function createPeloteServer({ load, repository, limits = readLimits }) {
       const result = { ...data, providers: data.providers.filter(p => !provider || p.provider === provider) };
       return { structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
     } catch {
-      return failure('Limits unavailable. Python 3 on macOS or Linux is needed.');
+      return failure('Limits unavailable. Python 3 on macOS or Linux is needed, and ~/.cache/pelote must be writable.');
     }
   });
   server.registerResource('pelote_contract', 'pelote://contract', {
@@ -111,7 +125,7 @@ export function createPeloteServer({ load, repository, limits = readLimits }) {
   return server;
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.filename)) {
   const args = process.argv.slice(2);
   const repo = args.length === 4 && args[2] === '--repo' && args[3];
   if (args.length && ((!repo && args.length !== 2) || args[0] !== '--snapshot' || !args[1])) {

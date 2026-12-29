@@ -79,8 +79,10 @@ function validate(value) {
 export function decodeSnapshot(value) {
   try {
     return validate(value);
-  } catch {
-    throw new Error('Invalid snapshot.');
+  } catch (error) {
+    // Name the field, never its value.
+    const issue = error.issues?.[0];
+    throw new Error('Invalid snapshot.' + (issue ? ` ${issue.path.join('.') || 'root'}: ${issue.message}` : ''));
   }
 }
 

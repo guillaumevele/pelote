@@ -25,13 +25,9 @@ So I made the screen I was missing. I open it on my phone, I see what needs me, 
 There are already good tools for launching and driving agents, and T3 Code is the one I use. Pelote doesn't replace it, it sits above. This is how the app works:
 
 ```mermaid
-flowchart LR
-  A[Claude] --> P
-  B[Codex] --> P
-  C[Gemini] --> P
-  D[Grok] --> P
-  E[Mistral Vibe] --> P
-  P([Pelote<br>one thread]) -- "what needs you" --> Y((You))
+flowchart TB
+  A["Claude · Codex · Gemini<br>Grok · Mistral Vibe"] --> P(["Pelote<br>one thread"])
+  P -- "what needs you" --> Y(("You"))
   Y -- "yes, no, or do it this way" --> P
 ```
 
@@ -61,14 +57,17 @@ The best state of this screen is an empty one. It says so, and lets you go.
 
 ## What it looks like
 
-<table>
-  <tr>
-    <td width="25%" valign="top"><img src="assets/home.png" alt="Home: the last 24 hours and the decisions to make" width="100%"><br><b>Today's thread.</b> The last 24 hours, then the decisions to make.</td>
-    <td width="25%" valign="top"><img src="assets/projects.png" alt="Projects, with the ones awaiting a reply first" width="100%"><br><b>Projects.</b> Those waiting for you come first, with progress and tokens.</td>
-    <td width="25%" valign="top"><img src="assets/work.png" alt="Teams at work and tasks by status" width="100%"><br><b>Work.</b> Who is on what, and for how long.</td>
-    <td width="25%" valign="top"><img src="assets/media.png" alt="Images, videos and documents from every project" width="100%"><br><b>Media.</b> Every image, video and document, whoever made it.</td>
-  </tr>
-</table>
+<p align="center">
+<img src="assets/home.png" width="200" alt="Home: the last 24 hours and the decisions to make">
+<img src="assets/projects.png" width="200" alt="Projects, with the ones awaiting a reply first">
+<img src="assets/work.png" width="200" alt="Teams at work and tasks by status">
+<img src="assets/media.png" width="200" alt="Images, videos and documents from every project">
+</p>
+
+- **Today's thread.** The last 24 hours, then the decisions to make.
+- **Projects.** Those waiting for you come first, with progress and tokens.
+- **Work.** Who is on what, and for how long.
+- **Media.** Every image, video and document, whoever made it.
 
 ## Try it
 
@@ -80,7 +79,7 @@ To keep a copy, clone the repository and open `docs/index.html`.
 
 ## Connect your own agents
 
-The [`mcp`](mcp/README.md) folder is a small server that runs on your machine. It can only read: it never starts work and never approves anything. You need Node.js 22.22.3 or later.
+The [`mcp`](mcp/README.md) folder is a small server that runs on your machine. It can only read: it never starts work and never approves anything. You need Node.js 20.19 or later.
 
 ```sh
 git clone https://github.com/guillaumevele/pelote.git
@@ -118,7 +117,7 @@ It adapts to your setup. A client you don't have is `missing`, one that can't an
 
 With the sample data, ask: "Which project is waiting for my decision, and what should I look at?" Then feed it your own projects:
 
-- **From GitHub issues.** One command turns the issues of a repository into a snapshot. [See how](mcp/README.md#import-github-issues).
+- **From GitHub issues.** One command turns the issues of a repository into a snapshot. Label an issue `needs-decision` and your agent will find it. [See how](mcp/README.md#import-github-issues).
 - **From your own tools.** A snapshot is a plain JSON file, described in [Write your own snapshot](mcp/README.md#write-your-own-snapshot). Any script can produce one.
 
 The [guide for agents](AGENTS.md) covers the reading rules and how to add a source.

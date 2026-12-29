@@ -61,3 +61,47 @@ test('limits: two accounts never share a measure', () => {
   assert.equal(read('/b', 20), 20);
   assert.equal(read('/a', 99), 10); // still in the cache of the first account
 });
+
+test('limits: a terminal client answers, and a dialog it did not expect gives nothing', () => {
+  const code = `
+import os, runpy, stat, sys, tempfile
+m = runpy.run_path(sys.argv[1]); os.makedirs(m['EMPTY'], exist_ok=True)
+def client(body):
+    path = os.path.join(tempfile.mkdtemp(), 'client')
+    with open(path, 'w') as f: f.write('#!' + sys.executable + '\\nimport os,sys,tty\\ntty.setraw(0)\\n' + body)
+    os.chmod(path, 0o700); return path
+ok = client("""print('.' * 500, flush=True)
+seen = b''
+while not seen.endswith(b'\\\\r'):
+    k = os.read(0, 1); seen += k; os.write(1, k)
+print('Plan 42% used', flush=True); os.read(0, 1)""")
+dialog = client("""print('Do you trust this folder?' * 30, flush=True)
+while os.read(0, 1) != b'\\\\r': pass
+print('Plan 42% used', flush=True); os.read(0, 1)""")
+found = m['screen']([ok], '/usage', r'(\\d+)% used')
+print(found and found[1], m['screen']([dialog], '/usage', r'(\\d+)% used'))`;
+  const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
+    { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } });
+  assert.equal(out.trim(), '42 None');
+});
+
+test('limits: a changed line is unknown, never a missing limit', () => {
+  const code = `
+import runpy, sys
+m = runpy.run_path(sys.argv[1]); g = m['claude'].__globals__
+def read(text):
+    g['run'] = lambda argv, timeout=30: '{"loggedIn": true}' if 'auth' in argv else text
+    try: return [(l['name'], l['used']) for l in m['claude']('claude')]
+    except ValueError: return 'unknown'
+week = 'Current week (all models): 8% used · resets Jan 5, 2027 at 5pm (Europe/Paris)'
+print(read('Current session: 62.5% used\\n' + week), read('Current session: 62% left\\n' + week))
+def grok(line):
+    import re
+    g['screen'] = lambda argv, command, pattern: re.search(pattern, 'Weekly limit │ ██░░ ' + line + ' │ Resets: December 30, 01:21', re.S)
+    g['os'].path.exists = lambda path: True
+    return [l['used'] for l in m['grok']('grok')]
+print(grok('33%'), grok('73% left'))`;
+  const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')], { encoding: 'utf8' });
+  assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []");
+});

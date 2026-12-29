@@ -45,3 +45,15 @@ test('A wider export is rejected before the adapter emits any data',()=>{
   assert.equal(good.status,0);
   assert.equal(JSON.parse(good.stdout).projects[0].tasks[0].title,'#14 Review demo');
 });
+test('An open issue labelled needs-decision is what the project waits for',()=>{
+  const label=name=>[{id:'x',name,description:'MARKER',color:'fff'}];
+  const rows=[{...issue,number:1,state:'CLOSED',stateReason:'COMPLETED',labels:label('needs-decision')},
+    {...issue,number:2,labels:label('bug')},{...issue,number:3,title:'Pick a cover',labels:label('Needs-Decision')}];
+  const snapshot=fromIssues(rows,{...metadata,status:'active'});
+  const [p]=snapshot.projects;
+  assert.equal(p.status,'decision');
+  assert.equal(p.next,'#3 Pick a cover');
+  assert.deepEqual(p.tasks.map(t=>t.status),['done','todo','waiting']);
+  assert.ok(!JSON.stringify(snapshot).includes('MARKER'));
+  assert.equal(fromIssues(rows.slice(0,2),{...metadata,status:'active'}).projects[0].status,'active');
+});

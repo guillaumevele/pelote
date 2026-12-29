@@ -42,7 +42,7 @@
           "output": 80000000
         },
         {
-          "provider": "Anthropic",
+          "provider": "Claude",
           "input": 330000000,
           "output": 50000000
         },
@@ -133,7 +133,7 @@
       ],
       "usage": [
         {
-          "provider": "Anthropic",
+          "provider": "Claude",
           "input": 91000000,
           "output": 13000000
         },

@@ -95,11 +95,13 @@ def screen(argv, command, pattern):
 
 def claude(path):
     if not json.loads(run([path, "auth", "status", "--json"]) or "{}").get("loggedIn"): raise SignIn()
-    text, out = run([path, "-p", "/usage"]), []
+    text, out = run([path, "--safe-mode", "--no-session-persistence", "-p", "/usage"]), []
     names = {"session": "5 hours", "week (all models)": "Week"}
-    for m in re.finditer(r"Current ([^:\n]+): (\d+)% used([^\n]*)", text):
+    for m in re.finditer(r"Current ([^:\n]+): (\d+(?:\.\d+)?)% used([^\n]*)", text):
         t = re.search(r"resets (\w{3}) (\d+)(?:, (\d{4}))?(?: at|,)? (\d+)(?::(\d\d))?(am|pm)", m[3])
-        out.append(limit(names.get(m[1], m[1][0].upper() + m[1][1:]), int(m[2]), when(*t.groups()) if t else None))
+        out.append(limit(names.get(m[1], m[1][0].upper() + m[1][1:]), float(m[2]), when(*t.groups()) if t else None))
+    # A line this script cannot read makes the whole answer unknown: a missing limit would look like free room.
+    if len(out) != len(re.findall(r"(?m)^\s*Current [^:\n]+:", text)): raise ValueError("A line changed.")
     return out
 
 
@@ -137,7 +139,7 @@ def gemini(path):
 
 def grok(path):
     if not os.path.exists(HOME + "/.grok/auth.json"): raise SignIn()
-    m = screen([path, "--minimal"], "/usage", r"(Weekly|Monthly) limit.*?(\d{1,3})\s*%.*?Resets:\s*([A-Z][a-z]+)\s+(\d+),\s*(\d+):(\d\d)")
+    m = screen([path, "--minimal"], "/usage", r"(Weekly|Monthly) limit.*?[█░]\s*(\d{1,3})%\s*│.*?Resets:\s*([A-Z][a-z]+)\s+(\d+),\s*(\d+):(\d\d)")
     return [limit("Week" if m[1] == "Weekly" else "Month", int(m[2]), when(m[3], m[4], None, m[5], m[6]))] if m else []
 
 
@@ -172,6 +174,7 @@ def read_one(key):
 
 
 def main(argv):
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # still closes the clients it opened
     keys = list(CLIENTS)
     if "--only" in argv: keys = [k for k in argv[argv.index("--only") + 1].split(",") if k in CLIENTS]
     os.makedirs(EMPTY, mode=0o700, exist_ok=True); os.chmod(CACHE, 0o700)

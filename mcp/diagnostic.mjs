@@ -1,3 +1,4 @@
+import { isMain } from './main.mjs';
 import { accessSync, constants, lstatSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -179,7 +180,7 @@ export function inspectClients({ home = homedir(), bins, codexList } = {}) {
   });
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.filename)) {
   const server = await verify();
   const clients = inspectClients();
   console.log(JSON.stringify({ schema: 'pelote.links.v1', at: new Date().toISOString(), server, clients }));

@@ -1,13 +1,17 @@
 // Reads a deliberately narrow gh export from standard input. No GitHub token or API access.
+import { isMain } from './main.mjs';
 import { z } from 'zod';
 import { decodeSnapshot, limit, id, projectStatus, parseJSON } from './contract.mjs';
 import { writeFile } from 'node:fs/promises';
 
+const decision = 'needs-decision';
 const rows = z.array(z.strictObject({
   number:z.int().positive(),
   title:z.string().trim().min(1).max(512),
   state:z.enum(['OPEN','CLOSED']),
-  stateReason:z.enum(['COMPLETED','NOT_PLANNED','REOPENED','DUPLICATE','']).nullable()
+  stateReason:z.enum(['COMPLETED','NOT_PLANNED','REOPENED','DUPLICATE','']).nullable(),
+  // Only the label names are read, to find the issues waiting for a person.
+  labels:z.array(z.object({name:z.string()})).optional()
 }));
 
 export function fromIssues(input, meta) {
@@ -15,6 +19,7 @@ export function fromIssues(input, meta) {
     key:id,name:z.string().trim().min(1).max(100),status:projectStatus
   }).parse(meta);
   const seen=new Set();
+  let next=null;
   const tasks=rows.parse(input).map(issue=>{
     if(seen.has(issue.number))throw new Error('Duplicate issue');
     seen.add(issue.number);
@@ -22,16 +27,18 @@ export function fromIssues(input, meta) {
     if(!closed&&issue.stateReason&&!['REOPENED'].includes(issue.stateReason))throw new Error('Conflicting state');
     if(closed&&issue.stateReason==='REOPENED')throw new Error('Conflicting state');
     // A closed ticket with no reason is a review item, not evidence that work was delivered.
-    const status=!closed?'todo':issue.stateReason==='COMPLETED'?'done':issue.stateReason?'stopped':'review';
+    const waiting=!closed&&issue.labels?.some(l=>l.name.trim().toLowerCase()===decision);
+    if(waiting)next??='#'+issue.number+' '+issue.title;
+    const status=waiting?'waiting':!closed?'todo':issue.stateReason==='COMPLETED'?'done':issue.stateReason?'stopped':'review';
     return {title:'#'+issue.number+' '+issue.title,status};
   });
   return decodeSnapshot({
     schema:'pelote.v1',source:'local',at:new Date().toISOString(),
-    projects:[{id:key,name,status,phase:null,next:null,agents:[],tasks,usage:[],machines:[]}]
+    projects:[{id:key,name,status:next?'decision':status,phase:null,next,agents:[],tasks,usage:[],machines:[]}]
   });
 }
 
-if(import.meta.main){
+if (isMain(import.meta.filename)){
   try {
     const [key,name,status,...extra]=process.argv.slice(2);
     const save=extra.length===1&&extra[0]==='--save';
@@ -51,7 +58,8 @@ if(import.meta.main){
     else process.stdout.write(result);
   } catch (error) {
     console.error(error.code==='EEXIST'?'pelote-import.json already exists. Nothing was replaced.':
-      'Import refused. Check the four fields, the identifiers and the snapshot size.');
+      'Import refused. '+(error.issues?.[0]?`${error.issues[0].path.join('.')||'input'}: ${error.issues[0].message}`:
+        'Usage: node from-issues.mjs owner-repo OWNER/REPO decision|active|idle [--save], with the gh export on standard input.'));
     process.exitCode=1;
   }
 }
