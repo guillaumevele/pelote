@@ -147,7 +147,11 @@ if (isMain(import.meta.filename)) {
   const demo = fileSource(new URL('./demo.json', import.meta.url));
   // Without an option, the sample data gives way to your own agents as soon as they are connected.
   const load = option === '--snapshot' ? fileSource(value) : option === '--live' ? liveSource : option === '--demo' ? demo
-    : () => isConnected() || reportsElsewhere().length ? liveSource() : demo();
+    : () => {
+      let connected = true;  // When that cannot be read, liveSource says why.
+      try { connected = isConnected() || reportsElsewhere().length > 0; } catch {}
+      return connected ? liveSource() : demo();
+    };
   const notes = option === '--live' || !option ? () => silentClients() : undefined;
   const server = createPeloteServer({ load, notes, repository: args[3] });
   await server.connect(new StdioServerTransport());

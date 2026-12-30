@@ -178,7 +178,7 @@ function plan(id, home, showQuestions) {
     if (record?.original !== undefined && digest(step.before) === record.written) {
       step.original = record.original === null ? null : Buffer.from(record.original, 'base64');
     } else step.original = isDeepStrictEqual(data, clean) ? step.before : Buffer.from(format(clean, text));
-    return { ...step, state: 'add' };
+    return { ...step, state: 'add', again: !isDeepStrictEqual(data, clean) };
   } catch {
     return { ...step, state: 'refused', why: 'this file is not plain JSON that Pelote can edit safely. Nothing was changed' };
   }
@@ -216,7 +216,7 @@ export function installReceiver(home = peloteHome()) {
   save(hookFile(home), `#!/bin/sh
 # Written by "pelote connect". Usage: hook.sh claude|codex open|close settings-folder [text], with the event on standard input.
 # It never blocks the client: no output, always exit 0, and the work goes on in the background.
-# "close" does nothing while no wait is open. The marker file keeps the time and the order of the events.
+# "close" does nothing while no wait is open and none has been left for a day. The marker file keeps the time and the order of the events.
 trap 'exit 0' EXIT  # Where sh is dash, a failure would end with 2, and 2 blocks the client.
 home=${quote(home)}
 receiver=$home/receive.mjs
@@ -232,7 +232,11 @@ cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
 case $input in *'"hookEventName"'*|*'"cursor_version"'*) ;; *) ( : >"$home/heard-$1-$3" ) 2>/dev/null ;; esac
 if [ "$2" = close ]; then
   for wait in "$1"-*.json "$1"-open.*; do [ -e "$wait" ] && break; done
-  [ -e "$wait" ] || exit 0
+  # What the other client left is removed after a day, even if that client never runs again.
+  if [ ! -e "$wait" ]; then
+    for wait in *.json*; do [ -e "$wait" ] && break; done
+    [ -e "$wait" ] && [ -n "$(find . -name '*.json*' -mmin +1440 2>/dev/null)" ] || exit 0
+  fi
 fi
 marker=$(mktemp "$1-$2.XXXXXX" 2>/dev/null) || { rm -f "$home/heard-$1-$3"; exit 0; }  # A full disk: do not pass for heard.
 session=$(printf '%.2000s' "$input")

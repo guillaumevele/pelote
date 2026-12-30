@@ -82,7 +82,7 @@ async function connect(options) {
     if (step.state === 'missing') console.log(`${step.name}: no \`${step.id}\` command on your PATH.`);
     if (step.state === 'already') console.log(`${step.name}: already connected.` + off(step));
     if (step.state === 'refused') console.log(`${step.name}: not connected, ${step.why}.\n  ${step.file}`);
-    if (step.state === 'add') console.log(`${step.name}: will add ${eventsOf(step.id).length} hooks to ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
+    if (step.state === 'add') console.log(`${step.name}: will ${step.again ? 'update' : 'add'} ${eventsOf(step.id).length} hooks ${step.again ? 'in' : 'to'} ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
       off(step));
   }
   const todo = steps.filter(step => step.state === 'add');

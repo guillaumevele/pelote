@@ -153,17 +153,17 @@ Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote 
 
 ## Import GitHub issues
 
-[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, the title and a status, worked out from the state and the closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision`, and its next step names the first five of these issues and counts the others. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). It needs the packages (`npm ci --ignore-scripts`). With the GitHub CLI signed in:
+[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, the title and a status, worked out from the state and the closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision`, and its next step names the first five of these issues and counts the others. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). It needs the packages (`npm ci --ignore-scripts`). With the GitHub CLI signed in, replace `OWNER/REPO` and `owner-repo`:
 
 ```sh
-REPO=OWNER/REPO   # the repository to import, written once
+REPO=OWNER/REPO   # the repository to import
 gh issue list --repo "$REPO" --state all --limit 100 \
   --json number,title,state,stateReason,labels |
   node from-issues.mjs owner-repo "$REPO" active --save &&
 node check.mjs pelote-import.json
 ```
 
-`owner-repo` is the repository name in lower case, with one hyphen in place of each group of other signs: `Studio/Demo.App` becomes `studio-demo-app`, and `studio/.github` becomes `studio-github`.
+`owner-repo` stands for the repository name in lower case, with one hyphen in place of each group of other signs: `Studio/Demo.App` becomes `studio-demo-app`, and `studio/.github` becomes `studio-github`.
 
 Then point your client at the file. In Claude Code:
 

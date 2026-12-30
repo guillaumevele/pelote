@@ -88,6 +88,12 @@ test('the server without options moves from the sample to your agents once conne
     assert.equal(await source(), 'demo');
     w.run('connect', '--yes');
     assert.equal(await source(), 'local');
+    chmodSync(w.state, 0o000);
+    let answer;
+    try { answer = await client.callTool({ name: 'pelote_list_projects', arguments: {} }); } finally { chmodSync(w.state, 0o700); }
+    const { isError, content: [{ text }] } = answer;
+    assert.equal(isError, true);
+    assert.match(text, /cannot read its notes[^\n]*node pelote.mjs waiting/);
     w.run('disconnect');
     assert.equal(await source(), 'demo');
   } finally { await client.close(); }
@@ -638,6 +644,31 @@ test('the wait of a killed client goes away at a later event, also without a new
   utimesSync(file, new Date(Date.now() - 90_000_000), new Date(Date.now() - 90_000_000));
   w.fire('claude', 'PostToolUse', { ...command, session_id: 'other' });
   assert.deepEqual(readdirSync(waits), []);
+});
+
+test('what a killed client left goes away when only the other client works', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  const waits = join(w.state, 'waits'), old = new Date(Date.now() - 90_000_000);
+  const ask = session_id => ({ session_id, tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Blue or green?' }] } });
+  w.fire('claude', 'PermissionRequest', ask('s1'));
+  const [dead] = readdirSync(waits);
+  w.fire('claude', 'PermissionRequest', ask('s2'));
+  const live = readdirSync(waits).find(name => name !== dead);
+  const change = (name, changes) => writeFileSync(join(waits, name), JSON.stringify({ ...JSON.parse(readFileSync(join(waits, name), 'utf8')), ...changes }));
+  change(dead, { pid: 1, started: 'x' });
+  // A process whose name holds "claude", like the client that still waits for an answer.
+  const program = join(w.root, 'claude-alive');
+  symlinkSync('/bin/sleep', program);
+  const client = spawn(program, ['60']);
+  t.after(() => client.kill());
+  change(live, { pid: client.pid });
+  // Within the day, both stay.
+  w.fire('codex', 'Stop');
+  assert.equal(readdirSync(waits).length, 2);
+  for (const name of [dead, live]) utimesSync(join(waits, name), old, old);
+  w.fire('codex', 'Stop');
+  assert.deepEqual(readdirSync(waits), [live]);
 });
 
 test('an event that ends nothing does not start Node', t => {

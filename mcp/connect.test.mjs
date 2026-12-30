@@ -242,7 +242,9 @@ test('keeping the text of questions never changes without a yes', t => {
   assert.equal(hook(), quiet);
   // Nothing to change, nothing to ask.
   assert.equal(w.run('connect').status, 0);
-  assert.equal(w.run('connect', '--show-questions', '--yes').status, 0);
+  const more = w.run('connect', '--show-questions', '--yes');
+  assert.equal(more.status, 0);
+  assert.match(more.stdout, /will update 1\d hooks in/);
   const text = hook();
   assert.notEqual(text, quiet);
   w.fire('claude', 'PermissionRequest', ask);
