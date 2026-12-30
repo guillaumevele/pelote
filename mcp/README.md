@@ -150,7 +150,7 @@ Then ask your agent: "Which project is waiting for my decision, and what should 
 | `pelote_usage` | `{"id":"video","provider":"Mistral"}` | Input, output and total tokens over 24 hours |
 | `pelote_limits` | `{"provider":"Mistral"}` | Share of each plan used, with its reset time |
 
-To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it was connected to, with the number of settings folders. If your agent had to ask you before calling Pelote, that request is still listed when Pelote answers: the server tells the agent so.
+To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it was connected to, with the number of settings folders. If your agent had to ask you before calling Pelote, the answer leaves that request out: you have just approved it. `waiting` still lists it until the call ends. Pelote recognizes it by its tool, its arguments and the client that started the server. If two of them look alike, or if `ps` does not work, both stay.
 
 Every snapshot result repeats the schema, the source and the snapshot date. An unknown identifier returns an error. An empty usage list means "absent or unknown" and gives `total: null`. Only an explicit measurement can be zero.
 

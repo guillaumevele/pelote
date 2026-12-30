@@ -1,5 +1,6 @@
 // Turns the open waits of this computer into a pelote.v1 snapshot. Only reads.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -184,6 +185,20 @@ function running(pids, ps) {
   return rows.has(process.pid) ? rows : undefined;
 }
 
+// The approval that let this very call through: it stays listed until the call ends, and the call is being answered now.
+// Same tool, same arguments, and asked by the client that started this server. When two look alike, both stay.
+function thisCall(rows, { tool, input }) {
+  const sorted = Object.fromEntries(Object.entries(input ?? {}).sort(([a], [b]) => a < b ? -1 : 1));
+  const mark = createHash('sha256').update(tool + '\n' + JSON.stringify(sorted)).digest('hex').slice(0, 12);
+  const alike = rows.filter(row => row.pelote === mark && row.pid && !row.quiet);
+  if (alike.length !== 1) return;
+  try {
+    const parent = new Map(execFileSync('/bin/ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 20_000_000 })
+      .trim().split('\n').map(line => line.trim().split(/\s+/).map(Number)));
+    for (let pid = process.ppid; pid > 1; pid = parent.get(pid)) if (pid === alike[0].pid) return alike[0];
+  } catch { /* ps did not work: leave the line */ }
+}
+
 function exists(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
@@ -293,9 +308,9 @@ function summary(rows) {
 
 const slug = name => name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 
-export function liveSnapshot(home = peloteHome()) {
-  const groups = new Map();
-  for (const row of readWaits(home)) groups.set(row.place, [...groups.get(row.place) ?? [], row]);
+export function liveSnapshot(home = peloteHome(), call) {
+  const groups = new Map(), waits = readWaits(home), mine = call && thisCall(waits, call);
+  for (const row of waits) if (row !== mine) groups.set(row.place, [...groups.get(row.place) ?? [], row]);
   const projects = [...groups].map(([place, rows]) => {
     const asks = rows.filter(row => !row.quiet);
     const answer = asks.find(row => row.kind !== 'approval');
@@ -321,9 +336,9 @@ export function liveSnapshot(home = peloteHome()) {
   return { schema: 'pelote.v1', source: 'local', at: new Date().toISOString(), projects };
 }
 
-export function liveSource() {
+export function liveSource(call) {
   let snapshot;
-  try { snapshot = isUsed() && liveSnapshot(); } catch {
+  try { snapshot = isUsed() && liveSnapshot(undefined, call); } catch {
     throw new NotConnected('Pelote cannot read its notes, so it does not know what is waiting. To see why, the user can run: node pelote.mjs waiting');
   }
   if (!snapshot) {

@@ -33,6 +33,12 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
   return short(tool + '\n' + (client === 'codex' ? rest.command : JSON.stringify(rest, sorted)));
 }
 
+// A request to call Pelote itself: its server recognizes it by this, and leaves it out of its own answer.
+function asksPelote({ tool_name: tool, tool_input: input }) {
+  const [, name] = /^mcp__.+__(pelote_[a-z_]+)$/.exec(tool) ?? [];
+  return name && { pelote: short(name + '\n' + JSON.stringify(input ?? {}, sorted)) };
+}
+
 function projectRoot(cwd) {
   try { cwd = realpathSync(cwd); } catch { /* deleted meanwhile */ }
   for (let dir = cwd; dir !== dirname(dir); dir = dirname(dir)) if (existsSync(join(dir, '.git'))) return dir;
@@ -142,7 +148,7 @@ if (mode === 'open' && !await known()) {
   const root = projectRoot(event.cwd);
   const kind = name === 'Elicitation' ? 'form' : questions[event.tool_name] ?? 'approval';
   const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),
-    at: new Date(at).toISOString(), ...owner(client, parents.map(Number)) };
+    at: new Date(at).toISOString(), ...owner(client, parents.map(Number)), ...asksPelote(event) };
   const file = join(waits, mine + call(event) + '.json');
   let skip = false;
   try { skip = newer(JSON.parse(readFileSync(file))); } catch { /* first one */ }

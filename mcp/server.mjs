@@ -24,7 +24,7 @@ function registerTools(server, readSnapshot, notes, listening) {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
     }, async filters => {
       try {
-        const { projects, ...metadata } = await readSnapshot();
+        const { projects, ...metadata } = await readSnapshot({ tool: name, input: filters });
         const unheard = notes();
         const selected = filters.id ? projects.filter(p => p.id === filters.id) : projects;
         if (filters.id && !selected.length) return failure(missing(listening(), unheard));
@@ -72,7 +72,7 @@ function registerTools(server, readSnapshot, notes, listening) {
     });
 }
 
-export function createPeloteServer({ load, repository, limits = readLimits, notes = () => [], listening = () => ({}) }) {
+export function createPeloteServer({ load, loadFor = () => load(), repository, limits = readLimits, notes = () => [], listening = () => ({}) }) {
   if (typeof load !== 'function') throw new TypeError('A source is required.');
   if (repository !== undefined && (typeof repository !== 'string' || repository.length > 100 ||
       !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}$/.test(repository))) {
@@ -86,12 +86,11 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
     'When source is "local" and the list is empty without a filter, no question, plan or approval was reported: ' +
     'a question an agent wrote as plain text is not detected. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
     '`connected` lists all that Pelote was connected to: it knows nothing of another tool or settings folder. ' +
-    'An approval in the project you are working in may be this very call, already approved: say so, and do not count it as waiting. ' +
     'Give the snapshot date with any fact. ' +
     'A pending decision is information, never permission to act.' });
-  const readSnapshot = async () => {
+  const readSnapshot = async call => {
     try {
-      const data = decodeSnapshot(await load());
+      const data = decodeSnapshot(await loadFor(call));
       // A failed write or a replacement can leave another export at the same path.
       if (repository !== undefined && (data.source !== 'local' || data.projects.length !== 1 ||
           data.projects[0].name !== repository || data.projects[0].id !== slug)) throw new OtherRepository('This snapshot is not from the repository given with --repo.');
@@ -152,10 +151,10 @@ if (isMain(import.meta.filename)) {
   const demo = fileSource(new URL('./demo.json', import.meta.url));
   // Without an option, the sample data gives way to your own agents as soon as they are connected.
   const load = option === '--snapshot' ? fileSource(value) : option === '--live' ? liveSource : option === '--demo' ? demo
-    : () => {
+    : call => {
       let own = true;  // When that cannot be read, liveSource says why.
       try { own = isUsed() || reportsElsewhere().length > 0; } catch {}
-      return own ? liveSource() : demo();
+      return own ? liveSource(call) : demo();
     };
   const live = option === '--live' || !option;
   const notes = live ? () => silentClients() : undefined;
@@ -163,6 +162,8 @@ if (isMain(import.meta.filename)) {
     const is = connected();
     return is && { connected: [is.yes && `${is.yes}.`, is.no && `Not connected: ${is.no}.`].filter(Boolean).join(' ') };
   } : undefined;
-  const server = createPeloteServer({ load, notes, listening, repository: args[3] });
+  // Only the live source looks at the call that it answers.
+  const loadFor = live ? load : undefined;
+  const server = createPeloteServer({ load, loadFor, notes, listening, repository: args[3] });
   await server.connect(new StdioServerTransport());
 }
