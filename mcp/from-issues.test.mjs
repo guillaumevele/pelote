@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {fromIssues} from './from-issues.mjs';
-import {mkdtempSync,readFileSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 
 const metadata={key:'website',name:'Website',status:'decision'};
 const issue={number:14,title:'Review demo',state:'OPEN',stateReason:null};
-test('Ambiguous state and overwriting a previous import are rejected',()=>{
+test('Ambiguous state and overwriting a previous import are rejected',t=>{
   const cwd=mkdtempSync(join(tmpdir(),'pelote-gh-'));
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
   const run=input=>spawnSync(process.execPath,[join(import.meta.dirname,'from-issues.mjs'),'website','Website','active','--save'],{input,cwd,encoding:'utf8'});
   const bad=run('[{"number":1,"title":"demo","state":"OPEN","state":"CLOSED","stateReason":"COMPLETED"}]');
   assert.equal(bad.status,1);

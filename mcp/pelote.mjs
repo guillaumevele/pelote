@@ -136,7 +136,7 @@ async function connect(options) {
 
 const [command, ...rest] = process.argv.slice(2);
 const allowed = { connect: ['--yes', '--show-questions'], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [] }[command];
-if (['--help', '-h', 'help'].includes(command)) console.log(usage);
+if (['--help', '-h', 'help'].includes(command) || rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
   console.error(usage);

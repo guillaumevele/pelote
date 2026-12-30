@@ -320,8 +320,8 @@ test('each settings folder has its own choice and its own first news', t => {
   w.env.CODEX_HOME += '-b';
   w.run('connect', '--yes', '--show-questions');
   w.fire('claude', 'PermissionRequest', { ...ask('Shown?'), session_id: 'b' });
-  assert.match(w.run('waiting').stdout, /Codex has not reported yet[^\n]*codex-b/);
-  assert.doesNotMatch(w.run('waiting').stdout, /not reported yet[^\n]*codex\/hooks/);
+  assert.match(w.run('waiting').stdout, /Codex has not reported since connect[^\n]*codex-b/);
+  assert.doesNotMatch(w.run('waiting').stdout, /not reported since connect[^\n]*codex\/hooks/);
   Object.assign(w.env, first);
   w.fire('claude', 'PermissionRequest', ask('Private?'));
   const { stdout } = w.run('waiting');
@@ -394,6 +394,8 @@ test('the terminal answers a request for help, and gives a command that works fr
     const { status, stdout } = w.run(word);
     assert.deepEqual([status, stdout.startsWith('Usage:')], [0, true]);
   }
+  for (const word of ['connect', 'waiting', 'disconnect']) assert.equal(w.run(word, '--help').status, 0);
+  assert.match(w.run('connect').stdout, /will add/);  // Asking for help changed nothing.
   assert.equal(w.run('waiting', '--watch', '--json').status, 2);
   const { stdout } = w.run('connect', '--yes');
   assert.ok(stdout.includes(`node '${join(import.meta.dirname, 'pelote.mjs')}' waiting`));

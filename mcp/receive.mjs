@@ -13,6 +13,10 @@ const notice = 'notice';
 // What this file and hook.sh write in the folder, and nothing else.
 const own = /^(claude|codex)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
 
+// The same arguments may come back in another order.
+const sorted = (key, value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value;
+
 // An answered question comes back with its answers, and Codex adds a reason to a request:
 // compare only what stays the same between the request and the finished call.
 function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_server_name: form, elicitation_id: id }) {
@@ -24,7 +28,7 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
   // elsewhere "description" is a real argument.
   const { description, ...rest } = input ?? {};
   const same = client === 'codex' || typeof rest.command === 'string' ? rest : input ?? {};
-  return short(tool + '\n' + (client === 'codex' && same.command || JSON.stringify(same)));
+  return short(tool + '\n' + (client === 'codex' && same.command || JSON.stringify(same, sorted)));
 }
 
 function projectRoot(cwd) {

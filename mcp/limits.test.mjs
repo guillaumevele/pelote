@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -40,8 +40,9 @@ test('limits: a failed reading is an error, never a zero', async () => {
   await client.close();
 });
 
-test('limits: an empty computer reports missing clients', () => {
+test('limits: an empty computer reports missing clients', t => {
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   const python = execFileSync('/usr/bin/which', ['python3'], { encoding: 'utf8' }).trim();
   const code = "import runpy,sys;m=runpy.run_path(sys.argv[1]);m['main'].__globals__['PATH']='/nowhere';m['main'](['--fresh'])";
   const out = execFileSync(python, ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
@@ -51,8 +52,9 @@ test('limits: an empty computer reports missing clients', () => {
   assert.ok(providers.every(p => p.state === 'missing' && !p.limits.length));
 });
 
-test('limits: two accounts never share a measure', () => {
+test('limits: two accounts never share a measure', t => {
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   const code = "import runpy,sys;m=runpy.run_path(sys.argv[1]);g=m['main'].__globals__;" +
     "g['read_one']=lambda k:{'provider':'Claude','client':'claude','state':'measured','limits':[{'name':'Week','used':int(sys.argv[2]),'resets':None}],'at':'x'};m['main'](['--only','claude'])";
   const read = (account, used) => JSON.parse(execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py'), String(used)],
@@ -62,12 +64,12 @@ test('limits: two accounts never share a measure', () => {
   assert.equal(read('/a', 99), 10); // still in the cache of the first account
 });
 
-test('limits: a terminal client answers, and a dialog it did not expect gives nothing', () => {
+test('limits: a terminal client answers, and a dialog it did not expect gives nothing', t => {
   const code = `
 import os, runpy, stat, sys, tempfile
 m = runpy.run_path(sys.argv[1]); os.makedirs(m['EMPTY'], exist_ok=True)
 def client(body):
-    path = os.path.join(tempfile.mkdtemp(), 'client')
+    path = os.path.join(tempfile.mkdtemp(dir=os.environ['HOME']), 'client')
     with open(path, 'w') as f: f.write('#!' + sys.executable + '\\nimport os,sys,tty\\ntty.setraw(0)\\n' + body)
     os.chmod(path, 0o700); return path
 ok = client("""print('.' * 500, flush=True)
@@ -83,6 +85,7 @@ print(found and found[1])
 try: print(m['screen']([dialog], '/usage', r'(\\d+)% used'))
 except m['Late']: print('late')`;
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
     { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } });
   assert.equal(out.trim(), '42\nlate');
@@ -108,7 +111,7 @@ print(grok('33%'), grok('73% left'))`;
   assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []");
 });
 
-test('limits: a client too slow to answer keeps its last measure, with its own time', () => {
+test('limits: a client too slow to answer keeps its last measure, with its own time', t => {
   const code = `
 import contextlib, io, json, runpy, sys, time
 m = runpy.run_path(sys.argv[1]); g = m['main'].__globals__
@@ -126,6 +129,7 @@ print(ask('measured', 27, 'first', 10 * 3600), ask('unknown', 0, 'second', 11 * 
 print(ask('measured', 27, 'first', 12 * 3600), ask('unknown', 0, 'second', 12 * 3600 + 5, None, True, '--fresh'))
 print(ask('measured', 27, 'first', 13 * 3600, m['iso'](time.time() + 13 * 3600 + 700)), ask('unknown', 0, 'second', 13 * 3600 + 720))`;
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
     { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } });
   const kept = "('measured', [27], 'first')";
@@ -145,8 +149,9 @@ test('limits.py explains itself and refuses an option it does not know', () => {
   }
 });
 
-test('limits: another Claude profile does not bring back an old measure of Codex', () => {
+test('limits: another Claude profile does not bring back an old measure of Codex', t => {
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   const code = "import runpy,sys;m=runpy.run_path(sys.argv[1]);g=m['main'].__globals__;" +
     "g['read_one']=lambda k:{'provider':'OpenAI','client':'codex','state':'measured','limits':[{'name':'Week','used':int(sys.argv[2]),'resets':None}],'at':'x'};m['main'](['--only','openai']+sys.argv[3:])";
   const read = (claude, used, ...more) => JSON.parse(execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py'), String(used), ...more],

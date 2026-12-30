@@ -85,8 +85,8 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
     if (node) accessSync(node, constants.X_OK);
   } catch { return `The Node.js that Pelote used is gone, so ${name} may not be heard. Run connect again.`; }
   if (existsSync(join(home, `heard-${id}-${folder}`))) return;
-  return id === 'codex' ? 'Codex has not reported yet. Open it and trust the Pelote hooks when it asks, or type /hooks.'
-    : 'Claude Code has not reported yet. Sessions opened before connect may need a restart.';
+  return id === 'codex' ? 'Codex has not reported since connect. Open it and trust the Pelote hooks when it asks, or type /hooks.'
+    : 'Claude Code has not reported since connect. Sessions opened before connect may need a restart.';
 }
 
 // The last event of each client that was heard: what an empty list rests on.
@@ -222,7 +222,8 @@ export function liveSnapshot(home = peloteHome()) {
       id: slug(first.project) + '-' + place,
       name: first.project,
       status: answer ? 'decision' : asks.length ? 'active' : 'idle',
-      phase: `${first.quiet ? 'No news since' : 'Waiting since'} ${first.at}`,
+      // Rows come oldest first: an approval may have been waiting longer than the question.
+      phase: asks.length ? `Waiting since ${asks[0].at}` : `No news since ${first.at}`,
       next: summary(open.length ? open : [first]),
       agents: rows.map(row => {
         seen[row.name] = (seen[row.name] ?? 0) + 1;

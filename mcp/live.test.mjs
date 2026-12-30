@@ -220,6 +220,27 @@ test('an interrupted helper leaves no false request behind', t => {
   assert.equal(status(), undefined);
 });
 
+test('a call that ends with its arguments in another order is the same call', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  for (const client of ['claude', 'codex']) {
+    w.fire(client, 'PermissionRequest', { tool_name: 'mcp__x__y', tool_input: { a: 1, b: { c: 2, d: [{ e: 3, f: 4 }] } } });
+    assert.equal(w.run('waiting', '--short').stdout.includes('1 approval'), true);
+    w.fire(client, 'PostToolUse', { tool_name: 'mcp__x__y', tool_input: { b: { d: [{ f: 4, e: 3 }], c: 2 }, a: 1 } });
+    assert.equal(w.run('waiting', '--short').stdout.includes('approval'), false);
+  }
+});
+
+test('a project waits since its oldest open wait, not since the question that came last', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', command);
+  const before = w.live().projects[0].phase;
+  w.fire('codex', 'PreToolUse', { tool_name: 'request_user_input', tool_input: { questions: [{ id: 'q', question: 'x' }] } });
+  assert.equal(w.live().projects[0].status, 'decision');
+  assert.equal(w.live().projects[0].phase, before);
+});
+
 test('two reads of the same file are two waits', t => {
   const w = world(t);
   w.run('connect', '--yes');
@@ -298,8 +319,8 @@ test('nobody is told "nothing" when Pelote cannot know', async t => {
     w.run('connect', '--yes');
     const silent = await ask();
     assert.deepEqual(silent.structuredContent.projects, []);
-    assert.match(silent.content.map(c => c.text).join('\n'), /Claude Code has not reported yet[\s\S]*Codex has not reported yet/);
-    assert.match(w.run('waiting', '--json').stderr, /has not reported yet/);
+    assert.match(silent.content.map(c => c.text).join('\n'), /Claude Code has not reported since connect[\s\S]*Codex has not reported since connect/);
+    assert.match(w.run('waiting', '--json').stderr, /has not reported since connect/);
     w.fire('claude', 'Stop');
     w.fire('codex', 'Stop');
     assert.equal((await ask()).content.length, 1);
@@ -486,7 +507,7 @@ test('Pelote says when it can no longer hear a client', t => {
   writeFileSync(w.file('claude'), kept);
   // New hooks have to be trusted again: what was heard before says nothing about them.
   w.run('connect', '--yes', '--show-questions');
-  assert.match(w.run('waiting').stdout, /Codex has not reported yet/);
+  assert.match(w.run('waiting').stdout, /Codex has not reported since connect/);
 });
 
 test('a hook never exits with the code that blocks the client', t => {
@@ -538,7 +559,7 @@ test('Grok and Cursor run the hooks of Claude Code, and are not taken for it', t
   w.fire('claude', 'PermissionRequest', command);
   delete w.env.GROK_HOOK_EVENT;
   assert.deepEqual(w.live().projects, []);
-  assert.match(w.run('waiting').stdout, /Claude Code has not reported yet/);
+  assert.match(w.run('waiting').stdout, /Claude Code has not reported since connect/);
   // The same words inside a command are not a sign of Grok.
   w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'echo \'{"hookEventName":1}\'' } });
   assert.equal(w.live().projects.length, 1);
