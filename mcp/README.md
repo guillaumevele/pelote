@@ -77,7 +77,7 @@ From your lists
   studio/site  Decide: #12 Which cover for the launch?  imported 2 h ago
 ```
 
-- What waits right now comes first. Your lists come last, under their own title, so that they never push a live request, or a warning about a tool that is not heard, out of a small window. In each group, the oldest is first.
+- Everything live comes first: what waits, what went silent, every warning, and the tools that are connected. Your lists come last, under their own title, so a small window with `--watch` cuts them first. Its last line then counts what it hides, as `… more below: 12 from your lists`. In each group, the oldest is first.
 - An import is a photograph. Its line gives the time of the import, and stays until you run `refresh`. That command alone lets `gh` ask GitHub, when you run it: nothing refreshes by itself, and Pelote reads and stores no token. A repository that cannot be read is named, keeps its earlier import with its age, and does not stop the others.
 - A file is read again each time, and never changed. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
 - A list that cannot be read is named, and hides nothing else. The last line of `waiting` names every list, even one without a decision. `--short` counts them apart, as `2 answers, 1 imported`, and they never ring the bell.

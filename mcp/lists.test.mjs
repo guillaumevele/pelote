@@ -1,12 +1,12 @@
 // One list: agents that wait, reports, and decisions from imported issues or from a file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { fit, newCalls, quote, readWaits } from './live.mjs';
+import { newCalls, quote, readWaits } from './live.mjs';
 import { world } from './world.fixture.mjs';
 
 const issue = (number, title, label, state = 'OPEN') => ({ number, title, state, stateReason: state === 'OPEN' ? null : 'COMPLETED', labels: label ? [{ name: label }] : [] });
@@ -14,6 +14,26 @@ const load = (w, rows, name = 'studio/site', status = 'active') => spawnSync(pro
 const snapshot = (projects, more) => JSON.stringify({ schema: 'pelote.v1', source: 'local', at: new Date(Date.now() - 7_200_000).toISOString(), projects, ...more });
 const project = (name, more) => ({ id: 'x-' + name.toLowerCase(), name, status: 'decision', phase: null, next: null, agents: [], tasks: [], usage: [], machines: [], ...more });
 const needs = 'needs-decision';
+
+// The first screen of "waiting --watch" in a real terminal of this size, line by line. It must be too small for everything.
+function screen(w, rows, columns) {
+  const code = `import fcntl, os, pty, re, select, struct, sys, termios
+pid, fd = pty.fork()
+if pid == 0:
+    fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack('HHHH', int(sys.argv[1]), int(sys.argv[2]), 0, 0))
+    os.execv(sys.argv[3], sys.argv[3:])
+out = b''
+while not (b'more below' in out and out.endswith(b'\\n')) and select.select([fd], [], [], 20)[0]:
+    try: out += os.read(fd, 65536)
+    except OSError: break
+os.kill(pid, 9)
+sys.stdout.write(re.sub(r'\\x1b\\[[\\d;]*[mHJ]', '', out.decode().split('\\x1b[H')[1].split('\\x1b[2J')[0]).replace('\\r', ''))`;
+  const { status, stdout, stderr } = spawnSync(python, ['-B', '-c', code, String(rows), String(columns), process.execPath, join(import.meta.dirname, 'pelote.mjs'), 'waiting', '--watch'], { env: w.env, encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
+  return stdout.trimEnd().split('\n');
+}
+const python = execFileSync('/usr/bin/which', ['python3'], { encoding: 'utf8' }).trim();
+const tickets = Array.from({ length: 30 }, (_, i) => issue(i + 1, 'Ticket', needs));
 
 test('agents, reports and imported issues share one list, and each goes when it is settled', async t => {
   const w = world(t);
@@ -25,7 +45,7 @@ test('agents, reports and imported issues share one list, and each goes when it 
   const id = w.run('report', '--waiting', 'Which headline?', '--project', 'letter').stdout.trim();
   const shown = w.run('waiting').stdout;
   // Those that wait right now come first, then a tool that is not heard, then what was imported, under its own title.
-  assert.match(shown, /^Needs your answer\n[^]*(Atlas[^\n]*Claude Code[^\n]*\n[^\n]*letter|letter[^\n]*\n[^\n]*Atlas)[^\n]*\n\nCodex has not reported[^\n]*\n\nFrom your lists\n {2}studio\/site {2}Decide: #3 Pick a cover {2}imported just now\n/);
+  assert.match(shown, /^Needs your answer\n[^]*(Atlas[^\n]*Claude Code[^\n]*\n[^\n]*letter|letter[^\n]*\n[^\n]*Atlas)[^\n]*\n\nCodex has not reported[^\n]*\n\nConnected: [^\n]*\n\nFrom your lists\n {2}studio\/site {2}Decide: #3 Pick a cover {2}imported just now\n/);
   assert.doesNotMatch(shown, /typo|Old one/);
   assert.match(shown, /Lists: studio\/site \(imported just now\)\./);
   assert.equal(w.run('waiting', '--short').stdout.trim().split(', ').slice(0, 2).join(), '2 answers,1 imported');
@@ -60,11 +80,11 @@ test('a file is read again each time, and never changed', t => {
   assert.equal(status, 0);
   assert.match(stdout, /plan\.json[^]*3 decisions/);
   const shown = w.run('waiting').stdout;
-  assert.match(shown, /^From your lists\n {2}Film {2}Decide: Soften the light\? {2}plan\.json, 2 h ago\n {2}Site {2}Decide: #1 A {2}plan\.json, 2 h ago\n {2}Site {2}Decide: #2 B {2}plan\.json, 2 h ago\n/);
+  assert.match(shown, /^Not connected: [^\n]*\n\nFrom your lists\n {2}Film {2}Decide: Soften the light\? {2}plan\.json, 2 h ago\n {2}Site {2}Decide: #1 A {2}plan\.json, 2 h ago\n {2}Site {2}Decide: #2 B {2}plan\.json, 2 h ago\n/);
   assert.doesNotMatch(shown, /Calm/);
   assert.equal(readFileSync(file, 'utf8'), plan);
   writeFileSync(file, snapshot([project('Film', { next: 'Which music?' })]));
-  assert.match(w.run('waiting').stdout, /^From your lists\n {2}Film {2}Decide: Which music\?/);
+  assert.match(w.run('waiting').stdout, /^Not connected: [^\n]*\n\nFrom your lists\n {2}Film {2}Decide: Which music\?/);
   // The same file twice is one list.
   w.run('add', file);
   assert.equal(readdirSync(join(w.state, 'lists')).length, 1);
@@ -115,7 +135,7 @@ test('an imported decision never rings, never turns into silence, and cannot dri
   writeFileSync(file, snapshot([project('Fi\x1b[2Jlm', { next: 'Red\x07 or\x1b[2J blue?' })], { at: '2026-01-01T00:00:00.000Z' }));
   w.run('add', file);
   const { stdout } = w.run('waiting');
-  assert.match(stdout, /^From your lists\n/);
+  assert.match(stdout, /^Not connected: [^\n]*\n\nFrom your lists\n/);
   assert.doesNotMatch(stdout, /[\x07\x1b]|No news/);
   const rows = readWaits(w.state);
   assert.equal(rows.length, 1);
@@ -126,16 +146,53 @@ test('an imported decision never rings, never turns into silence, and cannot dri
   assert.match(w.run('waiting').stdout, /not connected yet/);
 });
 
-test('many imported decisions never push a live approval out of a small window', t => {
+test('a small window cuts the imported lists only, whatever is said about what is live', t => {
+  const settings = change => w => { const data = JSON.parse(readFileSync(w.file('claude'), 'utf8')); change(data); writeFileSync(w.file('claude'), JSON.stringify(data)); };
+  for (const [spoil, said, clients = ['--claude']] of [
+    [() => {}, /^Connected: Claude Code/],
+    [() => {}, /^Codex has not reported since connect/, []],
+    [w => writeFileSync(w.file('claude'), '{}'), /^Claude Code no longer has the Pelote hooks/],
+    [settings(data => delete data.hooks.Stop), /^Some Pelote hooks are missing/],
+    [settings(data => { data.disableAllHooks = true; }), /^Hooks are turned off/],
+    [w => writeFileSync(w.file('claude'), '{'), /^The settings of Claude Code cannot be read/],
+    [w => writeFileSync(w.file('claude'), readFileSync(w.file('claude'), 'utf8').replaceAll('/state/', '/other/')), /another Pelote folder/],
+    [w => unlinkSync(join(w.state, 'receive.mjs')), /^Pelote cannot note anything/],
+    [w => { for (const name of readdirSync(w.state)) if (/^settings-claude/.test(name)) writeFileSync(join(w.state, name), '{'); }, /^Pelote cannot read its note about Claude Code/],
+    [w => { const file = join(w.root, 'plan.json'); writeFileSync(file, snapshot([])); w.run('add', file); unlinkSync(file); }, /^The list plan\.json cannot be read/],
+    [w => { const folder = join(w.state, 'reports'), [name] = readdirSync(folder), file = join(folder, name); writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: new Date(Date.now() - 7_200_000).toISOString() })); }, /^No news$/]
+  ]) {
+    const w = world(t);
+    w.run('connect', '--yes', ...clients);
+    load(w, tickets);
+    w.run('report', '--waiting', 'Which headline?', '--project', 'letter');
+    w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+    spoil(w);
+    const whole = w.run('waiting').stdout.trimEnd().split('\n'), at = whole.indexOf('From your lists'), live = whole.slice(0, at);
+    assert.ok(live.some(line => said.test(line)), `${said}\n${whole.join('\n')}`);
+    // Nothing but the lists comes after their title.
+    assert.ok(whole.slice(at + 1).every(line => /^( {2}studio\/site .*Ticket.*|Lists: .*|)$/.test(line)), whole.join('\n'));
+    for (const rows of [24, live.length + 5]) {
+      const seen = screen(w, rows, 1000);
+      assert.equal(seen.length, rows - 1);
+      assert.deepEqual(seen.slice(0, at + 1).map(line => line.replace(/just now|\d+ min ago/, '')), whole.slice(0, at + 1).map(line => line.replace(/just now|\d+ min ago/, '')));
+      const shown = seen.filter(line => /Ticket/.test(line)).length;
+      assert.ok(shown > 0);
+      assert.equal(seen.at(-1), `… more below: ${30 - shown} from your lists`);
+    }
+  }
+});
+
+test('when what is live fills the window, the oldest stays and the rest is counted', t => {
   const w = world(t);
-  w.run('connect', '--yes', '--claude');
-  load(w, Array.from({ length: 22 }, (_, i) => issue(i + 1, 'Ticket', needs)));
-  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
-  const { stdout } = w.run('waiting');
-  assert.match(stdout, /^Needs an approval\n {2}Atlas [^]*\n\nFrom your lists\n/);
-  // A window of 24 lines keeps the approval, and counts only what waits right now.
-  const small = fit(stdout, 24, 80, 1);
-  assert.match(small, /Atlas[^]*From your lists[^]*more below \(1 waiting in all\)$/);
+  w.run('connect', '--yes');
+  load(w, tickets);
+  for (let i = 1; i <= 9; i++) w.run('report', '--waiting', `Question ${i}?`, '--project', 'letter');
+  const seen = screen(w, 8, 200);
+  assert.match(seen.join('\n'), /^Needs your answer\n[^\n]*Question 1\?[^\n]*\n[^\n]*Question 2\?[^]*Question 5\?[^\n]*\n… more below: 4 waiting, 2 warnings, 30 from your lists$/);
+  // The last line may take two rows itself: the top never scrolls away.
+  const narrow = screen(w, 8, 40);
+  assert.equal(narrow[0], 'Needs your answer');
+  assert.ok(narrow.reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 40)), 0) < 8, narrow.join('\n'));
 });
 
 test('two lists of the same name are told apart, and a name alone never removes both', t => {
@@ -172,20 +229,7 @@ test('an imported decision does not hide that the tools reported nothing', t => 
   w.run('connect', '--yes', '--claude');
   w.fire('claude', 'Stop');
   load(w, [issue(3, 'Pick a cover', needs)]);
-  assert.match(w.run('waiting').stdout, /^Nothing reported\. Last heard: Claude Code just now\.\n\nFrom your lists\n/);
-});
-
-test('many imported decisions never push the silence of a tool out of a small window', t => {
-  const w = world(t);
-  w.run('connect', '--yes', '--claude');
-  load(w, Array.from({ length: 22 }, (_, i) => issue(i + 1, 'Ticket', needs)));
-  writeFileSync(w.file('claude'), '{}');
-  const calm = w.run('waiting').stdout;
-  assert.match(calm, /^Claude Code no longer has the Pelote hooks[^\n]*\n\nNothing reported\.[^\n]*\n\nFrom your lists\n/);
-  assert.match(fit(calm, 24, 80), /^Claude Code no longer has/);
-  // Also beside a live request, which stays first.
-  w.run('report', '--waiting', 'Which headline?', '--project', 'letter');
-  assert.match(w.run('waiting').stdout, /^Needs your answer\n[^\n]*letter[^\n]*\n\nClaude Code no longer has the Pelote hooks[^\n]*\n\nFrom your lists\n/);
+  assert.match(w.run('waiting').stdout, /^Nothing reported\. Last heard: Claude Code just now\.\n\nConnected: [^\n]*\n\nFrom your lists\n/);
 });
 
 test('a list is removed by any address that leads to it, and a repository in any case', t => {

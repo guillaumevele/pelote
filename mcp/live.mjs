@@ -303,16 +303,25 @@ export function shortLine(home = peloteHome()) {
   ].join(', ') || (isConnected(home) ? '' : 'Pelote: not connected');  // Reports or lists alone: no tool is heard.
 }
 
-// In a small window, keeps the top: what waits right now comes first. The last row stays free for the cursor.
+// In a small window, keeps the top: what is live comes first, then the lists. The last row stays free for the cursor.
+// "kinds" gives the word for each line to count when it is hidden.
 const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]|\p{Emoji_Presentation}/u;
-export function fit(text, rows, columns, waiting = 0) {
+export function fit(text, rows, columns, kinds = new Map()) {
   if (!rows || !columns) return text;
   const lines = text.split('\n');
   const bare = line => [...line.replace(/\x1b\[[\d;]*m/g, '')], size = c => wide.test(c) ? 2 : 1;
   const height = line => Math.max(1, Math.ceil(bare(line).reduce((n, c) => n + size(c), 0) / columns));
   if (lines.reduce((n, line) => n + height(line), 0) < rows) return text;
+  // What is hidden below the first lines, by kind and in the order of the screen.
+  const more = from => {
+    const hidden = lines.slice(from).map(line => kinds.get(line)).filter(Boolean);
+    return ['… more below', [...new Set(hidden)].map(kind => {
+      const n = hidden.filter(other => other === kind).length;
+      return `${n} ${kind}${kind === 'warning' && n > 1 ? 's' : ''}`;
+    }).join(', ')].filter(Boolean).join(': ');
+  };
   const top = [];
-  let left = rows - 2;
+  let left = rows - 1 - height(more(0));
   for (const line of lines) {
     if (left < 1) break;
     if (height(line) <= left) { top.push(line); left -= height(line); continue; }
@@ -321,7 +330,7 @@ export function fit(text, rows, columns, waiting = 0) {
     top.push(bare(line).filter(c => (room -= size(c)) >= 0).join('') + '…');
     break;
   }
-  return [...top, '… more below' + (waiting ? ` (${waiting} waiting in all)` : '')].join('\n');
+  return [...top, more(top.length)].join('\n');
 }
 
 // Which waits deserve a sound: new, still open after five seconds, and surely for a person.

@@ -951,12 +951,13 @@ test('a small window keeps what needs you, and says that more is hidden', () => 
 
 test('in a small window, a long question is cut and its project stays', () => {
   const text = ['Needs your answer', '  site  Answer in Claude Code: ' + 'why '.repeat(50), '', 'Connected: Claude Code.'].join('\n');
-  const seen = fit(text, 6, 60, 3).split('\n');
+  const seen = fit(text, 6, 60, new Map([['  other', 'waiting'], ['Connected: Claude Code.', 'waiting']])).split('\n');
   assert.equal(seen.length, 3);
   assert.match(seen[1], /^  site  Answer in Claude Code: why .*…$/);
   assert.ok(seen[1].length <= 3 * 60);
-  assert.equal(seen[2], '… more below (3 waiting in all)');
-  assert.match(fit(text, 4, 40, 1), /^Needs your answer\n  site  Answer[^\n]*…\n… more below \(1 waiting in all\)$/);
+  assert.equal(seen[2], '… more below: 1 waiting');
+  // A wait that is seen, even cut, is not counted as hidden.
+  assert.match(fit(text, 4, 40, new Map([[text.split('\n')[1], 'waiting']])), /^Needs your answer\n  site  Answer[^\n]*…\n… more below$/);
 });
 
 test('a doubt comes before the calm part of an empty list', t => {

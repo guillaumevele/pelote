@@ -59,8 +59,8 @@ function ago(at) {
   return minutes < 2880 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
 }
 
-function view() {
-  try { return screen(readWaits()); } catch (error) {
+function view(...more) {
+  try { return screen(readWaits(), ...more); } catch (error) {
     return `Pelote cannot read its notes in ${peloteHome()} (${error.code ?? error.message}), so it does not know what is waiting.`;
   }
 }
@@ -71,7 +71,7 @@ const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
 // Where an imported decision comes from, and how old that is.
 const from = ({ list, imported, project, at }) => imported ? `${list === project ? '' : list + ', '}imported ${ago(at)}` : `${list}, ${ago(at)}`;
 
-function listOf(rows, all = rows) {
+function listOf(rows, all = rows, kinds = new Map()) {
   const width = Math.max(0, ...all.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
@@ -83,22 +83,29 @@ function listOf(rows, all = rows) {
     const group = rows.filter(keep);
     if (!group.length) continue;
     lines.push(paint(code, title));
-    for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`);
+    for (const r of group) {
+      const line = `  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`;
+      kinds.set(line, r.quiet ? 'to check' : r.kind === 'list' ? 'from your lists' : 'waiting');
+      lines.push(line);
+    }
     if (doubt(group)) lines.push(paint('90', '  ' + doubt(group)));
     lines.push('');
   }
   return lines;
 }
 
-function screen(rows) {
+// One rule: whatever is live comes before the imported lists, so that a small window cuts the lists first.
+// "kinds" is filled for fit, and "note" is one more line about what is live.
+function screen(rows, kinds = new Map(), note) {
   if (!isUsed()) {
     const there = reportsElsewhere().map(away);
     return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
   }
   const imported = rows.filter(row => row.kind === 'list'), live = rows.filter(row => row.kind !== 'list');
-  const lines = listOf(live, rows);
-  // A doubt comes before "Nothing reported", and both before the lists, so that a small window never shows only the calm part.
+  const lines = listOf(live, rows, kinds);
+  // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
   const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
+  for (const line of doubts) kinds.set(line, 'warning');
   // An imported decision says nothing of the tools: their silence is still told.
   if (!rows.length || isConnected() && !live.length) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
@@ -106,10 +113,8 @@ function screen(rows) {
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
   }
   if (doubts.length) lines.push(...doubts, '');
-  lines.push(...listOf(imported, rows));
   const { yes, no, lists } = connected(undefined, true);
-  if (lines.at(-1)) lines.push('');
-  lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))));
+  lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))), ...(note ? [note] : []), '', ...listOf(imported, rows, kinds));
   const twice = name => lists.filter(list => list.name === name).length > 1;
   if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, address, imported, at, lost }) => `${twice(name) ? address : name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
@@ -320,13 +325,13 @@ else if (command === 'add') {
   let last, seen, count;
   process.stdout.on('error', () => process.exit(0));  // The reader closed the pipe.
   const draw = () => {
-    let rows, mute = '';
+    let rows, mute;
     try {
       rows = readWaits();
-      if (bell && connections().some(({ id }) => id === 'codex')) mute = '\nNo bell for an approval of Codex: its own reviewer may handle it.';
+      if (bell && connections().some(({ id }) => id === 'codex')) mute = 'No bell for an approval of Codex: its own reviewer may handle it.';
     } catch { /* view() says why */ }
     const open = rows?.filter(row => !row.quiet && row.kind !== 'list').length;
-    const now = fit(view() + mute, process.stdout.rows, process.stdout.columns, open);
+    const kinds = new Map(), now = fit(view(kinds, mute), process.stdout.rows, process.stdout.columns, kinds);
     if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
     last = now;
     if (!bell || !rows) return;
