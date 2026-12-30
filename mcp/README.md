@@ -137,6 +137,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
 - When you approve a command in Mistral Vibe, then interrupt it while it runs, the line stays until your next message or the end of the session: Vibe reports nothing at that moment.
 - When you refuse a tool of an MCP server in Codex, the line stays until Codex ends its turn: no hook says it earlier.
+- With its default settings, Codex asks questions that Pelote can see only in Plan mode.
 - Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
 - A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.

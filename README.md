@@ -101,7 +101,7 @@ It adapts to your setup. A client you don't have is `missing`, one that can't an
 
 ### Which project is waiting for me?
 
-Ask: "Which project is waiting for my decision, and what should I look at?" Once one of your tools is connected, the answer comes from your own sessions, on this computer. Before that, it comes from the sample data. The phone view you can open yourself is [a demo](https://guillaumevele.github.io/pelote/), with made-up projects. Two other sources can join your sessions in the same list, or be used alone:
+Ask: "Which project is waiting for my decision, and what should I look at?" Once one of your tools is connected, the answer comes from your own sessions, on this computer. Before that, it comes from the sample data. The phone app is private: here, you only have [its demo](https://guillaumevele.github.io/pelote/). Two other sources can join your sessions in the same list, or be used alone:
 
 - **From GitHub issues.** One command imports the issues of a repository. Label an issue `needs-decision` and your agent will find it. [Next to your sessions](mcp/README.md#your-other-decisions-in-the-same-list), or [alone](mcp/README.md#import-github-issues).
 - **From your own tools.** A snapshot is a plain JSON file, described in [Write your own snapshot](mcp/README.md#write-your-own-snapshot). Any script can produce one.
