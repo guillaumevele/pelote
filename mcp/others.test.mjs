@@ -1,8 +1,8 @@
 // Mistral Vibe and OpenCode: another file format, other events, the same promises.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { liveSnapshot } from './live.mjs';
@@ -178,6 +178,46 @@ test('a wait of OpenCode ends with the answer to that very request', async t => 
   // An event of an unknown shape never reaches OpenCode as an error.
   await send('permission.asked', undefined);
   await send('question.asked', { id: 'q3', sessionID: 'o1' });
+});
+
+// A process named opencode that loads the plugin, as one terminal does.
+function openCodeTerminal(t, w) {
+  const name = join(w.root, 'opencode');
+  if (!existsSync(name)) symlinkSync('/bin/bash', name);
+  const code = `import { createInterface } from 'node:readline';
+    const { Pelote } = await import(${JSON.stringify(pathToFileURL(w.file('opencode')).href)});
+    const hooks = await Pelote({ directory: ${JSON.stringify(w.project)} });
+    for await (const line of createInterface({ input: process.stdin })) { hooks.event({ event: JSON.parse(line) }); setTimeout(() => console.log('done'), 700); }`;
+  const child = spawn(name, ['-c', '"$0" --input-type=module -e "$1"; :', process.execPath, code], { env: w.env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const ended = new Promise(done => child.on('exit', done));
+  t.after(() => { child.stdin.end(); return ended; });
+  return async (type, properties) => {
+    const done = new Promise(next => child.stdout.once('data', next));
+    child.stdin.write(JSON.stringify({ type, properties: { sessionID: 'o1', ...properties } }) + '\n');
+    await done;
+    w.settle();
+  };
+}
+
+test('one session of OpenCode open in two terminals: neither ends the wait of the other', async t => {
+  const w = world(t, { ...both, vibe: null });
+  w.run('connect', '--yes');
+  const open = () => w.live().projects.flatMap(p => p.agents).filter(({ status }) => status === 'waiting').length;
+  const first = openCodeTerminal(t, w), second = openCodeTerminal(t, w);
+  await first('permission.asked', { id: 'p1', permission: 'bash' });
+  assert.equal(open(), 1);
+  await second('session.idle');
+  assert.equal(open(), 1, 'the second ends its turn');
+  await second('permission.asked', { id: 'p2', permission: 'bash' });
+  assert.equal(open(), 2);
+  await second('permission.replied', { requestID: 'p2' });
+  assert.equal(open(), 1, 'the second is answered');
+  await second('question.asked', { id: 'q1', questions: [] });
+  await first('permission.replied', { requestID: 'p1' });
+  await first('session.idle');
+  assert.equal(open(), 1, 'the first is answered');
+  await second('question.replied', { requestID: 'q1' });
+  assert.equal(open(), 0);
 });
 
 test('the text of a question is kept for OpenCode only when asked, and never for Vibe', async t => {
