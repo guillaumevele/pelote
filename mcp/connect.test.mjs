@@ -934,6 +934,138 @@ test('the hooks never depend on a folder that fnm makes for one terminal', t => 
   assert.doesNotMatch(readFileSync(join(w.state, 'hook.sh'), 'utf8'), /fnm_multishells/);
 });
 
+// Only connect has the temporary launcher on PATH. The next shell starts in another project.
+function temporaryLauncher(t) {
+  const w = world(t, { codex: null });
+  const bin = join(w.root, 'bin'), temporary = join(w.root, 'node_modules', '.bin');
+  mkdirSync(temporary, { recursive: true });
+  const launcher = join(temporary, 'pelote');
+  symlinkSync(join(import.meta.dirname, 'pelote.mjs'), launcher);
+  symlinkSync(process.execPath, join(bin, 'node'));
+  writeFileSync(join(w.project, 'pelote.mjs'), 'process.exit(42);');
+  const fresh = { ...w.env, PATH: bin };
+  delete fresh.PELOTE_HOME;
+  const follow = command => spawnSync('/bin/sh', ['-c', command],
+    { cwd: w.project, env: fresh, encoding: 'utf8' });
+  function connect() {
+    const connected = spawnSync(process.execPath, [launcher, 'connect', '--yes', '--claude'],
+      { cwd: w.root, env: { ...w.env, PATH: temporary + ':' + bin }, encoding: 'utf8' });
+    assert.equal(connected.status, 0, connected.stderr || connected.stdout);
+    const [, waiting] = connected.stdout.match(/from any folder:\n +(.+ waiting)$/m);
+    const [, disconnect] = connected.stdout.match(/until "(.+ disconnect)" puts them back/);
+    return { waiting, disconnect };
+  }
+  return { w, fresh, follow, connect };
+}
+
+test('commands from a temporary npx launcher work in a new terminal', t => {
+  const { w, follow, connect } = temporaryLauncher(t);
+  const { waiting, disconnect } = connect();
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'x' } });
+  const result = follow(waiting);
+  assert.equal(result.status, 0, result.stderr || waiting);
+  assert.match(result.stdout, /Needs an approval/);
+  const undone = follow(disconnect);
+  assert.equal(undone.status, 0, undone.stderr || disconnect);
+  assert.ok(!existsSync(w.file('claude')));
+});
+
+test('a temporary npx launcher keeps the default folder even after switching profiles', t => {
+  const { w, fresh, follow, connect } = temporaryLauncher(t);
+  const report = w.run('report', '--waiting', 'Keep this decision', '--project', 'other');
+  assert.equal(report.status, 0);
+  const file = join(w.state, 'reports', report.stdout.trim() + '.json');
+  const before = readFileSync(file);
+  fresh.PELOTE_HOME = w.state;
+  delete w.env.PELOTE_HOME;
+  const { waiting, disconnect } = connect();
+  const result = follow(waiting);
+  const undone = follow(disconnect);
+  assert.equal(undone.status, 0, undone.stderr);
+  assert.deepEqual(readFileSync(file), before);
+  assert.ok(!existsSync(w.file('claude')));
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /Keep this decision/);
+  assert.match(result.stdout, /Connected: Claude Code/);
+});
+
+test('a temporary npx launcher keeps a linked folder usable after disconnect', t => {
+  const { w, follow, connect } = temporaryLauncher(t);
+  const target = join(w.root, 'notes');
+  mkdirSync(target);
+  symlinkSync(target, w.state);
+  const { disconnect } = connect();
+  const undone = follow(disconnect);
+  assert.equal(undone.status, 0, undone.stderr);
+  assert.ok(!existsSync(w.file('claude')));
+  assert.deepEqual(readdirSync(w.state), []);
+});
+
+test('a temporary npx launcher refuses a switched link until its original target is back', t => {
+  const { w, fresh, follow, connect } = temporaryLauncher(t);
+  const a = join(w.root, 'one'), b = join(w.root, 'two');
+  mkdirSync(a);
+  symlinkSync(a, w.state);
+  const { waiting, disconnect } = connect();
+  fresh.PELOTE_HOME = a;
+  w.env.PELOTE_HOME = b;
+  const report = w.run('report', '--waiting', 'Other decision', '--project', 'other');
+  assert.equal(report.status, 0);
+  const file = join(b, 'reports', report.stdout.trim() + '.json');
+  const before = readFileSync(file);
+  unlinkSync(w.state);
+  symlinkSync(b, w.state);
+  for (const command of [waiting, disconnect]) {
+    const result = follow(command);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /now points elsewhere/);
+    assert.equal(result.stdout, '');
+  }
+  assert.deepEqual(readFileSync(file), before);
+  assert.ok(existsSync(w.file('claude')));
+  unlinkSync(w.state);
+  symlinkSync(a, w.state);
+  assert.equal(follow(waiting).status, 0);
+  assert.equal(follow(disconnect).status, 0);
+  assert.deepEqual(readFileSync(file), before);
+  assert.ok(!existsSync(w.file('claude')));
+  assert.deepEqual(readdirSync(w.state), []);
+});
+
+test('a temporary npx launcher stops watching when a real directory becomes a link', async t => {
+  const { w, fresh, follow, connect } = temporaryLauncher(t);
+  const { waiting, disconnect } = connect();
+  const original = join(w.root, 'original'), other = join(w.root, 'other');
+  w.env.PELOTE_HOME = other;
+  const report = w.run('report', '--waiting', 'Other decision', '--project', 'other');
+  assert.equal(report.status, 0);
+  const file = join(other, 'reports', report.stdout.trim() + '.json');
+  const before = readFileSync(file);
+  const child = spawn('/bin/sh', ['-c', 'exec /usr/bin/env ' + waiting + ' --watch'],
+    { cwd: w.project, env: fresh, timeout: 8000 });
+  t.after(() => child.kill());
+  let out = '', switched = false;
+  child.stdout.on('data', data => {
+    out += data;
+    if (!switched && out.includes('Connected: Claude Code')) {
+      switched = true;
+      renameSync(w.state, original);
+      symlinkSync(other, w.state);
+    }
+    if (out.includes('Other decision')) child.kill();
+  });
+  const status = await new Promise(resolve => child.on('close', resolve));
+  assert.ok(switched);
+  assert.doesNotMatch(out, /Other decision/);
+  assert.match(out, /now points elsewhere/);
+  assert.equal(status, 1);
+  assert.equal(follow(disconnect).status, 1);
+  assert.deepEqual(readFileSync(file), before);
+  unlinkSync(w.state);
+  renameSync(original, w.state);
+  assert.equal(follow(disconnect).status, 0);
+});
+
 test('the command shown for lost hooks repairs them, from any terminal', t => {
   const w = world(t, { codex: null });
   const pro = join(w.root, "it's pro"), usual = w.env.CLAUDE_CONFIG_DIR;

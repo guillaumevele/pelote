@@ -53,7 +53,7 @@ Run `node pelote.mjs waiting` in another terminal in `pelote/mcp`. Under **Needs
 
 ### Which terminal?
 
-`waiting` shows a label like `[pts/3]` or `[ttys001]` when `ps` can tie a wait to a terminal. Match it to the terminal name, even if only one session is waiting. If two sessions in the same project share a terminal or a label is missing, check both sessions. Pelote never opens a tab. It reads these labels on demand, saves none and leaves them out of `--json` and MCP.
+`waiting` shows a label like `[pts/3]` or `[ttys001]` for the terminal of the process that reported the wait. Treat it as a hint. A shared server can serve several sessions, so check the request in your tool before answering. If two sessions in the same project share a terminal or a label is missing, check both sessions. Pelote never opens a tab. It reads these labels on demand, saves none and leaves them out of `--json` and MCP.
 
 ### From any folder
 
@@ -65,6 +65,8 @@ pelote waiting
 ```
 
 If you move this folder, run the first line again. If your system refuses a global install, keep `node pelote.mjs`.
+
+The `npx` demo does not install a global `pelote` command. If you also used `npx` to connect, the path it prints can disappear when npm clears its cache. For a lasting shortcut, keep a local copy and use the steps above.
 
 `pelote waiting --watch --bell` rings the bell of your terminal for a new wait that is still there after five seconds (once if several arrive together), and shows the count in its title. Waits that were already there and your lists stay silent. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 
@@ -246,7 +248,9 @@ vibe mcp add pelote --transport stdio --command node --arg "$(pwd)/server.mjs"
 
 With no options the server reads your connected tools, reports and lists. On a fresh setup, before you first connect a tool, send a report or add a list, it reads `demo.json`. Closing a report with `--done` removes only that report. Other waits and imported decisions stay visible. If there is nothing else to show, the local list stays empty. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder.
 
-Use `--live` for local data only. Use `--demo` for sample data only and remove it to see your own agents. A snapshot passed to the server replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list).
+Use `--live` for your own projects or `--demo` for sample projects. In every mode, even with `--demo`, asking `pelote_limits` can read real plan usage and your clients may contact their providers. To try the examples without starting the server, run `node pelote.mjs demo`.
+
+A snapshot passed to the server replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list).
 
 You can [import GitHub issues](#import-github-issues) labeled `needs-decision` or [write a snapshot](#write-your-own-snapshot). The issue titles are saved locally. Each line shows the import time. For issues added to the list, run `pelote refresh` to update them. For a standalone snapshot, import again. See the [guide for agents](../AGENTS.md) for reading rules.
 

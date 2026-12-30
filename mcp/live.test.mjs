@@ -222,6 +222,31 @@ echo '${second.pid} ${start} ${tty} ${name}'
   assert.deepEqual(read(), [['pts/3', false], ['ttys001', false], ['pts/3', false]]);
 });
 
+test('indistinguishable waits warn once and the warning clears with the second wait', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  w.fire('claude', 'PermissionRequest', question);
+  const dir = join(w.state, 'waits');
+  const first = join(dir, readdirSync(dir)[0]);
+  const record = { ...JSON.parse(readFileSync(first, 'utf8')), pid: null, started: null };
+  writeFileSync(first, JSON.stringify(record));
+  const warning = /Some waits look alike/g;
+  assert.doesNotMatch(w.run('waiting').stdout, warning);
+  const next = join(dir, 'other.json');
+  writeFileSync(next, JSON.stringify({ ...record, place: 'a-different-folder' }));
+  assert.doesNotMatch(w.run('waiting').stdout, warning);
+  writeFileSync(next, JSON.stringify(record));
+  assert.equal(w.run('waiting').stdout.match(warning)?.length, 1);
+  assert.doesNotMatch(w.run('waiting', '--json').stdout, warning);
+  // One process may serve several requests.
+  const started = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(process.pid)],
+    { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' } }).trim().split(/\s+/).join(' ');
+  for (const path of [first, next]) writeFileSync(path, JSON.stringify({ ...record, pid: process.pid, started }));
+  assert.equal(w.run('waiting').stdout.match(warning)?.length, 1);
+  unlinkSync(next);
+  assert.doesNotMatch(w.run('waiting').stdout, warning);
+});
+
 test('the terminal view separates answers from approvals and says who was never heard', t => {
   const w = world(t);
   assert.match(w.run('waiting').stdout, /pelote\.mjs connect/);

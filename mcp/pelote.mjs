@@ -7,11 +7,13 @@ import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
-import { clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
+import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
-// The command that works from where the user is.
-const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
-  : existsSync('pelote.mjs') ? 'node pelote.mjs' : `node ${quote(import.meta.filename)}`;
+// npx puts its .bin on PATH for one command only. A new terminal needs
+// the actual script, even if its own folder has a file called pelote.mjs.
+const linked = basename(process.argv[1]) === 'pelote' && basename(dirname(process.argv[1])) !== '.bin';
+const anywhere = linked ? 'pelote' : `node ${quote(import.meta.filename)}`;
+const me = !linked && dirname(import.meta.filename) === process.cwd() ? 'node pelote.mjs' : anywhere;
 
 const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
 
@@ -106,6 +108,16 @@ function screen(rows, kinds = new Map(), note) {
   const lines = listOf(live, kinds);  // Its own width: a long name in the lists must not make these lines longer.
   // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
   const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
+  const seen = new Set();
+  for (const row of live) {
+    if (row.quiet || !ids.includes(row.client)) continue;
+    const key = JSON.stringify([row.client, row.place, row.terminal]);
+    if (seen.has(key)) {
+      doubts.unshift('Some waits look alike. Check each request in your tool before answering.');
+      break;
+    }
+    seen.add(key);
+  }
   for (const line of doubts) kinds.set(line, 'warning');
   // An imported decision says nothing of the tools: their silence is still told.
   if (!rows.length || isConnected() && !live.length) {
@@ -138,6 +150,9 @@ async function connect(options) {
     return 1;
   }
   const steps = planAll(options);
+  // Keep the original folder (including a symlink), even in a shell with a different default.
+  const path = askedHome(), target = peloteHome();
+  const command = `PELOTE_HOME=${quote(path)} PELOTE_EXPECT_HOME=${quote(target)} ${anywhere}`;
   const kept = step => stillThere(step) ? ' The hooks from an earlier connect are still there.' : '';
   const off = step => step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : '';
   for (const step of steps) {
@@ -172,7 +187,7 @@ async function connect(options) {
         `\nWith --show-questions, Pelote will save question text from ${step.name} if you turn its hooks back on.`).join('') : '') +
       (options.showQuestions ? steps.filter(step => givesNoText(step.id) && step.state !== 'missing').map(step => ` ${step.name} does not give the text of its questions.`).join('') : '') +
       '\nPelote sends nothing itself. If you added its MCP server to an agent, that agent and its model provider will see these lines, from every connected settings folder.' +
-      `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${me} disconnect" puts them back. Do not share that folder.\n`);
+      `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${command} disconnect" puts them back. Do not share that folder.\n`);
     if (!options.yes) {
       if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return 1; }
       const prompt = createInterface({ input: process.stdin, output: process.stdout });
@@ -215,11 +230,12 @@ async function connect(options) {
     console.log('\nThe next start of OpenCode may show an empty screen for a minute or two: with a first plugin, it downloads a package of its own.');
   }
   console.log('\nSessions already open may need a restart. See what needs you, from any folder:' +
-    `\n  ${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : ''}${me === 'pelote' ? me : `node ${quote(import.meta.filename)}`} waiting` +
+    `\n  ${command} waiting` +
     '\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
   return failed ? 1 : 0;
 }
 
+const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
 const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
@@ -230,6 +246,10 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = 2;
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
+  process.exitCode = 1;
+} else if (['waiting', 'disconnect'].includes(command) && process.env.PELOTE_EXPECT_HOME && process.env.PELOTE_EXPECT_HOME !== peloteHome()) {
+  console.error(moved);
+  if (rest.includes('--short')) console.log('Pelote: cannot read');
   process.exitCode = 1;
 } else if (statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
   console.error(`This is not a folder, so Pelote cannot keep its notes there: ${peloteHome()}\nCorrect ${process.env.PELOTE_HOME ? 'PELOTE_HOME' : 'it'}, then try again.`);
@@ -287,19 +307,20 @@ else if (command === 'add') {
     process.exitCode = 1;
   }
 } else if (command === 'disconnect') {
+  const home = process.env.PELOTE_EXPECT_HOME || peloteHome();
   let reports = false;
-  try { reports = clearReports(peloteHome()); if (reports) console.log('Reports: erased.'); } catch {
+  try { reports = clearReports(home); if (reports) console.log('Reports: erased.'); } catch {
     reports = true;
     process.exitCode = 1;
     console.log(`Reports: some could not be erased from ${peloteHome()}. Correct its rights, then run disconnect again.`);
   }
   let lists = false;
-  try { lists = clearLists(peloteHome()); if (lists) console.log('Lists: forgotten. Your own files stay.'); } catch {
+  try { lists = clearLists(home); if (lists) console.log('Lists: forgotten. Your own files stay.'); } catch {
     lists = true;
     process.exitCode = 1;
     console.log(`Lists: some could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again.`);
   }
-  const results = disconnect();
+  const results = disconnect(home);
   if (!results.length && !reports && !lists) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: id === 'opencode' ? 'Pelote removed. This file was its plugin, so all of it was deleted' : 'Pelote removed, everything else kept',
@@ -329,11 +350,20 @@ else if (command === 'add') {
   try { line = shortLine(); } catch { process.exitCode = 1; }
   if (line) console.log(line);
 } else if (rest.includes('--watch')) {
+  const watched = process.env.PELOTE_EXPECT_HOME || peloteHome();
   const bell = rest.includes('--bell') && process.stdout.isTTY;
   const title = text => process.stdout.write(`\x1b]0;${text}\x1b\\`);
   let last, seen, count;
   process.stdout.on('error', () => process.exit(0));  // The reader closed the pipe.
   const draw = () => {
+    if (watched !== peloteHome()) {
+      clearInterval(timer);
+      process.stdout.off('resize', resize);
+      if (bell) title('');
+      process.stdout.write('\x1b[2J\x1b[H' + moved + '\n');
+      process.exitCode = 1;
+      return;
+    }
     let rows, mute;
     try {
       rows = readWaits();
@@ -351,7 +381,8 @@ else if (command === 'add') {
     if (next.calls) process.stdout.write('\x07');
   };
   if (bell) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { title(''); process.exit(0); });
-  process.stdout.on('resize', () => { last = undefined; draw(); });
+  const resize = () => { last = undefined; draw(); };
+  const timer = setInterval(draw, 1000);
+  process.stdout.on('resize', resize);
   draw();
-  setInterval(draw, 1000);
 } else console.log(view());
