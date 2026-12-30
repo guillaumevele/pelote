@@ -143,3 +143,79 @@ test('an agent reads a report through the server, like any other wait', async t 
   const after = await list();
   assert.deepEqual([after.source, after.projects], ['local', []]);
 });
+
+test('disconnect, report and --done never erase a file that Pelote did not write', t => {
+  const w = world(t), old = new Date(Date.now() - 48 * 3_600_000);
+  const plan = JSON.stringify({ schema: 'pelote.v1', source: 'local', at: '2026-12-30T10:00:00.000Z', projects: [] });
+  // PELOTE_HOME may be a folder of the person: a date and a time look like an identifier.
+  const mine = ['reports', 'lists'].flatMap(folder => [['202612301555.json', plan], ['202612301556.json', '{'], ['202612301557.json.new', plan], ['202612301558.json', '[]']].map(([name, text]) => {
+    mkdirSync(join(w.state, folder), { recursive: true });
+    const path = join(w.state, folder, name);
+    writeFileSync(path, text);
+    utimesSync(path, old, old);
+    return [path, text];
+  }));
+  const same = () => { for (const [path, text] of mine) assert.equal(readFileSync(path, 'utf8'), text, path); };
+  const list = join(w.root, 'plan.json');
+  writeFileSync(list, plan);
+  assert.equal(w.run('add', list).status, 0);
+  const id = open(w, 'Which headline?');
+  // Left by a report that was killed while writing.
+  writeFileSync(join(w.state, 'reports', 'abcdefabcdef.json.new'), readFileSync(file(w, id)).subarray(0, 30));
+  assert.equal(w.run('report', '--done', '202612301555').status, 1);
+  assert.doesNotMatch(w.run('waiting').stdout, /202612301555/);
+  same();
+  const out = w.run('disconnect').stdout;
+  assert.match(out, /^Reports: erased\.\nLists: forgotten\./);
+  same();
+  // Everything of Pelote is gone.
+  assert.equal(readdirSync(join(w.state, 'reports')).length + readdirSync(join(w.state, 'lists')).length, mine.length);
+  assert.doesNotMatch(w.run('disconnect').stdout, /erased|forgotten/);
+  same();
+});
+
+test('the name of the folder you are in means its project, not every folder of that name', t => {
+  const w = world(t), here = process.cwd();
+  const at = (repository, ...words) => {
+    mkdirSync(join(w.root, repository, '.git'), { recursive: true });
+    mkdirSync(join(w.root, repository, 'src'), { recursive: true });
+    process.chdir(join(w.root, repository, 'src'));
+    try { return open(w, ...words); } finally { process.chdir(here); }
+  };
+  const ids = ['alpha', 'omega'].map(name => at(name, `Ship ${name}?`, '--project', 'src'));
+  const seen = () => w.live().projects.map(({ name, next }) => `${name}: ${next}`).sort();
+  assert.deepEqual(seen(), ['alpha: Reported: Ship alpha?', 'omega: Reported: Ship omega?']);
+  // It joins what waits in that project without a name.
+  ids.push(at('alpha', 'And the logo?'));
+  assert.equal(w.live().projects.length, 2);
+  for (const id of ids) assert.equal(w.run('report', '--done', id).status, 0);
+  assert.deepEqual(seen(), []);
+});
+
+test('a wait that cannot be read is said everywhere, and one that ended is not', async t => {
+  if (process.getuid() === 0) return t.skip('root reads everything');
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+  const id = open(w, 'Which headline?');
+  const client = new Client({ name: 'test', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs')], env: w.env }));
+  t.after(() => client.close());
+  const notes = async () => (await client.callTool({ name: 'pelote_list_projects', arguments: {} })).structuredContent.notes ?? [];
+  const wait = join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]);
+  for (const path of [file(w, id), wait]) {
+    assert.doesNotMatch(w.run('waiting').stdout + w.run('waiting', '--short').stdout + await notes(), /not read|cannot be read/);
+    const whole = readFileSync(path);
+    for (const [spoil, repair] of [[() => chmodSync(path, 0), () => chmodSync(path, 0o600)], [() => writeFileSync(path, '{'), () => writeFileSync(path, whole)]]) {
+      spoil();
+      const shown = w.run('waiting').stdout;
+      assert.match(shown, /A wait cannot be read, so it is not shown/);
+      assert.ok(shown.includes(path), shown);
+      assert.match(w.run('waiting', '--short').stdout, /^1 (answer|approval), .*1 wait not read/);
+      assert.match(w.run('waiting', '--json').stderr, /A wait cannot be read/);
+      const [note] = (await notes()).filter(line => /cannot be read/.test(line));
+      assert.ok(note && !note.includes(w.root), note);
+      repair();
+    }
+  }
+});

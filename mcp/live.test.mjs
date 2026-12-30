@@ -992,3 +992,128 @@ test('demo shows made-up waits, and neither reads nor writes anything', t => {
   assert.equal(w.run('demo').stdout, stdout);
   assert.equal(w.run('demo', '--watch').status, 2);
 });
+
+// A program with the name of the client, which runs its own hooks and stays open, like a terminal.
+function terminal(t, w, name, session = 's1') {
+  const folder = join(w.root, 'terminals');
+  mkdirSync(folder, { recursive: true });
+  if (!existsSync(join(folder, name))) symlinkSync('/bin/bash', join(folder, name));
+  const child = spawn(join(folder, name), ['-c', 'while read -r file; do [ "$file" = leave ] && exit; /bin/sh -c "$(cat "$file")" <"$file.json"; [ -e "$file.leave" ] && exit; echo done; done'],
+    { env: w.env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const ended = new Promise(done => child.on('exit', done));
+  t.after(() => { child.kill('SIGKILL'); return ended; });
+  let count = 0;
+  return { ended, child, async fire(event, extra = {}, leave = false) {
+    const vibe = name === 'vibe', input = { session_id: session, cwd: w.project, hook_event_name: event, ...extra };
+    const commands = vibe ? readFileSync(w.file('vibe'), 'utf8').split('[[hooks]]').slice(1).filter(entry => entry.includes(`type = "${event}"`))
+      .filter(entry => event !== 'notification' || entry.includes('approval_requested')).map(entry => JSON.parse(entry.match(/^command = (".*")$/m)[1]))
+      : JSON.parse(readFileSync(w.file(name), 'utf8')).hooks[event].filter(({ matcher }) => !matcher || new RegExp(matcher).test(extra.tool_name ?? extra.notification_type)).map(group => group.hooks[0].command);
+    assert.ok(commands.length, event);
+    for (const command of commands) {
+      const file = join(folder, `${child.pid}-${count++}`);
+      writeFileSync(file, command);
+      writeFileSync(file + '.json', JSON.stringify(input));
+      if (leave) writeFileSync(file + '.leave', '');
+      const done = leave ? ended : new Promise(next => child.stdout.once('data', next));
+      child.stdin.write(file + '\n');
+      await done;
+    }
+    w.settle();
+  } };
+}
+
+test('one session open in two terminals: neither ends the wait of the other', async t => {
+  const ends = { claude: ['UserPromptSubmit', 'PostToolBatch', 'Stop', 'Interrupt', 'SessionEnd'], codex: ['UserPromptSubmit', 'Stop', 'Interrupt', 'SessionEnd'], vibe: ['pre_llm', 'post_agent', 'session_end'] };
+  const w = world(t, { vibe: 'vibe 3.2.9' });
+  w.run('connect', '--yes');
+  const open = () => w.live().projects.flatMap(p => p.agents).filter(({ status }) => status === 'waiting').length;
+  for (const [name, events] of Object.entries(ends)) {
+    const vibe = name === 'vibe', ask = [vibe ? 'notification' : 'PermissionRequest', vibe ? { notification_type: 'approval_requested', tool_name: 'bash' } : command];
+    const first = terminal(t, w, name), second = terminal(t, w, name);
+    await first.fire(...ask);
+    for (const event of events) {
+      await second.fire(event);
+      assert.equal(open(), 1, `${name} ${event}`);
+      // A client that leaves at once can no longer be found: its end is still not that of the other.
+      await terminal(t, w, name).fire(event, {}, true);
+      assert.equal(open(), 1, `${name} ${event}, then gone`);
+    }
+    // The same request in both is two waits, and each ends its own.
+    await second.fire(...ask);
+    assert.equal(open(), 2, name);
+    await second.fire(...vibe ? ['pre_llm'] : ['PostToolUse', command]);
+    assert.equal(open(), 1, name);
+    // The other way round: the answer given in the first leaves the second.
+    await second.fire(...ask);
+    await first.fire(...vibe ? ['pre_llm'] : ['PostToolUse', command]);
+    assert.equal(open(), 1, name);
+    await second.fire(events[0]);
+    assert.equal(open(), 0, name);
+    await first.fire(...ask);
+    await first.fire(...vibe ? ['pre_llm'] : ['PostToolUse', command]);
+    assert.equal(open(), 0, name);
+    // Killed while it asks, then opened again elsewhere.
+    await first.fire(...ask);
+    first.child.kill('SIGKILL');
+    await first.ended;
+    await second.fire(events[0]);
+    assert.deepEqual(readdirSync(join(w.state, 'waits')), [], name);
+    // A client that leaves takes its own waits along.
+    await second.fire(...ask);
+    await second.fire(events.at(-1), {}, true);
+    assert.deepEqual(readdirSync(join(w.state, 'waits')), [], name);
+  }
+});
+
+test('the second terminal of a session is heard when it asks without an event of its own', async t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  const first = terminal(t, w, 'claude'), second = terminal(t, w, 'claude'), notice = ['Notification', { notification_type: 'permission_prompt' }];
+  const files = () => readdirSync(join(w.state, 'waits')).length;
+  await first.fire('PermissionRequest', command);
+  await first.fire(...notice);
+  assert.equal(files(), 1);
+  await second.fire(...notice);
+  assert.equal(files(), 2);
+  await second.fire('PostToolBatch');
+  assert.equal(files(), 1);
+  // A helper of the other terminal is not in doubt either.
+  await first.fire('PermissionRequest', { ...command, agent_id: 'helper' });
+  await second.fire('Interrupt');
+  assert.doesNotMatch(JSON.stringify(w.live()), /Check Claude Code/);
+  await first.fire('Stop', { background_tasks: [] });
+  assert.equal(files(), 0);
+});
+
+test('when the process that asked is unknown, any end of the session still closes the wait', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  const waits = join(w.state, 'waits');
+  w.fire('claude', 'PermissionRequest', command);
+  const file = join(waits, readdirSync(waits)[0]);
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid: null, started: null }));
+  w.fire('claude', 'Stop');
+  assert.deepEqual(readdirSync(waits), []);
+});
+
+test('a dead client that its parent has not collected yet does not keep its wait', async t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  const waits = join(w.state, 'waits'), program = join(w.root, 'claude-dead');
+  symlinkSync('/bin/bash', program);
+  // The shell becomes a program that never collects its children.
+  const parent = spawn('/bin/bash', ['-c', '"$0" -c exit & echo $!; exec sleep 60', program], { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => parent.kill());
+  const pid = Number(await new Promise(done => parent.stdout.once('data', done)));
+  for (let i = 0; !/^Z/.test(spawnSync('/bin/ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim()); i++) {
+    assert.ok(i < 100);
+    await new Promise(done => setTimeout(done, 50));
+  }
+  w.fire('claude', 'PermissionRequest', command);
+  const file = join(waits, readdirSync(waits)[0]);
+  // Linux keeps the name of a dead process, macOS may not: give the first word that ps still shows.
+  const name = spawnSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8' }).stdout.toLowerCase().match(/[a-z]+/)[0];
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid, process: name }));
+  w.fire('claude', 'Stop');
+  assert.deepEqual(readdirSync(waits), []);
+});

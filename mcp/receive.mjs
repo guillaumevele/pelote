@@ -36,6 +36,9 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
   return short(tool + '\n' + (client === 'codex' ? rest.command : JSON.stringify(rest, sorted)));
 }
 
+// The same request, when another terminal of the session already waits for it.
+const twin = () => short(call(event) + '\n' + asker.pid);
+
 // A request to call Pelote itself: its server recognizes it by this, and leaves it out of its own answer.
 function asksPelote({ tool_name: tool, tool_input: input }) {
   // Vibe and OpenCode give the name of the tool, and not what it is called with.
@@ -55,6 +58,7 @@ function projectRoot(cwd) {
 
 // The client that is asking. While it runs, an old question is still a real one.
 // Vibe is written in Python: depending on how it was installed, only that name may show.
+let looked = false;
 function owner(client, parents) {
   try {
     const rows = new Map(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,lstart=,comm='],
@@ -62,6 +66,7 @@ function owner(client, parents) {
       const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*)$/);
       return m ? [[+m[1], { parent: +m[2], started: m[3].replace(/\s+/g, ' '), name: m[4] }]] : [];
     }));
+    looked = rows.size > 0;
     for (let pid = parents.find(p => rows.has(p)); rows.has(pid); pid = rows.get(pid).parent) {
       const { started, name } = rows.get(pid);
       const found = [client, ...client === 'vibe' ? ['python'] : []].find(word => name.toLowerCase().includes(word));
@@ -100,6 +105,12 @@ if (event.hookEventName !== undefined || event.cursor_version !== undefined) pro
 const session = client + '-' + short(folder + '\n' + event.session_id) + '-';
 const mine = session + short(event.agent_id ?? '') + '-';
 const name = event.hook_event_name;
+// Now: a client that is leaving may be gone in a moment.
+const above = parents.map(Number), asker = owner(client, above);
+
+// The same session may be open in two terminals, and each answers for its own waits only.
+// A client that already left is not found any more: then a wait is its own when the hook came from that process.
+const another = wait => Boolean(wait.pid) && (asker.pid ? wait.pid !== asker.pid : looked && !above.includes(wait.pid)) && alive(wait);
 
 // Requests and ends that came before this event may still be on their way to the disk.
 async function settled() {
@@ -132,7 +143,7 @@ async function known() {
   // It does not say which agent asks, so any wait of the session may be the same prompt.
   return readdirSync(waits).some(row => {
     if (!row.startsWith(session) || !row.endsWith('.json')) return false;
-    try { const wait = JSON.parse(readFileSync(join(waits, row))); return !wait.unsure && (!wait.pid || alive(wait)); } catch { return false; }
+    try { const wait = JSON.parse(readFileSync(join(waits, row))); return !wait.unsure && (!wait.pid || alive(wait) && !another(wait)); } catch { return false; }
   });
 }
 
@@ -140,8 +151,8 @@ async function known() {
 function alive({ pid, client, process: name = client }) {
   if (!pid) return false;
   try {
-    return execFileSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .toLowerCase().includes(name);
+    const [state, ...words] = execFileSync('/bin/ps', ['-o', 'stat=,comm=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split(/\s+/);
+    return !state.startsWith('Z') && words.join(' ').toLowerCase().includes(name);  // Z: dead, not collected by its parent yet.
   } catch (error) { return error.status !== 1; }  // 1: no such process. Anything else: ps did not work.
 }
 
@@ -158,10 +169,11 @@ if (mode === 'open' && !await known()) {
   const root = projectRoot(event.cwd);
   const kind = name === 'Elicitation' ? 'form' : name === 'question.asked' || event.notification_type === 'question_asked' ? 'question' : questions[event.tool_name] ?? 'approval';
   const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),
-    at: new Date(at).toISOString(), ...owner(client, parents.map(Number)), ...asksPelote(event) };
-  const file = join(waits, mine + call(event) + '.json');
-  let skip = false;
-  try { skip = newer(JSON.parse(readFileSync(file))); } catch { /* first one */ }
+    at: new Date(at).toISOString(), ...asker, ...asksPelote(event) };
+  const noted = file => { try { return JSON.parse(readFileSync(file)); } catch { return {}; } };  // {}: the first one.
+  let file = join(waits, mine + call(event) + '.json');
+  if (another(noted(file))) file = join(waits, mine + twin() + '.json');
+  const skip = newer(noted(file));
   // Ask last: the person may have changed their mind while this was running.
   const settings = record();
   if (show === 'text' && settings?.texts === true && kind === 'question') wait.text = questionText(event);
@@ -171,8 +183,8 @@ if (mode === 'open' && !await known()) {
   // Claude Code lists what still runs when a turn ends: without a helper, no helper can be asking.
   const alone = name === 'Stop' && Array.isArray(event.background_tasks) &&
     !event.background_tasks.some(task => !['shell', 'monitor', 'MCP task'].includes(task?.type));
-  const prefix = ['SessionEnd', 'session_end'].includes(name) || alone ? session
-    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? mine + call(event) : mine;
+  const ended = ['SessionEnd', 'session_end'].includes(name) || alone ? [session]
+    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? [mine + call(event), mine + twin()] : [mine];
   for (const row of readdirSync(waits)) {
     if (!row.startsWith(session)) continue;
     const file = join(waits, row);
@@ -181,8 +193,8 @@ if (mode === 'open' && !await known()) {
     if (!row.endsWith('.json')) continue;
     try {
       const wait = JSON.parse(readFileSync(file));
-      if (newer(wait)) continue;
-      if (row.startsWith(prefix)) remove(file);
+      if (newer(wait) || another(wait)) continue;
+      if (ended.some(start => row.startsWith(start))) remove(file);
       // An interruption stops some helpers and not others, and does not say which.
       else if (name === 'Interrupt') put(file, { ...wait, unsure: true });
     } catch { /* already gone */ }

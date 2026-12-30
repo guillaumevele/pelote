@@ -211,13 +211,21 @@ const formats = {
 
 const pluginHead = '// Written by "pelote connect". "pelote disconnect" deletes this file.\n';
 const plugin = (open, close, texts) => `${pluginHead}// Tells Pelote that OpenCode waits for you, and when you answered. Never what it wants to do${texts ? '' : ', nor the text of a question'}.
-import { spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';${texts ? `
+import { realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';` : ''}
 
 const commands = {
   open: ${JSON.stringify(open)},
   close: ${JSON.stringify(close)}
 };
-const events = ${JSON.stringify(clients.opencode.events)};
+const events = ${JSON.stringify(clients.opencode.events)};${texts ? `
+// OpenCode loads this plugin too when OPENCODE_CONFIG_DIR leads to another folder. That one may report to another Pelote:
+// there, the text of a question is for its own plugin.
+const real = path => { try { return realpathSync(path); } catch { return path; } };
+const chosen = process.env.OPENCODE_CONFIG_DIR;
+const texts = !chosen || real(join(resolve(chosen), 'plugins', 'pelote.js')) === real(fileURLToPath(import.meta.url));` : ''}
 
 export const Pelote = async ({ directory }) => {
   // One at a time, in order. OpenCode never waits for this, and a failure stays here.
@@ -236,7 +244,7 @@ export const Pelote = async ({ directory }) => {
       const { type, properties: about } = event ?? {}, mode = Object.hasOwn(events, type) && events[type];
       if (!mode || !about?.sessionID) return;
       send(mode, { session_id: about.sessionID, hook_event_name: type, cwd: directory, request: about.requestID ?? about.id, tool_name: about.permission${texts ? `,
-        tool_input: { questions: [].concat(about.questions ?? []).map(asked => ({ question: asked?.question })) }` : ''} });
+        tool_input: texts && { questions: [].concat(about.questions ?? []).map(asked => ({ question: asked?.question })) }` : ''} });
     }
   };
 };

@@ -78,6 +78,7 @@ From your lists
 ```
 
 - Everything live comes first: what waits, what went silent, every warning, and the tools that are connected. Your lists come last, under their own title, so a small window with `--watch` cuts them first. Its last line then counts what it hides, as `… more below: 12 from your lists`. In each group, the oldest is first.
+- At most 1,000 open issues are read for one repository, here and by `refresh`: beyond that, the oldest are left out.
 - An import is a photograph. Its line gives the time of the import, and stays until you run `refresh`. That command alone lets `gh` ask GitHub, when you run it: nothing refreshes by itself, and Pelote reads and stores no token. A repository that cannot be read is named, keeps its earlier import with its age, and does not stop the others.
 - A file is read again each time, and never changed. If you add a link, it is followed again each time. A file added at two addresses is counted once, as long as both lead to it. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
 - A list that cannot be read is named, and hides nothing else. The last line of `waiting` names every list, even one without a decision. `--short` counts them apart, as `2 answers, 1 imported`, and they never ring the bell.
@@ -98,7 +99,7 @@ Until `--done`, the line is under "Needs your answer", as `Reported: Which headl
 
 - Pelote only shows the wait. It never sends the answer back: the script or the agent asks for it where it runs.
 - `--waiting` is one line of up to 200 characters. A longer one is cut, and control characters become spaces.
-- `--project` is a name of your choice. Without it, or with the name of the folder you are in, the report joins the project of that folder, next to the waits of your tools.
+- `--project` is a name of your choice. Without it, or with the name of the folder you are in, the report joins the project of that folder, under the name of that project, next to the waits of your tools.
 - `--choice` is optional and may be repeated.
 - The command prints 12 characters, the identifier for `--done`. It fails with status 1 when the note cannot be written or nothing is open under that identifier, and with status 2 when an option is wrong.
 - A report that nobody closes goes to "No news" after an hour. A day later, the next `report` removes it. In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
@@ -139,8 +140,9 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
 - A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.
-- Two identical requests open at the same time in one session count as one.
+- Two identical requests open at the same time in one terminal count as one.
 - Mistral Vibe says that it asks, not that you answered. The line goes away at the next step of the agent, after every command of the same group has ended. If you interrupt a command that you had approved, the line stays until your next message, or until you close Vibe. Vibe never gives the text of a question to a hook, so `--show-questions` changes nothing for it.
+- When `OPENCODE_CONFIG_DIR` leads to another folder, OpenCode also loads the plugin of its usual folder. The wait is then noted by both, but the usual one leaves out the text of a question, which may be for another Pelote.
 - Gemini CLI says when it asks for an approval, but its [documented hooks](https://geminicli.com/docs/hooks/reference/) have no event for a refusal, nor for a question. A line could stay for no reason, so Pelote does not listen to it.
 - Grok Build has hooks for an approval, but no real session has been tried with Pelote yet. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
 - Gemini CLI, Grok Build and Cursor can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).

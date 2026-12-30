@@ -69,6 +69,10 @@ export const isConnected = (home = peloteHome()) => counted(home).length > 0;
 
 // Written by "pelote report", from its first use until disconnect.
 export const reportsFolder = home => join(home, 'reports');
+const reportName = /^[0-9a-f]{12}\.json$/;
+// What "pelote report" writes, and nothing else.
+export const isReport = note => Object.keys(note ?? {}).join() === 'project,place,at,text' && [note.project, note.text].every(value => typeof value === 'string' && /\S/.test(value)) &&
+  /^[0-9a-f]{12}$/.test(note.place) && Number.isFinite(Date.parse(note.at));
 // An empty list is worth showing as soon as something can fill it.
 export const isUsed = (home = peloteHome()) => isConnected(home) || existsSync(reportsFolder(home)) || existsSync(listsFolder(home));
 
@@ -164,6 +168,18 @@ export function lastHeard(home = peloteHome()) {
   return [...last].sort().map(([name, at]) => ({ name, at: new Date(at).toISOString() }));
 }
 
+// The notes that are there and cannot be read. One that goes away between two reads was answered.
+function unread(home) {
+  return [[join(home, 'waits'), new RegExp(`^(${ids})-.*\\.json$`)], [reportsFolder(home), reportName]].flatMap(([folder, own]) => {
+    try {
+      return list(folder).filter(name => own.test(name)).map(name => join(folder, name)).filter(file => {
+        try { JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return error.code !== 'ENOENT'; }
+        return false;
+      });
+    } catch { return [folder]; }
+  });
+}
+
 export const silentNames = (home = peloteHome()) =>
   [...new Set(counted(home).filter(row => deaf(home, row)).map(({ id }) => clientNames[id]))].sort();
 
@@ -180,6 +196,7 @@ export function silentClients({ home = peloteHome(), command } = {}) {
     return [(run ? why.slice(0, -again.length) : why) + (several ? paths ? ` Settings: ${row.file ?? row.name}` : ' This is about one of its settings folders.' : '') +
       (run ? ` Run: ${command(row)}` : '')];
   });
+  for (const file of unread(home)) lines.push('A wait cannot be read, so it is not shown.' + (paths ? ` See the rights of ${file}` : ''));
   for (const { name, address, lost } of readLists(home)) if (lost) lines.push(`The list ${name} cannot be read, so its decisions are not shown.` + (paths ? ` Run: ${command({ list: address })}` : ''));
   // With paths, the caller gives the command to run there.
   if (isUsed(home) && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
@@ -230,19 +247,18 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
       if (!settings) return [];  // Disconnected.
       if (settings.texts !== true) delete row.text;
       return clientNames[row.client] && row.project && Number.isFinite(Date.parse(row.at)) ? [{ ...row, key: name + row.at }] : [];
-    } catch { return []; }  // Answered between the two reads.
+    } catch { return []; }  // Answered between the two reads, or said by unread.
   });
   // OpenCode runs the plugins of both folders when OPENCODE_CONFIG_DIR adds one: the same request is then noted twice.
   const request = ({ client, pid, place, key }) => client === 'opencode' ? [pid, place, key.split('-')[3].slice(0, 12)].join() : key;
   const seen = new Map();
   for (const row of noted) if (!seen.has(request(row)) || row.text) seen.set(request(row), row);
   const rows = [...seen.values()];
-  const words = value => typeof value === 'string' && /\S/.test(value);
-  for (const name of list(reportsFolder(home)).filter(name => /^[0-9a-f]{12}\.json$/.test(name))) {
+  for (const name of list(reportsFolder(home)).filter(name => reportName.test(name))) {
     try {
-      const { project, place, at, text } = JSON.parse(readFileSync(join(reportsFolder(home), name), 'utf8'));
-      if (words(project) && words(text) && /^[0-9a-f]{12}$/.test(place) && Number.isFinite(Date.parse(at))) rows.push({ client: 'report', kind: 'report', project, place, at, text, key: name });
-    } catch { /* closed between the two reads */ }
+      const note = JSON.parse(readFileSync(join(reportsFolder(home), name), 'utf8'));
+      if (isReport(note)) rows.push({ client: 'report', kind: 'report', ...note, key: name });
+    } catch { /* closed between the two reads, or said by unread */ }
   }
   // Imported: known as of a date, never as a wait of this moment. One file may hold two projects of the same name.
   for (const { key, name: list, imported, at, rows: asks } of readLists(home)) for (const [i, { project, id, text }] of asks.entries()) {
@@ -297,6 +313,7 @@ export function shortLine(home = peloteHome()) {
     ...count(asks.filter(row => row.kind === 'approval').length, 'approval', 'approvals'),
     ...count(rows.length - asks.length, 'to check', 'to check'),
     ...silentNames(home).map(name => name + ' not heard'),
+    ...count(unread(home).length, 'wait not read', 'waits not read'),
     ...readLists(home).filter(list => list.lost).map(({ name }) => plain(name) + ' not read'),
     ...away,
     // Last: a status bar may cut the end.

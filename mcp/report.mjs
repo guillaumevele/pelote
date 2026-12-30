@@ -1,12 +1,15 @@
 // pelote report: any script or agent says that it waits for a person, and says when that ends.
 // One small file per report, in the Pelote folder only. Nothing goes back to the one that asked.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { reportsFolder } from './live.mjs';
+import { eraseNotes } from './lists.mjs';
+import { isReport, reportsFolder } from './live.mjs';
 
 const short = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
 const own = /^[0-9a-f]{12}\.json(\.new)?$/;
+// Another file of the person may have such a name.
+const mine = file => { try { return isReport(JSON.parse(readFileSync(file, 'utf8'))); } catch (error) { if (error instanceof SyntaxError) return false; throw error; } };
 const day = 86_400_000, most = 500;
 
 // One line without control characters, and never half an emoji.
@@ -44,10 +47,12 @@ export function openReport({ waiting, project, choices }, home, cwd = process.cw
   let open = 0;
   for (const name of readdirSync(folder).filter(name => own.test(name))) {
     // Forgotten by a script that was killed.
-    try { if (Date.now() - statSync(join(folder, name)).mtimeMs > day) unlinkSync(join(folder, name)); else open++; } catch { /* closed meanwhile */ }
+    try { if (!mine(join(folder, name))) continue; if (Date.now() - statSync(join(folder, name)).mtimeMs > day) unlinkSync(join(folder, name)); else open++; } catch { /* closed meanwhile, or not readable */ }
   }
   if (open >= most) throw new Error(`${most} reports are already open. Close them with --done, or erase them all with disconnect.`);
-  const name = project === undefined ? here : clean(project, 80), id = randomBytes(6).toString('hex'), file = join(folder, id + '.json');
+  // The name of the folder you are in means its project, or two folders of that name would become one.
+  const chosen = project === undefined ? here : clean(project, 80), name = chosen === basename(cwd) ? here : chosen;
+  const id = randomBytes(6).toString('hex'), file = join(folder, id + '.json');
   const text = clean(waiting, 200) + (choices.length ? ` (${clean(choices.map(choice => clean(choice, 60)).join(' / '), 200)})` : '');
   // The name of this folder joins the waits that Claude Code and Codex have in it.
   const place = name === here ? short(root) : short('report\n' + name);
@@ -59,14 +64,9 @@ export function openReport({ waiting, project, choices }, home, cwd = process.cw
 // False when nothing was open under this identifier.
 export function closeReport(id, home) {
   if (!/^[0-9a-f]{12}$/.test(id)) return false;
-  try { unlinkSync(join(reportsFolder(home), id + '.json')); return true; } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return false; throw error; }
+  const file = join(reportsFolder(home), id + '.json');
+  try { if (!mine(file)) return false; unlinkSync(file); return true; } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return false; throw error; }
 }
 
-// Erases them all, for disconnect. False when there was no folder.
-export function clearReports(home) {
-  const folder = reportsFolder(home);
-  if (!existsSync(folder)) return false;
-  for (const name of readdirSync(folder).filter(name => own.test(name))) try { unlinkSync(join(folder, name)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  try { rmdirSync(folder); } catch (error) { if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error; }
-  return true;
-}
+// Erases them all, for disconnect. False when there was none.
+export const clearReports = home => existsSync(reportsFolder(home)) && eraseNotes(reportsFolder(home), isReport, '{"project":"');

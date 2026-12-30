@@ -1,7 +1,7 @@
 // Decisions that come from imported issues or from a pelote.v1 file, shown after what waits right now.
 // Pelote reads the file each time and never changes it. Its own notes stay in the Pelote folder. No package needed.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseJSON } from './json.mjs';
 
@@ -9,6 +9,23 @@ import { parseJSON } from './json.mjs';
 export function canonical(path) {
   try { return realpathSync.native(path); } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
   return join(canonical(dirname(path)), basename(path));
+}
+
+// The notes of Pelote that disconnect may erase. A name of twelve digits proves nothing: PELOTE_HOME may be a folder of the person.
+// "isNote" looks at the parsed note, and "start" is how one that was cut while writing begins. A note that cannot be read is said by an error, at the end.
+export function eraseNotes(folder, isNote, start) {
+  let erased = false, stuck;
+  for (const name of names(folder)) try {
+    const file = join(folder, name), text = readFileSync(file, 'utf8');
+    let note;
+    try { note = JSON.parse(text); } catch { if (!name.endsWith('.new') || !(start.startsWith(text) || text.startsWith(start))) continue; }
+    if (note !== undefined && !isNote(note, name)) continue;
+    unlinkSync(file);
+    erased = true;
+  } catch (error) { if (error.code !== 'ENOENT') stuck = error; }
+  removeEmpty(folder);
+  if (stuck) throw stuck;
+  return erased || !existsSync(folder);
 }
 
 // Where an address leads now, or the address itself when nobody can tell.
@@ -51,10 +68,11 @@ const names = folder => { try { return readdirSync(folder).filter(name => own.te
 // Two addresses may lead to one file today: both lists stay, and its decisions are given once.
 export function readLists(home) {
   const folder = listsFolder(home), seen = new Set();
-  return names(folder).filter(name => name.endsWith('.json')).map(key => {
+  return names(folder).filter(name => name.endsWith('.json')).flatMap(key => {
     let name = unnamed, imported = false, address = join(folder, key);
     try {
       const note = JSON.parse(readFile(join(folder, key)));
+      if (note && note.file === undefined && note.snapshot === undefined) return [];  // Not written by Pelote.
       if (words(note.name)) name = note.name;
       imported = note.file === undefined;
       if (words(note.file)) address = note.file;
@@ -114,10 +132,6 @@ export function removeList(name, home) {
   return found;
 }
 
-// Forgets them all, for disconnect. False when there was none.
-export function clearLists(home) {
-  const all = names(listsFolder(home));
-  for (const name of all) unlinkSync(join(listsFolder(home), name));
-  removeEmpty(listsFolder(home));
-  return all.length > 0;
-}
+// Forgets them all, for disconnect. False when there was none. The name of a note comes from what it holds.
+export const clearLists = home => existsSync(listsFolder(home)) && eraseNotes(listsFolder(home),
+  (note, name) => name.startsWith(short(typeof note?.file === 'string' ? 'file\n' + note.file : 'import\n' + String(note?.name).toLowerCase()) + '.'), '{"name":"');

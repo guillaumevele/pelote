@@ -365,3 +365,30 @@ test('Pelote entries turned into comments are said to be gone, not to report els
   writeFileSync(w.file('vibe'), text(w.file('vibe')).replace(/^(?=.)/gm, '# '));
   assert.match(w.run('waiting').stdout, /^Mistral Vibe no longer has the Pelote hooks/);
 });
+
+test('the text of a question never goes to the Pelote of another OpenCode folder', async t => {
+  const w = world(t, { ...both, vibe: null }), usualHome = w.env.PELOTE_HOME;
+  const before = process.env.OPENCODE_CONFIG_DIR;
+  t.after(() => { if (before === undefined) delete process.env.OPENCODE_CONFIG_DIR; else process.env.OPENCODE_CONFIG_DIR = before; });
+  delete process.env.OPENCODE_CONFIG_DIR;
+  w.run('connect', '--yes', '--show-questions');
+  const ask = async id => (await opencode(w))('question.asked', { id, sessionID: 'o1', questions: [{ question: 'Secret plan?' }] });
+  // OpenCode loads the usual plugin too when that variable leads elsewhere, connected or not.
+  const other = process.env.OPENCODE_CONFIG_DIR = join(w.root, 'work');
+  await ask('q1');
+  assert.deepEqual(next(w), ['Answer a question in OpenCode.']);
+  assert.doesNotMatch(notes(w), /Secret/);
+  // The plugin of that folder keeps the text, when its own Pelote was asked to.
+  Object.assign(w.env, { OPENCODE_CONFIG_DIR: other, PELOTE_HOME: join(w.root, 'work-pelote') });
+  assert.match(w.run('connect', '--yes', '--show-questions').stdout, /OpenCode: connected/);
+  const { Pelote } = await import(pathToFileURL(join(other, 'plugins', 'pelote.js')).href);
+  (await Pelote({ directory: w.project })).event({ event: { type: 'question.asked', properties: { id: 'q2', sessionID: 'o1', questions: [{ question: 'Secret plan?' }] } } });
+  for (let i = 0; i < 100 && !/Secret plan/.test(w.run('waiting').stdout); i++) await new Promise(again => setTimeout(again, 100));
+  assert.match(w.run('waiting').stdout, /Answer in OpenCode: Secret plan\?/);
+  w.env.PELOTE_HOME = usualHome;
+  assert.doesNotMatch(w.run('waiting').stdout, /Secret/);
+  // The variable may also name the usual folder.
+  process.env.OPENCODE_CONFIG_DIR = join(w.root, '.config', 'opencode');
+  await ask('q3');
+  assert.match(notes(w), /Secret plan/);
+});
