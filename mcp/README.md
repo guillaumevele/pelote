@@ -20,7 +20,9 @@ The tests start a real server process with the official client and temporary mad
 node pelote.mjs connect
 ```
 
-It shows the change, asks, then connects. To see what needs you now, with `--watch` to keep it open:
+Before you confirm, decide whether to save question text. To opt in, use `node pelote.mjs connect --show-questions` instead. A later `connect` without the option turns it off for the settings folders it updates. Vibe never provides that text. [Review what clients can read](#what-it-does).
+
+Run the following command to see the list once or add `--watch` to keep it open.
 
 ```sh
 node pelote.mjs waiting
@@ -41,7 +43,17 @@ These commands need no package: skip `npm ci` if this is all you want. `connect`
 | Mistral Vibe | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
 | OpenCode | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
 
-If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. In `waiting`, the line that starts with "Connected" names the tools and folders: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. In `waiting`, the line that starts with "Connected" names the tools and folders: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own. Restart the sessions that were already open.
+
+### Check your first question
+
+In Claude Code, ask “Use AskUserQuestion to let me choose a cover color. Offer Blue and Green.” Leave the picker open. A plain chat question sends no event.
+
+Run `node pelote.mjs waiting` in another terminal in `pelote/mcp`. Under **Needs your answer**, expect your project and `Answer a question in Claude Code.` With `--show-questions`, expect the question text instead. Pick a color in Claude Code and run `waiting` again. That row should be gone.
+
+### Which terminal?
+
+`waiting` shows a label like `[pts/3]` or `[ttys001]` when `ps` can tie a wait to a terminal. Match it to the terminal name, even if only one session is waiting. If two sessions in the same project share a terminal or a label is missing, check both sessions. Pelote never opens a tab. It reads these labels on demand, saves none and leaves them out of `--json` and MCP.
 
 ### From any folder
 
@@ -170,6 +182,7 @@ Until `disconnect` puts them back, `~/.pelote` also holds a full copy of your se
 - When you approve a command in Mistral Vibe, then interrupt it while it runs, the line stays until your next message or the end of the session: Vibe reports nothing at that moment.
 - When you refuse a tool of an MCP server in Codex, the line stays until Codex ends its turn: no hook says it earlier.
 - With its default settings, Codex asks questions that Pelote can see only in Plan mode.
+- In [T3 Code](https://github.com/pingdotgg/t3code) on Linux, I saw waits from Claude Code and approvals from Codex. Codex questions did not appear. Review the Codex hooks in a terminal first because T3 Code does not show the trust prompt. I have only tested this combination on Linux.
 - Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
 - A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.
@@ -203,7 +216,43 @@ If you added `pelote-issues`, remove it the same way. If you ran `npm install -g
 
 ## Add it to a client
 
-The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, reports and lists, or `demo.json` on a fresh setup, before you first connect a tool, send a report or add a list. Closing the last report with `--done` leaves an empty local list. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder. Use `--live` to always read local data. `--live` and `--demo` choose one for good: to see your own agents, take `--demo` out. A snapshot given this way replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list). To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
+The terminal list works without MCP. To let a client read your list, run the [setup and sample check](#try-it) first. The client can share results with its model provider. In `pelote/mcp`, choose the command for your client.
+
+Claude Code
+
+```sh
+claude mcp add --scope user pelote -- node "$(pwd)/server.mjs"
+```
+
+Codex
+
+```sh
+codex mcp add pelote -- node "$(pwd)/server.mjs"
+```
+
+Grok Build
+
+```sh
+grok mcp add pelote -- node "$(pwd)/server.mjs"
+```
+
+Mistral Vibe
+
+```sh
+vibe mcp add pelote --transport stdio --command node --arg "$(pwd)/server.mjs"
+```
+
+### Which project is waiting for me?
+
+With no options the server reads your connected tools, reports and lists. On a fresh setup, before you first connect a tool, send a report or add a list, it reads `demo.json`. Closing a report with `--done` removes only that report. Other waits and imported decisions stay visible. If there is nothing else to show, the local list stays empty. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder.
+
+Use `--live` for local data only. Use `--demo` for sample data only and remove it to see your own agents. A snapshot passed to the server replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list).
+
+You can [import GitHub issues](#import-github-issues) labeled `needs-decision` or [write a snapshot](#write-your-own-snapshot). The issue titles are saved locally. Each line shows the import time. For issues added to the list, run `pelote refresh` to update them. For a standalone snapshot, import again. See the [guide for agents](../AGENTS.md) for reading rules.
+
+### JSON configuration
+
+If your client reads an `mcpServers` block, replace the example path with your own. To use a single snapshot, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
 
 ```json
 {
@@ -235,6 +284,16 @@ Every snapshot result repeats the schema, the source and the snapshot date. An u
 The `pelote://contract` resource describes the statuses and how to read them. The `pelote_handoff` prompt prepares a handoff limited to one project.
 
 ## Plan limits
+
+Ask your agent “Which of my AI plans has room left?” The automated tests run on Linux and macOS. So far, readings with real accounts have only been checked on macOS.
+
+| Provider | Read from | What you get |
+| --- | --- | --- |
+| Claude | Claude Code | 5-hour session and week |
+| OpenAI | Codex | The windows of your plan |
+| Google | Antigravity (`agy`) | 5 hours and week |
+| Grok | Grok Build | Week or month |
+| Mistral | Vibe | Month |
 
 `pelote_limits` runs [limits.py](limits.py) with Python 3, on macOS or Linux. You can also run it alone: `python3 limits.py`.
 

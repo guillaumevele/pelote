@@ -208,14 +208,39 @@ function running(pids, ps) {
   if (!pids.length) return new Map();
   let out;
   try {
-    out = execFileSync(ps, ['-o', 'pid=,lstart=,comm=', '-p', [...pids, process.pid].join(',')],
+    out = execFileSync(ps, ['-o', 'pid=,lstart=,tty=,comm=', '-p', [...pids, process.pid].join(',')],
       { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch (error) { out = error.stdout ?? ''; }
   const rows = new Map(out.trim().split('\n').filter(Boolean).map(line => {
     const [pid, ...rest] = line.trim().split(/\s+/);
-    return [+pid, { started: rest.slice(0, 5).join(' '), name: rest.slice(5).join(' ').toLowerCase() }];
+    return [+pid, { started: rest.slice(0, 5).join(' '), tty: rest[5], name: rest.slice(6).join(' ').toLowerCase() }];
   }));
   return rows.has(process.pid) ? rows : undefined;
+}
+
+// A hint for the terminal view only. A matching name alone can keep a wait
+// visible after a clock change, but cannot tie it to a particular terminal.
+function markTerminals(rows, found) {
+  const groups = new Map();
+  for (const row of rows) {
+    delete row.terminal; // Never trust a hint left in a note.
+    if (row.quiet || !order.includes(row.client) || !row.place) continue;
+    const key = JSON.stringify([row.client, row.place]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  for (const group of groups.values()) {
+    const hints = group.map(({ client, pid, started, process }) => {
+      const owner = found?.get(pid);
+      const name = client === 'vibe' && process === 'python' ? 'python' : client;
+      if (!Number.isSafeInteger(pid) || pid <= 1 || !owner || owner.started !== started || !owner.name.includes(name)) return;
+      if (/^(?:pts\/\d+|tty[a-z]?\d+|s\d+)$/.test(owner.tty)) return owner.tty;
+    });
+    // One session may have several questions. Two sessions may share a terminal.
+    if (hints.every(Boolean) && new Set(hints).size === new Set(group.map(row => row.pid)).size) {
+      group.forEach((row, i) => { row.terminal = hints[i]; });
+    }
+  }
 }
 
 // The approval that let this very call through: it stays listed until the call ends, and the call is being answered now.
@@ -270,12 +295,14 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
     ? found.get(pid)?.started === started || found.get(pid)?.name.includes(process) === true : exists(pid);
   // Two folders of the same name: the start of the identifier tells them apart.
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
-  return rows.map(row => ({
+  const waits = rows.map(row => ({
     ...row, name: clientNames[row.client] ?? (row.kind === 'list' ? row.imported ? 'Imported list' : 'Your file' : 'Report'), title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
     // Without a client to look at, an hour of silence is not proof of waiting.
     quiet: row.kind !== 'list' && (row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour))
     // One rule: what waits right now, oldest first, then what was imported, oldest first.
   })).sort((a, b) => (a.kind === 'list') - (b.kind === 'list') || a.at.localeCompare(b.at));
+  markTerminals(waits, found);
+  return waits;
 }
 
 export function describe({ kind, name, text, quiet }, short = false) {

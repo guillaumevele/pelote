@@ -84,7 +84,8 @@ function listOf(rows, kinds = new Map()) {
     if (!group.length) continue;
     lines.push(paint(code, title));
     for (const r of group) {
-      const line = `  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`;
+      const hint = r.terminal ? ` [${r.terminal}]` : '';
+      const line = `  ${paint('1', plain(r.title).padEnd(width))}${hint}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`;
       kinds.set(line, r.quiet ? 'to check' : r.kind === 'list' ? 'from your lists' : 'waiting');
       lines.push(line);
     }
@@ -158,15 +159,22 @@ async function connect(options) {
   }
   if (todo.length || quiet.length) {
     const others = connections().some(row => row.texts === true && !steps.some(step => step.folder === row.folder || step.mute?.includes(row.folder)));
+    const textTools = steps.filter(step => ['add', 'already'].includes(step.state) && !givesNoText(step.id));
+    const activeTextTools = textTools.filter(step => !step.off);
+    const keepsText = options.showQuestions && textTools.length > 0;
+    const offerText = !options.yes && !options.showQuestions && activeTextTools.some(step => step.state === 'add' && !step.switched);
     for (const step of [...quiet, ...todo.filter(step => step.switched)]) console.log(options.showQuestions ? `\n${step.name}: Pelote will now keep the text of its questions.`
       : `\n${step.name}: until now Pelote kept the text of its questions. It will stop, unless you add --show-questions.`);
     if (todo.length) console.log(`\nEach hook runs ${peloteHome()}/hook.sh, which notes which tool it was, the project folder name, the time and the kind of wait.` +
-      `\n${options.showQuestions ? 'It also keeps the text of a question until you answer it.' : 'It keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')} A question written as plain text is not detected.` +
+      `\n${keepsText ? 'It also keeps the text of a question until you answer it.' : 'By default it keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')} A question written as plain text is not detected.` +
+      (offerText ? `\nTo save and show question text from ${listed(activeTextTools.map(step => step.name), 'and')}, rerun this command with --show-questions.` : '') +
+      (offerText || options.showQuestions ? textTools.filter(step => step.off).map(step =>
+        `\nWith --show-questions, Pelote will save question text from ${step.name} if you turn its hooks back on.`).join('') : '') +
       (options.showQuestions ? steps.filter(step => givesNoText(step.id) && step.state !== 'missing').map(step => ` ${step.name} does not give the text of its questions.`).join('') : '') +
       '\nPelote sends nothing itself. If you added its MCP server to an agent, that agent and its model provider will see these lines, from every connected settings folder.' +
       `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${me} disconnect" puts them back. Do not share that folder.\n`);
     if (!options.yes) {
-      if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal, or add --yes.'); return 1; }
+      if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return 1; }
       const prompt = createInterface({ input: process.stdin, output: process.stdout });
       const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
       prompt.close();

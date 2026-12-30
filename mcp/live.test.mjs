@@ -181,6 +181,47 @@ test('a wait never closed says "no news", a live client keeps it waiting for as 
   assert.deepEqual(w.live().projects, []);
 });
 
+test('terminal hints distinguish two verified clients in one project without changing quiet', t => {
+  const w = world(t);
+  assert.equal(w.run('connect', '--yes', '--claude').status, 0);
+  w.fire('claude', 'PermissionRequest', question);
+  const waits = join(w.state, 'waits');
+  const file = join(waits, readdirSync(waits)[0]);
+  const started = 'Thu Jan 1 00:00:01 1970';
+  const first = { ...JSON.parse(readFileSync(file, 'utf8')), pid: process.pid + 1, started, process: 'claude' };
+  const second = { ...first, pid: process.pid + 2, at: new Date(Date.parse(first.at) + 1).toISOString() };
+  const ps = join(w.root, 'ps');
+  const read = (tty = 'ttys001', start = started, name = 'claude') => {
+    writeFileSync(ps, `#!/bin/sh
+echo '${process.pid} ${started} ? node'
+echo '${first.pid} ${started} pts/3 claude'
+echo '${second.pid} ${start} ${tty} ${name}'
+`, { mode: 0o755 });
+    return readWaits(w.state, ps).map(row => [row.terminal, row.quiet]);
+  };
+  writeFileSync(file, JSON.stringify(first));
+  // The other session may still be open even when only one needs an answer.
+  assert.deepEqual(read(), [['pts/3', false]]);
+  writeFileSync(file, JSON.stringify({ ...first, terminal: 'pts/99' }));
+  assert.deepEqual(read(), [['pts/3', false]]);
+  assert.deepEqual(readWaits(w.state, join(w.root, 'no-ps')).map(row => row.terminal), [undefined]);
+  writeFileSync(file, JSON.stringify(first));
+  const hidden = [[undefined, false], [undefined, false]];
+  const other = join(waits, 'second.json');
+  writeFileSync(other, JSON.stringify({ ...second, place: '123456789abc' }));
+  assert.deepEqual(read('pts/3'), [['pts/3', false], ['pts/3', false]]);
+  writeFileSync(other, JSON.stringify({ ...second, pid: first.pid }));
+  assert.deepEqual(read(), [['pts/3', false], ['pts/3', false]]);
+  writeFileSync(other, JSON.stringify(second));
+  assert.deepEqual(read(), [['pts/3', false], ['ttys001', false]]);
+  for (const tty of ['?', '??', 'pts/3', 'made-up']) assert.deepEqual(read(tty), hidden, tty);
+  assert.deepEqual(read('ttys001', 'Thu Jan 1 00:00:02 1970'), hidden);
+  assert.deepEqual(read('ttys001', started, 'other'), hidden);
+  assert.deepEqual(read('ttys001', 'Thu Jan 1 00:00:02 1970', 'other'), [['pts/3', false], [undefined, true]]);
+  writeFileSync(join(waits, 'third.json'), JSON.stringify({ ...first, at: new Date(Date.parse(first.at) + 2).toISOString() }));
+  assert.deepEqual(read(), [['pts/3', false], ['ttys001', false], ['pts/3', false]]);
+});
+
 test('the terminal view separates answers from approvals and says who was never heard', t => {
   const w = world(t);
   assert.match(w.run('waiting').stdout, /pelote\.mjs connect/);

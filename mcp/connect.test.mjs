@@ -230,6 +230,62 @@ test('without a client or with an old Node.js, connect says what to do', t => {
   }
 });
 
+test('the first connect preview offers question text only for the selected tools that provide it', t => {
+  const w = world(t, { vibe: 'vibe 3.2.9', opencode: '1.16.2' });
+  const first = w.run('connect');
+  assert.equal(first.status, 1);
+  assert.match(first.stdout, /keeps no question[\s\S]*save and show question text from Claude Code, Codex and OpenCode[\s\S]*--show-questions[\s\S]*model provider[\s\S]*Nothing was changed/);
+  assert.doesNotMatch(first.stdout, /--yes/);
+  const one = w.run('connect', '--claude');
+  assert.match(one.stdout, /from Claude Code, rerun this command with --show-questions/);
+  assert.doesNotMatch(one.stdout, /Codex|OpenCode|Mistral Vibe/);
+  assert.doesNotMatch(w.run('connect', '--vibe').stdout, /--show-questions/);
+  const vibe = w.run('connect', '--vibe', '--show-questions');
+  assert.match(vibe.stdout, /Mistral Vibe does not give the text of its questions/);
+  assert.doesNotMatch(vibe.stdout, /also keeps the text of a question/);
+  const args = ['connect', '--claude', '--show-questions'];
+  const preview = w.run(...args);
+  assert.equal(preview.status, 1);
+  assert.doesNotMatch(preview.stdout, /rerun this command/);
+  assert.match(preview.stdout, /keeps the text of a question until you answer it[\s\S]*MCP server[^\n]*model provider will see these lines[\s\S]*Nothing was changed/);
+  assert.doesNotMatch(preview.stdout, /keeps no question|--yes/);
+  assert.ok(!existsSync(w.state) && !existsSync(w.file('claude')));
+  // Reach the interactive prompt with piped input, then decline explicitly.
+  const tty = 'data:text/javascript,process.stdin.isTTY=true';
+  const refused = spawnSync(process.execPath, ['--import', tty, join(import.meta.dirname, 'pelote.mjs'), ...args],
+    { env: w.env, input: 'n\n', encoding: 'utf8' });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /keeps the text of a question[\s\S]*MCP server[^\n]*model provider[\s\S]*Go ahead\? \[y\/N\][\s\S]*Nothing was changed/);
+  assert.doesNotMatch(refused.stdout, /keeps no question|--yes/);
+  assert.ok(!existsSync(w.state));
+  for (const id of ['claude', 'codex', 'vibe', 'opencode']) assert.ok(!existsSync(w.file(id)));
+});
+
+test('connect does not offer question text for disabled hooks or refused tools', t => {
+  const w = world(t, { codex: 'codex-cli 0.1.0', vibe: 'vibe 3.2.9' });
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(w.file('claude'), '{"disableAllHooks":true}');
+  const preview = w.run('connect');
+  assert.match(preview.stdout, /Hooks are turned off/);
+  assert.match(preview.stdout, /too old/);
+  assert.doesNotMatch(preview.stdout, /--show-questions/);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"disableAllHooks":true}');
+});
+
+test('the first connect preview separates active tools from hooks that could be enabled later', t => {
+  const w = world(t);
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(w.file('claude'), '{"disableAllHooks":true}');
+  const preview = w.run('connect');
+  assert.match(preview.stdout, /save and show question text from Codex, rerun this command with --show-questions/);
+  assert.doesNotMatch(preview.stdout, /save and show question text from [^\n]*Claude Code/);
+  const later = /With --show-questions, Pelote will save question text from Claude Code if you turn its hooks back on/;
+  assert.match(preview.stdout, later);
+  assert.match(w.run('connect', '--show-questions').stdout, later);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"disableAllHooks":true}');
+  assert.ok(!existsSync(w.file('codex')));
+});
+
 test('keeping the text of questions never changes without a yes', t => {
   const w = world(t);
   const hook = () => readFileSync(w.file('claude'), 'utf8');
