@@ -175,17 +175,6 @@ test('a wait never closed says "no news", a live client keeps it waiting for as 
   assert.deepEqual(w.live().projects, []);
 });
 
-test('two folders with the same name stay two projects', t => {
-  const w = world(t);
-  w.run('connect', '--yes');
-  const other = join(w.root, 'elsewhere', 'Atlas');
-  mkdirSync(other, { recursive: true });
-  w.fire('claude', 'PermissionRequest', question);
-  w.fire('claude', 'PermissionRequest', { ...question, cwd: other, session_id: 's2' });
-  const { projects } = decodeSnapshot(w.live());
-  assert.deepEqual(projects.map(p => p.name), ['Atlas', 'Atlas']);
-});
-
 test('the terminal view separates answers from approvals and says who was never heard', t => {
   const w = world(t);
   assert.match(w.run('waiting').stdout, /pelote\.mjs connect/);
@@ -270,6 +259,22 @@ test('a long question is never cut in the middle of an emoji', t => {
   const { next } = w.live().projects[0];
   assert.ok(next.isWellFormed());
   assert.ok(next.endsWith('a\u{1F9F6}…'));
+});
+
+test('two projects of the same name are told apart, and one alone keeps its plain name', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const other = join(w.root, 'perso', 'Atlas');
+  mkdirSync(join(other, '.git'), { recursive: true });
+  w.fire('claude', 'PermissionRequest', command);
+  const [{ id, name }] = w.live().projects;
+  assert.equal(name, 'Atlas');
+  w.fire('claude', 'PermissionRequest', { ...command, session_id: 's2', cwd: other });
+  const { projects } = decodeSnapshot(w.live());
+  assert.equal(new Set(projects.map(p => p.name)).size, 2);
+  for (const p of projects) assert.equal(p.name, `Atlas (${p.id.split('-')[1].slice(0, 4)})`);
+  assert.ok(projects.some(p => p.id === id));  // The identifier does not change.
+  for (const p of projects) assert.ok(w.run('waiting').stdout.includes(p.name));
 });
 
 test('two reads of the same file are two waits', t => {

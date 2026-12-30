@@ -2,23 +2,22 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
-import { canonical, clientNames, connections, countHooks, damaged, mentions, peloteHome, quote, strayed } from './live.mjs';
+import { canonical, clientNames, connections, countHooks, damaged, elsewhere, hookFile, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
 const clients = {
   claude: {
-    dir: () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), file: 'settings.json', least: '2.1.335',
+    least: '2.1.335',
     // A network request of a sandboxed command has no event of its own, only this notification.
     matchers: { Notification: '^permission_prompt$' },
     events: { PermissionRequest: 'open', Elicitation: 'open', Notification: 'open',
       ...Object.fromEntries([...closing, 'PostToolUseFailure', 'PostToolBatch', 'StopFailure', 'ElicitationResult'].map(e => [e, 'close'])) }
   },
   codex: {
-    dir: () => process.env.CODEX_HOME || join(homedir(), '.codex'), file: 'hooks.json', least: '0.180.0',
+    least: '0.180.0',
     // A question of Codex is a tool call of its own, without a permission request.
     matchers: { PreToolUse: '^request_user_input$' },
     events: { PermissionRequest: 'open', PreToolUse: 'open', ...Object.fromEntries(closing.map(e => [e, 'close'])) }
@@ -27,7 +26,6 @@ const clients = {
 
 const digest = data => createHash('sha256').update(data).digest('hex');
 const read = file => { try { return readFileSync(file); } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return null; throw error; } };
-const hookFile = home => join(home, 'hook.sh');
 const folderOf = file => digest(file).slice(0, 12);
 const recordFile = (home, id, folder) => join(home, `settings-${id}-${folder}.json`);
 const copyFile = (home, id, folder) => join(home, `before-${id}-${folder}.json`);
@@ -36,25 +34,6 @@ const keptFile = (home, id, data) => join(home, `kept-${id}-${folderOf(data)}.js
 const heardFile = (home, id, folder) => join(home, `heard-${id}-${folder}`);
 // Without the test, a deleted folder would give exit code 2 where sh is dash, and 2 blocks the client.
 const command = (home, ...words) => `[ ! -f ${quote(hookFile(home))} ] || /bin/sh ${quote(hookFile(home))} ${words.join(' ')}`;
-// The hooks of any Pelote folder, also one that was moved or deleted.
-const ours = hook => typeof hook?.command === 'string' ? hook.command.match(/^\[ ! -f ('.*\/hook\.sh') \] \|\| \/bin\/sh \1 (?:claude|codex) (?:open|close) [0-9a-f]{12}(?: text)?$/s)?.[1] : undefined;
-// Another Pelote folder that still works owns its hooks: neither connect nor disconnect touches them.
-const elsewhere = (hook, home) => {
-  const file = ours(hook)?.slice(1, -1).replaceAll("'\\''", "'");
-  return file && existsSync(file) && canonical(file) !== canonical(hookFile(home)) ? dirname(file) : undefined;
-};
-const otherHome = (data, home) => Object.values(data.hooks ?? {}).flat().flatMap(group => Array.isArray(group?.hooks) ? group.hooks : [])
-  .map(hook => elsewhere(hook, home)).find(Boolean);
-
-// The settings in use may report to a Pelote folder that this terminal does not know: PELOTE_HOME differs.
-export function reportsElsewhere(home = peloteHome()) {
-  return Object.entries(clients).flatMap(([id, { dir, file }]) => {
-    try {
-      const path = join(resolve(dir()), file), other = otherHome(JSON.parse(read(path)), home);
-      return other ? [{ name: clientNames[id], file: path, state: 'elsewhere', other }] : [];
-    } catch { return []; }  // Not plain JSON, or not readable: said by the other checks.
-  });
-}
 
 class Changed extends Error {
   constructor() { super('this file changed meanwhile. That change was kept'); }
@@ -159,9 +138,8 @@ function format(data, like = '') {
 
 // What connect would do for one client. Writes nothing.
 function plan(id, home, showQuestions) {
-  const { dir: folder, file: name, least } = clients[id];
-  const dir = resolve(folder());
-  const step = { id, name: clientNames[id], file: join(dir, name) };
+  const { least } = clients[id];
+  const step = { id, name: clientNames[id], file: settingsFile(id) };
   const binary = onPath(id);
   if (!binary) return { ...step, state: 'missing' };
   const found = version(binary);
@@ -217,7 +195,6 @@ export const planAll = ({ home = peloteHome(), showQuestions = false } = {}) => 
   } catch { /* the address cannot be read */ }
   return step;
 });
-export const placesOf = () => Object.values(clients).map(({ dir, file }) => join(resolve(dir()), file));
 export const eventsOf = id => Object.keys(clients[id].events);
 
 // Only what Pelote wrote is replaced or removed. The folder may hold other things.
@@ -390,7 +367,7 @@ export function disconnect(home = peloteHome()) {
   // The settings in use may have moved since connect, or be all that is left of a lost Pelote folder.
   // An address that cannot be followed for one client must not keep the other one connected.
   const follow = path => { try { return canonical(path); } catch { return path; } };
-  const current = Object.fromEntries(Object.entries(clients).map(([id, { dir, file }]) => [id, follow(join(resolve(dir()), file))]));
+  const current = Object.fromEntries(Object.keys(clients).map(id => [id, follow(settingsFile(id))]));
   const done = new Set(records.map(record => follow(record.file)));
   const results = records.map(record => {
     const { id, folder } = record;

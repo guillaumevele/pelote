@@ -53,7 +53,7 @@ function registerTools(server, readSnapshot, notes) {
 
   register('pelote_usage', 'Read 24-hour token usage by project and provider. A null total means there is no measurement.',
     { id: id.optional(), provider: text.optional() }, (projects, { provider }) => {
-      const same = row => !provider || row.provider.toLowerCase() === provider.trim().toLowerCase();
+      const same = row => !provider || row.provider.trim().toLowerCase() === provider.trim().toLowerCase();
       const known = [...new Set(projects.flatMap(p => p.usage.map(row => row.provider)))];
       if (provider && !projects.some(p => p.usage.some(same))) {
         throw new Unknown(known.length ? 'No usage for this provider. Providers here: ' + known.join(', ') + '.' : 'No usage measured here.');

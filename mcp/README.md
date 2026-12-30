@@ -22,7 +22,7 @@ node pelote.mjs waiting      # what needs you now, --watch to keep it open
 node pelote.mjs disconnect   # puts the settings back, in every connected folder
 ```
 
-These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings report to another one. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -35,7 +35,7 @@ If you move this folder, run the first line again. If your system refuses a glob
 
 `pelote waiting --watch --bell` rings the bell of your terminal for a new wait (once if several arrive together), and shows the count in its title. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 
-`pelote waiting --short` prints one line, such as `2 answers, 1 approval`. It has no project name. `1 to check` counts the lines under "No news", and `Codex not heard` means that Pelote cannot be sure. It is empty only when nothing waits and every connected tool was heard. In `~/.tmux.conf`:
+`pelote waiting --short` prints one line, such as `2 answers, 1 approval`. It has no project name. `1 to check` counts the lines under "No news", `Codex not heard` means that Pelote cannot be sure, and `Codex reports elsewhere` that its settings belong to another Pelote folder. It is empty only when nothing waits and every connected tool was heard. In `~/.tmux.conf`:
 
 ```
 set -g status-right '#(pelote waiting --short || echo "Pelote: error")'
@@ -55,9 +55,9 @@ In Claude Code, call it from the script of your own [status line](https://code.c
 | Claude Code is killed before an answer, or you interrupt while a helper is asking | `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
 
-**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number, and fingerprints that tell two sessions apart. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, a later event of the same tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
+**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number, and fingerprints that tell two sessions apart. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of either tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
 
-When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
+Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
 Until `disconnect`, `~/.pelote` also holds a full copy of your settings from before, with any key written in them. The copy is encoded, so you would not notice the key: never share that folder.
 
@@ -152,7 +152,7 @@ Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote 
 
 ## Import GitHub issues
 
-[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision`, and its next step names the first five of these issues and counts the others. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). It needs the packages (`npm ci --ignore-scripts`). With the GitHub CLI signed in:
+[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, the title and a status, worked out from the state and the closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision`, and its next step names the first five of these issues and counts the others. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). It needs the packages (`npm ci --ignore-scripts`). With the GitHub CLI signed in:
 
 ```sh
 REPO=OWNER/REPO   # the repository to import, written once

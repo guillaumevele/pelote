@@ -4,14 +4,16 @@ import './needs-node.mjs';
 import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, placesOf, planAll, reportsElsewhere, strangers, tidy } from './connect.mjs';
-import { connections, describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, shortLine, silentClients } from './live.mjs';
+import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, strangers, tidy } from './connect.mjs';
+import { connections, describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
   : existsSync('pelote.mjs') ? 'node pelote.mjs' : `node ${quote(import.meta.filename)}`;
 
 const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
+
+const away = ({ name, other }) => `${name} reports to another Pelote folder. Run: ${inFolder(other, 'waiting')}`;
 
 const usage = `Usage: ${me} <command>
 
@@ -41,12 +43,12 @@ function view() {
 
 function screen(rows) {
   if (!isConnected()) {
-    const [there] = reportsElsewhere();
-    return there ? `${there.name} reports to another Pelote folder. Run: ${inFolder(there.other, 'waiting')}` : `Pelote is not connected yet. Run: ${me} connect`;
+    const there = reportsElsewhere().map(away);
+    return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
   }
   const color = process.stdout.isTTY && !process.env.NO_COLOR;
   const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
-  const width = Math.max(0, ...rows.map(r => plain(r.project).length));
+  const width = Math.max(0, ...rows.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
     ['Needs your answer', '1;35', r => !r.quiet && r.kind !== 'approval'],
@@ -56,7 +58,7 @@ function screen(rows) {
     const group = rows.filter(keep);
     if (!group.length) continue;
     lines.push(paint(code, title));
-    for (const r of group) lines.push(`  ${paint('1', plain(r.project).padEnd(width))}  ${plain(describe(r))}  ${paint('90', ago(r.at))}`);
+    for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r))}  ${paint('90', ago(r.at))}`);
     lines.push('');
   }
   if (!rows.length) {
@@ -64,6 +66,7 @@ function screen(rows) {
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
   }
   for (const line of silentClients({ paths: true })) lines.push(paint('90', line));
+  for (const row of reportsElsewhere()) lines.push(away(row));
   return lines.join('\n').trimEnd();
 }
 
@@ -155,7 +158,7 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions') });
 } else if (command === 'disconnect') {
   const results = disconnect();
-  if (!results.length) console.log(`Pelote was not connected. It looked here:\n  ${[...placesOf(), peloteHome()].join('\n  ')}\nIf you set CLAUDE_CONFIG_DIR, CODEX_HOME or PELOTE_HOME for connect, set them again, then run disconnect.`);
+  if (!results.length) console.log(`Pelote was not connected. It looked here:\n  ${[settingsFile('claude'), settingsFile('codex'), peloteHome()].join('\n  ')}\nIf you set CLAUDE_CONFIG_DIR, CODEX_HOME or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
     lost: 'file not found, so Pelote forgot it. If it moved, run disconnect again with CLAUDE_CONFIG_DIR or CODEX_HOME set to its new folder',

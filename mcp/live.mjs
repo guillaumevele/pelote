@@ -13,6 +13,10 @@ export function canonical(path) {
 // One address, so that a link to this folder is not taken for another one.
 export const peloteHome = () => canonical(resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote')));
 export const clientNames = { claude: 'Claude Code', codex: 'Codex' };
+// The settings each client opens from this terminal.
+export const settingsFile = id => id === 'claude' ? join(resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')), 'settings.json')
+  : join(resolve(process.env.CODEX_HOME || join(homedir(), '.codex')), 'hooks.json');
+export const hookFile = home => join(home, 'hook.sh');
 const hour = 3_600_000;
 
 // Said when an empty list would be mistaken for "nothing is waiting".
@@ -50,6 +54,27 @@ export const isConnected = (home = peloteHome()) => counted(home).length > 0;
 // Looks in the raw text, where an editor may have written the quote as \u0027.
 export const mentions = text => /hook\.sh(?:'|\\u0027) (claude|codex) (open|close)/.test(text);
 export const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
+
+// The hooks of any Pelote folder, also one that was moved or deleted.
+export const ours = hook => typeof hook?.command === 'string' ? hook.command.match(/^\[ ! -f ('.*\/hook\.sh') \] \|\| \/bin\/sh \1 (?:claude|codex) (?:open|close) [0-9a-f]{12}(?: text)?$/s)?.[1] : undefined;
+// Another Pelote folder that still works owns its hooks: neither connect nor disconnect touches them.
+export const elsewhere = (hook, home) => {
+  const file = ours(hook)?.slice(1, -1).replaceAll("'\\''", "'");
+  return file && existsSync(file) && canonical(file) !== canonical(hookFile(home)) ? dirname(file) : undefined;
+};
+export const otherHome = (data, home) => Object.values(data.hooks ?? {}).flat().flatMap(group => Array.isArray(group?.hooks) ? group.hooks : [])
+  .map(hook => elsewhere(hook, home)).find(Boolean);
+
+// The settings in use may report to a Pelote folder that this terminal does not know: PELOTE_HOME differs.
+// Not for settings with a record here: deaf() speaks of them.
+export function reportsElsewhere(home = peloteHome()) {
+  return Object.entries(clientNames).flatMap(([id, name]) => {
+    try {
+      const file = settingsFile(id), other = otherHome(JSON.parse(readFileSync(file, 'utf8')), home);
+      return other && !connections(home).some(row => row.file === canonical(file)) ? [{ name, file, state: 'elsewhere', other }] : [];
+    } catch { return []; }  // Absent, or not plain JSON: said by the other checks.
+  });
+}
 
 // The hooks that report to this Pelote folder, for these settings. Those of another one do not count.
 export function countHooks(data, home, id, folder) {
@@ -114,6 +139,8 @@ export function silentClients({ home = peloteHome(), paths = false } = {}) {
     const several = all.filter(({ id }) => id === row.id).length > 1;
     return [why + (several ? paths ? ` Settings: ${row.file ?? row.name}` : ' This is about one of its settings folders.' : '')];
   });
+  // With paths, the caller gives the command to run there.
+  if (all.length && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
   return [...new Set(lines)];
 }
 
@@ -151,8 +178,10 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   // Linux works out the start time from a clock that may be corrected: then the name decides.
   const alive = ({ pid, started, client }) => found
     ? found.get(pid)?.started === started || found.get(pid)?.name.includes(client) === true : exists(pid);
+  // Two folders of the same name: the start of the identifier tells them apart.
+  const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   return rows.map(row => ({
-    ...row, name: clientNames[row.client],
+    ...row, name: clientNames[row.client], title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
     // Without a client to look at, an hour of silence is not proof of waiting.
     quiet: row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour)
   })).sort((a, b) => a.at.localeCompare(b.at));
@@ -179,7 +208,8 @@ export function shortLine(home = peloteHome()) {
     ...count(asks.filter(answers).length, 'answer', 'answers'),
     ...count(asks.filter(row => !answers(row)).length, 'approval', 'approvals'),
     ...count(rows.length - asks.length, 'to check', 'to check'),
-    ...silentNames(home).map(name => name + ' not heard')
+    ...silentNames(home).map(name => name + ' not heard'),
+    ...reportsElsewhere(home).map(({ name }) => name + ' reports elsewhere')
   ].join(', ');
 }
 
@@ -220,7 +250,7 @@ export function liveSnapshot(home = peloteHome()) {
     return {
       // Always with the folder: a name alone could pass to another project of the same name.
       id: slug(first.project) + '-' + place,
-      name: first.project,
+      name: first.title,
       status: answer ? 'decision' : asks.length ? 'active' : 'idle',
       // Rows come oldest first: an approval may have been waiting longer than the question.
       phase: asks.length ? `Waiting since ${asks[0].at}` : `No news since ${first.at}`,

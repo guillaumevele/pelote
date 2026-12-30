@@ -605,6 +605,23 @@ test('settings that report to another Pelote folder are said, with the command t
   assert.ok(last.includes(w.file('claude')) && last.includes(w.file('codex')));
 });
 
+test('another Pelote folder is said even when this one is connected and calm', t => {
+  const w = world(t);
+  const work = join(w.root, 'work'), away = join(w.root, 'away');
+  w.env.PELOTE_HOME = away;
+  w.run('connect', '--yes');  // The usual settings report to the other folder.
+  const usual = w.env.CLAUDE_CONFIG_DIR;
+  Object.assign(w.env, { CLAUDE_CONFIG_DIR: work, CODEX_HOME: join(work, 'codex'), PELOTE_HOME: w.state });
+  w.run('connect', '--yes');
+  for (const client of ['claude', 'codex']) w.fire(client, 'UserPromptSubmit');
+  assert.equal(w.run('waiting', '--short').stdout, '');
+  assert.doesNotMatch(w.run('waiting').stdout, /another Pelote folder/);
+  w.env.CLAUDE_CONFIG_DIR = usual;
+  assert.equal(w.run('waiting', '--short').stdout.trim(), 'Claude Code reports elsewhere');
+  assert.match(w.run('waiting').stdout, /Claude Code reports to another Pelote folder\. Run: PELOTE_HOME=.*\/away' .* waiting/);
+  assert.match(w.run('waiting', '--json').stderr, /Claude Code in use here report to another Pelote folder/);
+});
+
 test('two Pelote folders keep two sets of settings apart', t => {
   const w = world(t, { codex: null });
   w.run('connect', '--yes', '--show-questions');
