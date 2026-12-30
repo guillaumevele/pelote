@@ -14,7 +14,7 @@ node check.mjs
 
 The tests start a real server process with the official client and temporary made-up snapshots. The connection is tested in a temporary home, never on your settings. `node check.mjs` opens a test client on the sample data.
 
-## Connect Claude Code and Codex
+## Connect your tools
 
 ```sh
 node pelote.mjs connect      # shows the change, asks, then connects
@@ -22,7 +22,16 @@ node pelote.mjs waiting      # what needs you now, --watch to keep it open
 node pelote.mjs disconnect   # puts the settings back, in every connected folder
 ```
 
-These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `--claude` or `--codex` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. The last line of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install the second tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+These commands need no package: skip `npm ci` if this is all you want. `connect` looks for four tools on your PATH, and follows the variable that moves the settings of each:
+
+| Tool | From version | What `connect` writes | Follows |
+| --- | --- | --- | --- |
+| Claude Code | 2.1.335 | Hooks in `~/.claude/settings.json` | `CLAUDE_CONFIG_DIR` |
+| Codex | 0.180.0 | Hooks in `~/.codex/hooks.json` | `CODEX_HOME` |
+| Mistral Vibe | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
+| OpenCode | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
+
+If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. The last line of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may take up to a minute to start: it downloads its own plugin package. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -57,7 +66,7 @@ Until `--done`, the line is under "Needs your answer", as `Reported: Which headl
 
 - Pelote only shows the wait. It never sends the answer back: the script or the agent asks for it where it runs.
 - `--waiting` is one line of up to 200 characters. A longer one is cut, and control characters become spaces.
-- `--project` is a name of your choice. Without it, or with the name of the folder you are in, the report joins the project of that folder, next to the waits of Claude Code and Codex.
+- `--project` is a name of your choice. Without it, or with the name of the folder you are in, the report joins the project of that folder, next to the waits of your tools.
 - `--choice` is optional and may be repeated.
 - The command prints 12 characters, the identifier for `--done`. It fails with status 1 when the note cannot be written or nothing is open under that identifier, and with status 2 when an option is wrong.
 - A report that nobody closes goes to "No news" after an hour. A day later, the next `report` removes it. In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
@@ -72,14 +81,14 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 
 | In the tool | In Pelote |
 | --- | --- |
-| Claude Code asks a question, shows a plan or opens the form of an MCP server, Codex asks a question | `decision`: needs your answer |
-| Either one asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
+| Any of them asks a question, Claude Code shows a plan or opens the form of an MCP server | `decision`: needs your answer |
+| Any of them asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
 | You answer, refuse, interrupt or close the session | The line goes away |
 | A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done` |
-| Claude Code is killed before an answer, or you interrupt while a helper is asking | `idle`, "No news since" |
+| Claude Code, Mistral Vibe or OpenCode is killed before an answer, OpenCode is closed before an answer, or you interrupt Claude Code while a helper is asking | `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
 
-**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number and start time of the tool, and fingerprints of the session, the request, the project folder and the settings folder. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of either tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
+**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number and start time of the tool, and fingerprints of the session, the request, the project folder and the settings folder. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of any tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
 
 Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
@@ -88,7 +97,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 **What it cannot see.**
 
 - Hooks turned off in the settings of one project, or by your organization, are not noticed.
-- Neither tool reports the moment you approve. A long command stays under "Needs an approval" until it ends, which is why the line says it may still be running.
+- Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends, which is why the line says it may still be running.
 - A question an agent writes as plain text at the end of its turn is not detected. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.
 - Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
 - When you refuse a tool of an MCP server in Codex, the line stays until Codex ends its turn: no hook says it earlier.
@@ -96,10 +105,10 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
 - A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.
 - Two identical requests open at the same time in one session count as one.
-- Pelote does not listen to Mistral Vibe yet.
+- Mistral Vibe says that it asks, not that you answered. The line goes away at the next step of the agent, after every command of the same group has ended. If you interrupt a command that you had approved, the line stays until your next message, or until you close Vibe. Vibe never gives the text of a question to a hook, so `--show-questions` changes nothing for it.
 - Gemini CLI says when it asks for an approval, but its [documented hooks](https://geminicli.com/docs/hooks/reference/) have no event for a refusal, nor for a question. A line could stay for no reason, so Pelote does not listen to it.
 - Grok Build has hooks for an approval, but no real session has been tried with Pelote yet. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
-- These tools can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).
+- Gemini CLI, Grok Build and Cursor can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).
 - Usage, tasks and machines are empty: hooks do not report them.
 - Cloud sessions do not run the hooks of your computer.
 - Real sessions have been tried on macOS, and on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358 and Codex 0.180.0: a question and an approval in each, a refusal in Claude Code, and Claude Code killed before an answer. Other Linux systems are only covered by the tests with made-up clients.
@@ -110,7 +119,7 @@ Run `disconnect` before you go back to an older Claude Code. If the settings hav
 
 When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder, then `connect` again in each. If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it. If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
 
-When Pelote cannot rewrite a settings file without a loss (a comment, a repeated key, a number of more than 15 digits, a missing end), it changes nothing. It prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
+When Pelote cannot rewrite a settings file without a loss (a comment, a repeated key, a number of more than 15 digits, a missing end), it changes nothing. In `hooks.toml` of Vibe, comments are fine, and only a list written as `hooks = [...]` is refused. `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours. It prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
 
 `disconnect` does not touch the MCP server, which you added yourself. Remove it with the command of your client:
 

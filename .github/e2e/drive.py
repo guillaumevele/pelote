@@ -7,7 +7,7 @@ pid, fd = pty.fork()
 if pid == 0:
     os.execvp(command[0], command)
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 120, 0, 0))
-seen, failed, end = '', None, time.time() + 60
+seen, failed, end = '', None, time.time() + int(os.environ.get('LIMIT', '60'))
 for want, keys, pause, check in steps:
     while not re.search(want, re.sub(r'\s+', '', seen), re.I):
         if time.time() > end:
@@ -38,9 +38,9 @@ for want, keys, pause, check in steps:
     for key in keys:
         os.write(fd, key.encode())
         time.sleep(0.3)
-# What a closed terminal sends.
+# What a closed terminal sends, unless the test is about a crash.
 try:
-    os.kill(pid, signal.SIGHUP)
+    os.kill(pid, signal.SIGKILL if os.environ.get('CRASH') else signal.SIGHUP)
 except OSError:
     pass
 if failed:

@@ -9,12 +9,12 @@ import { liveSnapshot } from './live.mjs';
 const cli = join(import.meta.dirname, 'pelote.mjs');
 
 // A made-up home with made-up clients: the real settings are never opened.
-export function world(t, { claude = '2.1.358 (Claude Code)', codex = 'codex-cli 0.180.0' } = {}) {
+export function world(t, { claude = '2.1.358 (Claude Code)', codex = 'codex-cli 0.180.0', vibe, opencode } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pelote it's a test-"));
   t.after(() => rmSync(root, { recursive: true }));
   const bin = join(root, 'bin');
   mkdirSync(bin);
-  for (const [name, version] of Object.entries({ claude, codex })) {
+  for (const [name, version] of Object.entries({ claude, codex, vibe, opencode })) {
     if (!version) continue;
     writeFileSync(join(bin, name), `#!/bin/sh\necho '${version}'\n`);
     chmodSync(join(bin, name), 0o755);
@@ -25,7 +25,8 @@ export function world(t, { claude = '2.1.358 (Claude Code)', codex = 'codex-cli 
   mkdirSync(join(project, '.git'), { recursive: true });
   mkdirSync(join(project, 'src'));
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { env, encoding: 'utf8' });
-  const file = name => name === 'claude' ? join(env.CLAUDE_CONFIG_DIR, 'settings.json') : join(env.CODEX_HOME, 'hooks.json');
+  const file = name => ({ claude: join(env.CLAUDE_CONFIG_DIR, 'settings.json'), codex: join(env.CODEX_HOME, 'hooks.json'),
+    vibe: join(root, '.vibe', 'hooks.toml'), opencode: join(root, '.config', 'opencode', 'plugins', 'pelote.js') })[name];
   // Runs the very commands that connect wrote, like the client does.
   function fire(name, event, extra = {}, wait = true) {
     const groups = JSON.parse(readFileSync(file(name), 'utf8')).hooks[event] ?? [];

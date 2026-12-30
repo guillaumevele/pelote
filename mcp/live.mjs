@@ -14,10 +14,22 @@ export function canonical(path) {
 // One address, so that a link to this folder is not taken for another one.
 export const askedHome = () => resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote'));
 export const peloteHome = () => canonical(askedHome());
-export const clientNames = { claude: 'Claude Code', codex: 'Codex' };
-// The settings each client opens from this terminal.
-export const settingsFile = id => id === 'claude' ? join(resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')), 'settings.json')
-  : join(resolve(process.env.CODEX_HOME || join(homedir(), '.codex')), 'hooks.json');
+export const clientNames = { claude: 'Claude Code', codex: 'Codex', vibe: 'Mistral Vibe', opencode: 'OpenCode' };
+const order = Object.keys(clientNames), ids = order.join('|');
+// The variable that moves the settings folder of each client.
+export const folderVariable = { claude: 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME', vibe: 'VIBE_HOME', opencode: 'OPENCODE_CONFIG_DIR' };
+// The file each client opens from this terminal. The one of OpenCode is a plugin, entirely written by Pelote.
+export const settingsFile = id => {
+  const chosen = process.env[folderVariable[id]];
+  if (id === 'opencode') return join(resolve(chosen || join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opencode')), 'plugins', 'pelote.js');
+  return join(resolve(chosen || join(homedir(), '.' + id)), { claude: 'settings.json', codex: 'hooks.json', vibe: 'hooks.toml' }[id]);
+};
+// The value of that variable for a file that settingsFile gave.
+export const settingsFolder = (id, file) => id === 'opencode' ? dirname(dirname(file)) : dirname(file);
+// The hooks in that file, in the shape of Claude Code. Vibe and OpenCode hold each command on a line of its own.
+export const hooksIn = (id, text) => ['vibe', 'opencode'].includes(id)
+  ? { hooks: { all: [{ hooks: [...text.matchAll(/^(?:command =|  (?:open|close):) (".*"),?$/gm)].map(([, command]) => ({ command: JSON.parse(command) })) }] } }
+  : JSON.parse(text);
 export const hookFile = home => join(home, 'hook.sh');
 const hour = 3_600_000;
 
@@ -33,14 +45,14 @@ function list(dir) {
 // One record for each settings folder that connect changed. Without any, nothing is connected.
 function records(home) {
   return list(home).flatMap(name => {
-    const [, id, folder] = name.match(/^settings-(claude|codex)-([0-9a-f]{12})\.json$/) ?? [];
+    const [, id, folder] = name.match(new RegExp(`^settings-(${ids})-([0-9a-f]{12})\\.json$`)) ?? [];
     if (!id) return [];
     try {
       const row = JSON.parse(readFileSync(join(home, name), 'utf8'));
       if (typeof row.file === 'string') return [{ ...row, id, folder, name }];
     } catch { /* damaged, or not readable */ }
     return existsSync(join(home, name)) ? [{ id, folder, name, damaged: true }] : [];
-  });
+  }).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
 // The settings the client opens now are not the ones that connect changed: a folder was renamed, a link was replaced.
@@ -59,11 +71,11 @@ export const reportsFolder = home => join(home, 'reports');
 export const isUsed = (home = peloteHome()) => isConnected(home) || existsSync(reportsFolder(home));
 
 // Looks in the raw text, where an editor may have written the quote as \u0027.
-export const mentions = text => /hook\.sh(?:'|\\u0027) (claude|codex) (open|close)/.test(text);
+export const mentions = text => new RegExp(`hook\\.sh(?:'|\\\\u0027) (${ids}) (open|close)`).test(text);
 export const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
 
 // The hooks of any Pelote folder, also one that was moved or deleted.
-export const ours = hook => typeof hook?.command === 'string' ? hook.command.match(/^\[ ! -f ('.*\/hook\.sh') \] \|\| \/bin\/sh \1 (?:claude|codex) (?:open|close) [0-9a-f]{12}(?: text)?$/s)?.[1] : undefined;
+export const ours = hook => typeof hook?.command === 'string' ? hook.command.match(/^\[ ! -f ('.*\/hook\.sh') \] \|\| \/bin\/sh \1 ([a-z]+) (?:open|close) [0-9a-f]{12}(?: text)?$/s)?.[1] : undefined;
 // Another Pelote folder that still works owns its hooks: neither connect nor disconnect touches them.
 export const elsewhere = (hook, home) => {
   const file = ours(hook)?.slice(1, -1).replaceAll("'\\''", "'");
@@ -77,7 +89,7 @@ export const otherHome = (data, home) => Object.values(data.hooks ?? {}).flat().
 export function reportsElsewhere(home = peloteHome()) {
   return Object.entries(clientNames).flatMap(([id, name]) => {
     try {
-      const file = settingsFile(id), other = otherHome(JSON.parse(readFileSync(file, 'utf8')), home);
+      const file = settingsFile(id), other = otherHome(hooksIn(id, readFileSync(file, 'utf8')), home);
       return other && !connections(home).some(row => row.file === canonical(file)) ? [{ name, file, state: 'elsewhere', other }] : [];
     } catch { return []; }  // Absent, or not plain JSON: said by the other checks.
   });
@@ -91,7 +103,8 @@ export function connected(home = peloteHome(), paths = false) {
   const yes = [], no = [];
   for (const [id, name] of Object.entries(clientNames)) {
     const mine = all.filter(row => row.id === id), known = mine.filter(row => !row.damaged);
-    if (!mine.length) no.push(name);
+    // Most people have neither Vibe nor OpenCode: name them once they were used here.
+    if (!mine.length) { if (['claude', 'codex'].includes(id) || existsSync(settingsFolder(id, settingsFile(id)))) no.push(name); }
     else if (known.length) yes.push(`${name} (${paths ? known.map(row => short(dirname(row.asked ?? row.file)) + (deaf(home, row) ? ' [not heard, see above]' : '')).sort().join(', ')
       : known.length + (known.length > 1 ? ' settings folders' : ' settings folder')})`);
   }
@@ -112,7 +125,7 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
   const moved = `The settings of ${name} moved since connect, so its silence proves nothing. Run disconnect, then connect again in each settings folder.`;
   if (strayed({ file, asked })) return moved;
   let text, data;
-  try { text = readFileSync(file, 'utf8'); data = JSON.parse(text); } catch (error) {
+  try { text = readFileSync(file, 'utf8'); data = hooksIn(id, text); } catch (error) {
     if (error.code === 'ENOENT') return moved;
     return `The settings of ${name} cannot be read, so its silence proves nothing.`;
   }
@@ -133,7 +146,7 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
   } catch { return `The Node.js that Pelote used is gone, so ${name} may not be heard. Run connect again.`; }
   if (existsSync(join(home, `heard-${id}-${folder}`))) return;
   return id === 'codex' ? 'Codex has not reported since connect. Open it and trust the Pelote hooks when it asks, or type /hooks.'
-    : 'Claude Code has not reported since connect. Sessions opened before connect may need a restart.';
+    : `${name} has not reported since connect. Sessions opened before connect may need a restart.`;
 }
 
 // The last event of each client that was heard: what an empty list rests on.
@@ -189,8 +202,10 @@ function running(pids, ps) {
 // Same tool, same arguments, and asked by the client that started this server. When two look alike, both stay.
 function thisCall(rows, { tool, input }) {
   const sorted = Object.fromEntries(Object.entries(input ?? {}).sort(([a], [b]) => a < b ? -1 : 1));
-  const mark = createHash('sha256').update(tool + '\n' + JSON.stringify(sorted)).digest('hex').slice(0, 12);
-  const alike = rows.filter(row => row.pelote === mark && row.pid && !row.quiet);
+  const mark = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
+  // Vibe and OpenCode give the name of the tool only.
+  const marks = [mark(tool + '\n' + JSON.stringify(sorted)), mark(tool)];
+  const alike = rows.filter(row => marks.includes(row.pelote) && row.pid && !row.quiet);
   if (alike.length !== 1) return;
   try {
     const parent = new Map(execFileSync('/bin/ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 20_000_000 })
@@ -223,8 +238,8 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   }
   const found = running([...new Set(rows.map(row => row.pid).filter(Number.isInteger))], ps);
   // Linux works out the start time from a clock that may be corrected: then the name decides.
-  const alive = ({ pid, started, client }) => found
-    ? found.get(pid)?.started === started || found.get(pid)?.name.includes(client) === true : exists(pid);
+  const alive = ({ pid, started, client, process = client }) => found
+    ? found.get(pid)?.started === started || found.get(pid)?.name.includes(process) === true : exists(pid);
   // Two folders of the same name: the start of the identifier tells them apart.
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   return rows.map(row => ({
@@ -240,7 +255,8 @@ export function describe({ kind, name, text, quiet }) {
   if (kind === 'question') return text ? `Answer in ${name}: ${text}` : `Answer a question in ${name}.`;
   if (kind === 'form') return `Fill in a form in ${name}.`;
   if (kind === 'plan') return `Review a plan in ${name}.`;
-  // Codex may let its own reviewer decide, and does not say so.
+  // OpenCode says at once that it was answered. Codex may let its own reviewer decide, and does not say so.
+  if (name === clientNames.opencode) return `Approve or refuse an action in ${name}.`;
   return `Approve or refuse an action in ${name}. If you did, ${name === clientNames.codex ? 'or if Codex reviews it for you, it may still be listed' : 'it may still be running'}.`;
 }
 

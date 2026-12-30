@@ -1,4 +1,4 @@
-// Started by hook.sh when Claude Code or Codex reports an event.
+// Started by hook.sh when Claude Code, Codex, Mistral Vibe or OpenCode reports an event.
 // Runs in the background, so events may overlap: the markers left by hook.sh give their order.
 // Keeps one small file per open wait and removes it when the wait ends. No network, no output, no log.
 import { createHash } from 'node:crypto';
@@ -11,7 +11,7 @@ const questions = { AskUserQuestion: 'question', ExitPlanMode: 'plan', request_u
 const notice = 'notice';
 
 // What this file and hook.sh write in the folder, and nothing else.
-const own = /^(claude|codex)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
+const own = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
 
 // The same arguments may come back in another order.
 const sorted = (key, value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -19,7 +19,10 @@ const sorted = (key, value) => value !== null && typeof value === 'object' && !A
 
 // An answered question comes back with its answers, and Codex adds a reason to a request:
 // compare only what stays the same between the request and the finished call.
-function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_server_name: form, elicitation_id: id }) {
+function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_server_name: form, elicitation_id: id, request }) {
+  // OpenCode numbers its requests. Vibe does not, but it asks one thing at a time: a new request replaces the one before.
+  if (client === 'opencode') return short(request);
+  if (client === 'vibe') return notice;
   if (name === 'Notification') return notice;
   if (form !== undefined) return short('form\n' + form + '\n' + (id ?? ''));
   if (questions[tool] === 'plan') return short(tool);
@@ -35,6 +38,11 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
 
 // A request to call Pelote itself: its server recognizes it by this, and leaves it out of its own answer.
 function asksPelote({ tool_name: tool, tool_input: input }) {
+  // Vibe and OpenCode give the name of the tool, and not what it is called with.
+  if (['vibe', 'opencode'].includes(client)) {
+    const [, name] = /_(pelote_(?:list_projects|get_project|list_tasks|usage|limits))$/.exec(tool) ?? [];
+    return name && { pelote: short(name) };
+  }
   const [, name] = /^mcp__.+__(pelote_[a-z_]+)$/.exec(tool) ?? [];
   return name && { pelote: short(name + '\n' + JSON.stringify(input ?? {}, sorted)) };
 }
@@ -46,6 +54,7 @@ function projectRoot(cwd) {
 }
 
 // The client that is asking. While it runs, an old question is still a real one.
+// Vibe is written in Python: depending on how it was installed, only that name may show.
 function owner(client, parents) {
   try {
     const rows = new Map(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,lstart=,comm='],
@@ -55,7 +64,8 @@ function owner(client, parents) {
     }));
     for (let pid = parents.find(p => rows.has(p)); rows.has(pid); pid = rows.get(pid).parent) {
       const { started, name } = rows.get(pid);
-      if (name.toLowerCase().includes(client)) return { pid, started };
+      const found = [client, ...client === 'vibe' ? ['python'] : []].find(word => name.toLowerCase().includes(word));
+      if (found) return { pid, started, ...found !== client && { process: found } };
     }
   } catch { /* unknown */ }
   return { pid: null, started: null };
@@ -127,11 +137,11 @@ async function known() {
 }
 
 // Does this process still look like the client that asked?
-function alive({ pid, client }) {
+function alive({ pid, client, process: name = client }) {
   if (!pid) return false;
   try {
     return execFileSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .toLowerCase().includes(client);
+      .toLowerCase().includes(name);
   } catch (error) { return error.status !== 1; }  // 1: no such process. Anything else: ps did not work.
 }
 
@@ -146,7 +156,7 @@ for (const row of readdirSync(waits).filter(row => own.test(row))) {
 
 if (mode === 'open' && !await known()) {
   const root = projectRoot(event.cwd);
-  const kind = name === 'Elicitation' ? 'form' : questions[event.tool_name] ?? 'approval';
+  const kind = name === 'Elicitation' ? 'form' : name === 'question.asked' || event.notification_type === 'question_asked' ? 'question' : questions[event.tool_name] ?? 'approval';
   const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),
     at: new Date(at).toISOString(), ...owner(client, parents.map(Number)), ...asksPelote(event) };
   const file = join(waits, mine + call(event) + '.json');
@@ -161,13 +171,13 @@ if (mode === 'open' && !await known()) {
   // Claude Code lists what still runs when a turn ends: without a helper, no helper can be asking.
   const alone = name === 'Stop' && Array.isArray(event.background_tasks) &&
     !event.background_tasks.some(task => !['shell', 'monitor', 'MCP task'].includes(task?.type));
-  const prefix = name === 'SessionEnd' || alone ? session
-    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult'].includes(name) ? mine + call(event) : mine;
+  const prefix = ['SessionEnd', 'session_end'].includes(name) || alone ? session
+    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? mine + call(event) : mine;
   for (const row of readdirSync(waits)) {
     if (!row.startsWith(session)) continue;
     const file = join(waits, row);
     // Left by a receiver that was killed while writing.
-    if (name === 'SessionEnd' && row.includes('.new-') && time(file) <= at) remove(file);
+    if (['SessionEnd', 'session_end'].includes(name) && row.includes('.new-') && time(file) <= at) remove(file);
     if (!row.endsWith('.json')) continue;
     try {
       const wait = JSON.parse(readFileSync(file));

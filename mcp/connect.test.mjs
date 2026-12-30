@@ -220,7 +220,7 @@ test('without a client or with an old Node.js, connect says what to do', t => {
   const w = world(t, { claude: null, codex: null });
   const { status, stdout } = w.run('connect', '--yes');
   assert.equal(status, 1);
-  assert.match(stdout, /no `claude` command on your PATH[\s\S]*run connect again/);
+  assert.match(stdout, /^Not on your PATH: Claude Code \(`claude`\), Codex \(`codex`\), Mistral Vibe \(`vibe`\), OpenCode \(`opencode`\)\.[\s\S]*run connect again/);
   const old = 'data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,node:"18.19.0"}})';
   for (const file of ['pelote.mjs', 'server.mjs', 'check.mjs']) {
     const out = spawnSync(process.execPath, ['--import', old, join(import.meta.dirname, file), 'waiting'], { env: w.env, encoding: 'utf8' });
@@ -849,7 +849,7 @@ test('following the advice for a copy of connected settings connects both', t =>
   mkdirSync(copy);
   writeFileSync(join(copy, 'settings.json'), readFileSync(w.file('claude')));
   w.env.CLAUDE_CONFIG_DIR = copy;
-  assert.match(w.run('connect', '--yes').stdout, /are a copy of connected ones\. Keep CLAUDE_CONFIG_DIR and CODEX_HOME as they are now/);
+  assert.match(w.run('connect', '--yes').stdout, /are a copy of connected ones\. Keep CLAUDE_CONFIG_DIR as it is now/);
   assert.equal(w.run('disconnect').status, 0);
   for (const folder of [copy, first]) {
     w.env.CLAUDE_CONFIG_DIR = folder;

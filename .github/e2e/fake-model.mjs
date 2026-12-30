@@ -1,5 +1,6 @@
 // A model that lives on this machine: real clients talk to it, so no account and no key are needed.
-// node fake-model.mjs <port file> <question | command>. It asks for one tool, then says "Done.".
+// node fake-model.mjs <port file> <question | command | pelote>. It asks for one tool, then says "Done.".
+// What the tool answered goes in <port file>.answer.
 import http from 'node:http';
 import { writeFileSync } from 'node:fs';
 
@@ -34,11 +35,13 @@ function responses(res, body, wanted) {
 }
 
 function completions(res, body, wanted) {
-  const shape = scenario === 'question' ? /question/i : /(^|[._])bash$/i;
+  const shape = { question: /question/i, command: /(^|[._])bash$/i, pelote: /pelote_list_projects$/ }[scenario];
   const name = (body.tools ?? []).map(t => t.function?.name).find(n => shape.test(n));
-  const go = wanted && name && !body.messages.some(m => m.role === 'tool');
+  const answer = body.messages.filter(m => m.role === 'tool');
+  if (wanted && answer.length) writeFileSync(portFile + '.answer', JSON.stringify(answer));
+  const go = wanted && name && !answer.length;
   const message = go ? { role: 'assistant', content: '', tool_calls: [{ index: 0, id: 'call00001', type: 'function', function: { name,
-    arguments: JSON.stringify(scenario === 'question' ? { questions: questions.map(({ id, multiSelect, ...q }) => q) } : { command, description: 'Create a file' }) } }] } : { role: 'assistant', content: 'Done.' };
+    arguments: JSON.stringify(scenario === 'question' ? { questions: questions.map(({ id, multiSelect, ...q }) => q) } : scenario === 'pelote' ? {} : { command, description: 'Create a file' }) } }] } : { role: 'assistant', content: 'Done.' };
   const base = { id: 'c1', created: 1, model: body.model }, finish_reason = go ? 'tool_calls' : 'stop';
   const counts = { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 };
   if (!body.stream) return json(res, { ...base, object: 'chat.completion', choices: [{ index: 0, message, finish_reason }], usage: counts });
@@ -70,4 +73,4 @@ const server = http.createServer(async (req, res) => {
   if (answer) answer(res, body, wanted); else json(res, { input_tokens: 5, data: [], models: [] });
 });
 server.listen(0, '127.0.0.1', () => writeFileSync(portFile, String(server.address().port)));
-setTimeout(() => process.exit(), 120_000);
+setTimeout(() => process.exit(), 600_000);

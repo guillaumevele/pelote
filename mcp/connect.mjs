@@ -1,11 +1,11 @@
-// Adds Pelote's hooks to the settings of Claude Code and Codex, and takes them out again.
+// Adds Pelote's hooks to the settings of Claude Code, Codex, Mistral Vibe and OpenCode, and takes them out again.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
-import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, hookFile, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
+import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
 const clients = {
@@ -21,6 +21,19 @@ const clients = {
     // A question of Codex is a tool call of its own, without a permission request.
     matchers: { PreToolUse: '^request_user_input$' },
     events: { PermissionRequest: 'open', PreToolUse: 'open', ...Object.fromEntries(closing.map(e => [e, 'close'])) }
+  },
+  vibe: {
+    least: '3.2.9',
+    // It gives the kind of a wait, never its text.
+    silent: true,
+    matchers: { notification: 're:approval_requested|question_asked' },
+    // Not post_tool: with two commands at once, the first may end while the second still asks.
+    events: { notification: 'open', ...Object.fromEntries(['session_start', 'pre_agent', 'pre_llm', 'post_agent', 'session_end'].map(e => [e, 'close'])) }
+  },
+  opencode: {
+    least: '1.16.2',
+    events: { 'permission.asked': 'open', 'question.asked': 'open',
+      ...Object.fromEntries(['permission.replied', 'question.replied', 'question.rejected', 'session.idle'].map(e => [e, 'close'])) }
   }
 };
 
@@ -28,9 +41,10 @@ const digest = data => createHash('sha256').update(data).digest('hex');
 const read = file => { try { return readFileSync(file); } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return null; throw error; } };
 const folderOf = file => digest(file).slice(0, 12);
 const recordFile = (home, id, folder) => join(home, `settings-${id}-${folder}.json`);
-const copyFile = (home, id, folder) => join(home, `before-${id}-${folder}.json`);
+const suffix = id => ({ vibe: 'toml', opencode: 'js' })[id] ?? 'json';
+const copyFile = (home, id, folder) => join(home, `before-${id}-${folder}.${suffix(id)}`);
 // What disconnect could not put back. Pelote never deletes it.
-const keptFile = (home, id, data) => join(home, `kept-${id}-${folderOf(data)}.json`);
+const keptFile = (home, id, data) => join(home, `kept-${id}-${folderOf(data)}.${suffix(id)}`);
 const heardFile = (home, id, folder) => join(home, `heard-${id}-${folder}`);
 // Without the test, a deleted folder would give exit code 2 where sh is dash, and 2 blocks the client.
 const command = (home, ...words) => `[ ! -f ${quote(hookFile(home))} ] || /bin/sh ${quote(hookFile(home))} ${words.join(' ')}`;
@@ -136,10 +150,95 @@ function format(data, like = '') {
   return JSON.stringify(data, null, indent) + '\n';
 }
 
+// How the file of each client is read, changed and written. "write" gives null when nothing is left to keep.
+const plainJSON = {
+  what: 'plain JSON', blank: '{}', read: parseSettings, view: data => data, without: withoutPelote, with: withPelote,
+  write: (data, like) => Buffer.from(format(data, like))
+};
+const lines = {
+  blank: '', write: text => text.trim() ? Buffer.from(text) : null,
+  read(bytes) {
+    const text = bytes.toString('utf8');
+    if (!Buffer.from(text).equals(bytes)) throw new Error();
+    return text;
+  }
+};
+const isMine = (command, home) => ours({ command }) && !elsewhere({ command }, home);
+const formats = {
+  claude: plainJSON, codex: plainJSON,
+  vibe: {
+    ...lines, what: 'a list of [[hooks]]', view: text => hooksIn('vibe', text),
+    read(bytes) {
+      const text = lines.read(bytes);
+      // Written in any other way, "hooks" cannot get an entry at the end of the file.
+      if (/^[ \t]*(?:\[[ \t]*)?["']?hooks["']?[ \t]*[.=\]]/m.test(text)) throw new Error();
+      return text;
+    },
+    // Only the entries of Pelote go, also when others were added between them.
+    without(text, home) {
+      const rest = text.replace(/^\[\[hooks\]\]\n(?:(?:name|type|match|command|timeout) = .*\n)+\n?/gm, entry =>
+        hooksIn('vibe', entry).hooks.all[0].hooks.some(({ command }) => isMine(command, home)) ? '' : entry);
+      return rest === text ? text : rest.replace(/(?<=^|\n)\n?# Added by "pelote connect"\..*\n/, '').replace(/^# End of what "pelote connect" added\.\n/m, '');
+    },
+    with(text, home, id, folder) {
+      const entries = Object.entries(clients.vibe.events).map(([event, mode]) => {
+        const match = clients.vibe.matchers[event];
+        return `[[hooks]]\nname = "pelote-${event}"\ntype = "${event}"\n${match ? `match = ${JSON.stringify(match)}\n` : ''}command = ${JSON.stringify(command(home, id, mode, folder))}\ntimeout = 10.0\n`;
+      });
+      return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${text ? '\n' : ''}# Added by "pelote connect". "pelote disconnect" takes it out.\n${entries.join('\n')}# End of what "pelote connect" added.\n`;
+    }
+  },
+  opencode: {
+    ...lines, what: 'the plugin that Pelote writes: it was not written by Pelote, or was changed since', view: text => hooksIn('opencode', text),
+    read(bytes) {
+      const text = lines.read(bytes);
+      if (text && !text.startsWith(pluginHead)) throw new Error();
+      return text;
+    },
+    without: (text, home) => hooksIn('opencode', text).hooks.all[0].hooks.some(({ command }) => isMine(command, home)) ? '' : text,
+    with: (text, home, id, folder, showQuestions) => plugin(
+      command(home, id, 'open', folder, ...showQuestions ? ['text'] : []), command(home, id, 'close', folder), showQuestions)
+  }
+};
+
+const pluginHead = '// Written by "pelote connect". "pelote disconnect" deletes this file.\n';
+const plugin = (open, close, texts) => `${pluginHead}// Tells Pelote that OpenCode waits for you, and when you answered. Never what it wants to do${texts ? '' : ', nor the text of a question'}.
+import { spawn } from 'node:child_process';
+
+const commands = {
+  open: ${JSON.stringify(open)},
+  close: ${JSON.stringify(close)}
+};
+const events = ${JSON.stringify(clients.opencode.events)};
+
+export const Pelote = async ({ directory }) => {
+  // One at a time, in order. OpenCode never waits for this, and a failure stays here.
+  let last = Promise.resolve();
+  const send = (mode, note) => {
+    last = last.then(() => new Promise(done => {
+      const child = spawn('/bin/sh', ['-c', commands[mode]], { stdio: ['pipe', 'ignore', 'ignore'] });
+      child.on('error', done).on('close', done);
+      child.stdin.on('error', () => {});
+      child.stdin.end(JSON.stringify(note));
+    })).catch(() => {});
+  };
+  send('close', { session_id: '', hook_event_name: 'plugin.loaded' });  // Pelote knows from now on that it is heard.
+  return {
+    event({ event }) {
+      const { type, properties: about } = event ?? {}, mode = Object.hasOwn(events, type) && events[type];
+      if (!mode || !about?.sessionID) return;
+      send(mode, { session_id: about.sessionID, hook_event_name: type, cwd: directory, request: about.requestID ?? about.id, tool_name: about.permission${texts ? `,
+        tool_input: { questions: [].concat(about.questions ?? []).map(asked => ({ question: asked?.question })) }` : ''} });
+    }
+  };
+};
+`;
+
 // What connect would do for one client. Writes nothing.
-function plan(id, home, showQuestions) {
+function plan(id, home, asked) {
+  const file = formats[id], showQuestions = asked && !clients[id].silent;
   const { least } = clients[id];
-  const step = { id, name: clientNames[id], file: settingsFile(id) };
+  const step = { id, name: clientNames[id], file: settingsFile(id), texts: showQuestions };
   const binary = onPath(id);
   if (!binary) return { ...step, state: 'missing' };
   const found = version(binary);
@@ -152,35 +251,35 @@ function plan(id, home, showQuestions) {
     step.target = canonical(step.file);  // Follow a link to a dotfiles folder, never replace it.
     step.before = read(step.target);
     if (step.before && statSync(step.target).nlink > 1) return { ...step, state: 'refused', why: 'this file has a second name (a hard link) that would stop following it' };
-    const text = step.before?.toString('utf8') ?? '{}';
-    const data = parseSettings(step.before ?? Buffer.from(text));
-    const other = otherHome(data, home);
+    const text = step.before?.toString('utf8') ?? file.blank;
+    const data = file.read(step.before ?? Buffer.from(text));
+    const other = otherHome(file.view(data), home);
     if (other) return { ...step, state: 'refused', why: `it already reports to another Pelote folder, ${other}. Run disconnect there first` };
-    const clean = withoutPelote(data, home);
+    const clean = file.without(data, home);
     const known = connections(home).filter(row => row.id === id);
     step.folder = folderOf(step.target);
     const record = known.find(row => row.folder === step.folder);
     // Pelote does not guess which settings are which once an address changed. Disconnect takes everything out first.
     if (record && (!step.before || strayed(record)) ||
         known.some(row => row !== record && (row.asked === step.file || text.includes(` ${row.folder}`)))) {
-      return { ...step, state: 'refused', why: 'these settings moved since connect, or are a copy of connected ones. Keep CLAUDE_CONFIG_DIR and CODEX_HOME as they are now. Run disconnect, then connect again in each settings folder' };
+      return { ...step, state: 'refused', why: `these settings moved since connect, or are a copy of connected ones. Keep ${folderVariable[id]} as it is now. Run disconnect, then connect again in each settings folder` };
     }
-    const wanted = withPelote(clean, home, id, step.folder, showQuestions);
+    const wanted = file.with(clean, home, id, step.folder, showQuestions);
     const same = isDeepStrictEqual(data, wanted);
     const kept = record ? record.texts === true : mentions(text) ? /[0-9a-f]{12} text"/.test(text) : showQuestions;
     step.switched = kept !== showQuestions;
     step.off = data.disableAllHooks === true;
     if (same && record && !step.switched) return { ...step, state: 'already' };
-    step.after = Buffer.from(format(wanted, text));
+    step.after = file.write(wanted, text);
     // Entries left by a lost Pelote folder are not part of the original.
     // What an earlier connect kept is the original, as long as nobody changed the file since.
     step.made = record?.made ?? false;
     if (record?.original !== undefined && digest(step.before) === record.written) {
       step.original = record.original === null ? null : Buffer.from(record.original, 'base64');
-    } else step.original = isDeepStrictEqual(data, clean) ? step.before : Buffer.from(format(clean, text));
+    } else step.original = isDeepStrictEqual(data, clean) ? step.before : file.write(clean, text);
     return { ...step, state: 'add', again: !isDeepStrictEqual(data, clean) };
   } catch {
-    return { ...step, state: 'refused', why: 'this file is not plain JSON that Pelote can edit safely. Nothing was changed' };
+    return { ...step, state: 'refused', why: id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely. Nothing was changed` };
   }
 }
 
@@ -199,17 +298,19 @@ export const planAll = ({ home = peloteHome(), showQuestions = false, only = [] 
 export function stillThere({ id, file }, home = peloteHome()) {
   try {
     const target = canonical(file), row = connections(home).find(row => row.id === id && row.file === target);
-    return Boolean(row) && countHooks(JSON.parse(readFileSync(target, 'utf8')), home, id, row.folder) > 0;
+    return Boolean(row) && countHooks(hooksIn(id, readFileSync(target, 'utf8')), home, id, row.folder) > 0;
   } catch { return false; }
 }
+export const whatFile = id => formats[id].what;
+export const givesNoText = id => clients[id].silent === true;
 export const eventsOf = id => Object.keys(clients[id].events);
 
 // Only what Pelote wrote is replaced or removed. The folder may hold other things.
 const written = {
   'hook.sh': text => text.startsWith('#!/bin/sh\n# Written by "pelote connect".'),
-  'receive.mjs': text => text.startsWith('// Started by hook.sh when Claude Code or Codex reports an event.')
+  'receive.mjs': text => text.startsWith('// Started by hook.sh when Claude Code')
 };
-const waitName = /^(claude|codex)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
+const waitName = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
 export const strangers = (home = peloteHome()) => Object.keys(written).map(name => join(home, name))
   .filter(file => { const data = read(file); return data !== null && !written[basename(file)](data.toString('utf8')); });
 
@@ -222,7 +323,7 @@ export function installReceiver(home = peloteHome()) {
   // A copy, so that Pelote's own folder can move.
   save(join(home, 'receive.mjs'), readFileSync(new URL('./receive.mjs', import.meta.url)), 0o600);
   save(hookFile(home), `#!/bin/sh
-# Written by "pelote connect". Usage: hook.sh claude|codex open|close settings-folder [text], with the event on standard input.
+# Written by "pelote connect". Usage: hook.sh claude|codex|vibe|opencode open|close settings-folder [text], with the event on standard input.
 # It never blocks the client: no output, always exit 0, and the work goes on in the background.
 # "close" does nothing while no wait is open and none has been left for a day. The marker file keeps the time and the order of the events.
 LC_ALL=C; export LC_ALL  # Bytes: much quicker on a large event.
@@ -280,7 +381,8 @@ function forgetRecord(home, id, folder) {
   waitsOf(home, id, folder, remove);
 }
 
-export function apply(step, { home = peloteHome(), showQuestions = false } = {}) {
+export function apply(step, { home = peloteHome() } = {}) {
+  const showQuestions = step.texts;
   unchanged(step.target, step.before);
   const dir = dirname(step.target);
   const made = mkdirSync(dir, { recursive: true, mode: 0o700 }) !== undefined || step.made;
@@ -288,7 +390,7 @@ export function apply(step, { home = peloteHome(), showQuestions = false } = {})
   const file = recordFile(home, step.id, step.folder);
   const earlier = read(file);
   // The original is safe on disk before the settings change.
-  save(file, JSON.stringify({ id: step.id, file: step.target, asked: step.file, made, texts: showQuestions, hooks: countHooks(JSON.parse(step.after), home, step.id, step.folder),
+  save(file, JSON.stringify({ id: step.id, file: step.target, asked: step.file, made, texts: showQuestions, hooks: countHooks(hooksIn(step.id, step.after.toString('utf8')), home, step.id, step.folder),
     original: step.original?.toString('base64') ?? null, written: digest(step.after) }), 0o600);
   try { save(step.target, step.after, mode, step.before); } catch (error) {
     // Another connect wrote the very same settings meanwhile: its note must stay.
@@ -330,12 +432,13 @@ export function mute({ id, mute: folders }, home = peloteHome()) {
 
 // Takes Pelote out of one file. "record" is what connect noted, when it is still there.
 // In doubt it changes nothing and says so: the record, which holds the earlier settings, then stays.
-function clean(file, record, home) {
+function clean(id, file, record, home) {
+  const format = formats[id];
   try {
     sweep(file);
     const now = read(file);
     if (now === null) return record ? 'lost' : 'untouched';
-    const back = record?.original ? Buffer.from(record.original, 'base64') : null;
+    const back = typeof record?.original === 'string' ? Buffer.from(record.original, 'base64') : null;
     if (back?.equals(now)) return 'untouched';
     if (statSync(file).nlink > 1 && mentions(now.toString('utf8'))) return 'linked';
     const mode = statSync(file).mode & 0o777;
@@ -346,13 +449,14 @@ function clean(file, record, home) {
     }
     const text = now.toString('utf8');
     if (!record && !mentions(text)) return 'untouched';
-    const data = parseSettings(now);  // An empty or half-written file is not a file without Pelote.
+    const data = format.read(now);  // An empty or half-written file is not a file without Pelote.
     if (!mentions(text)) return 'untouched';
-    const rest = withoutPelote(data, home), other = otherHome(rest, home);
+    const rest = format.without(data, home), other = otherHome(format.view(rest), home);
     if (other && isDeepStrictEqual(rest, data)) return 'untouched';
-    const next = format(rest, text);
-    if (!other && mentions(next)) return 'failed';
-    save(file, next, mode, now);
+    const next = format.write(rest, text);
+    if (!other && next && mentions(next.toString('utf8'))) return 'failed';
+    if (next) save(file, next, mode, now);
+    else { unchanged(file, now); remove(file); if (record?.made) removeEmpty(dirname(file)); }
     return 'cleaned';
   } catch (error) {
     if (error instanceof Changed) return 'changed';
@@ -369,7 +473,7 @@ export function tidy(home = peloteHome()) {
   removeEmpty(waits);
   const foreign = strangers(home);
   for (const name of Object.keys(written)) if (!foreign.includes(join(home, name))) remove(join(home, name));
-  for (const name of readdirSync(home)) if (/^heard-(claude|codex)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
+  for (const name of readdirSync(home)) if (/^heard-(claude|codex|vibe|opencode)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
   // The folder behind a link was chosen by the user, and the link would lead nowhere without it.
   if (!lstatSync(askedHome(), { throwIfNoEntry: false })?.isSymbolicLink()) removeEmpty(home);
 }
@@ -388,7 +492,7 @@ export function disconnect(home = peloteHome()) {
     let file = follow(record.file);
     // Settings that moved still name the folder they came from. Any others belong to another profile.
     if (!existsSync(file) && !done.has(current[id]) && names(current[id], folder)) done.add(file = current[id]);
-    const result = { name: clientNames[id], file, state: clean(file, record, home) };
+    const result = { id, name: clientNames[id], file, state: clean(id, file, record, home) };
     if (['restored', 'cleaned', 'untouched', 'lost'].includes(result.state)) {
       try {
         if (result.state === 'lost' && record.original) {
@@ -411,12 +515,12 @@ export function disconnect(home = peloteHome()) {
   });
   for (const [id, file] of Object.entries(current)) {
     if (done.has(file)) continue;
-    const state = clean(file, undefined, home);
-    if (state !== 'untouched') results.push({ name: clientNames[id], file, state });
+    const state = clean(id, file, undefined, home);
+    if (state !== 'untouched') results.push({ id, name: clientNames[id], file, state });
   }
   results.push(...reportsElsewhere(home));
   // A record that cannot be read may hold the only copy of the earlier settings.
-  for (const { id, name } of damaged(home)) results.push({ name: clientNames[id], file: join(home, name), state: 'damaged' });
+  for (const { id, name } of damaged(home)) results.push({ id, name: clientNames[id], file: join(home, name), state: 'damaged' });
   if (!results.some(result => result.left)) try { tidy(home); } catch { for (const result of results) result.left = true; }
   return results;
 }

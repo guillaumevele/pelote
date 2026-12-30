@@ -1,0 +1,256 @@
+// Mistral Vibe and OpenCode: another file format, other events, the same promises.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { liveSnapshot } from './live.mjs';
+import { world } from './world.fixture.mjs';
+
+const both = { claude: null, codex: null, vibe: 'vibe 3.2.9', opencode: '1.16.2' };
+const text = file => readFileSync(file, 'utf8');
+const next = w => w.live().projects.map(p => p.next);
+const put = (file, data) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); };
+const notes = w => readdirSync(join(w.state, 'waits')).map(name => text(join(w.state, 'waits', name))).join('\n');
+
+// Runs the entries of hooks.toml like Vibe does.
+function vibe(w, type, extra = {}, wait = true) {
+  let ran = 0;
+  for (const entry of text(w.file('vibe')).split('[[hooks]]').slice(1)) {
+    const get = key => { const value = entry.match(new RegExp(`^${key} = (".*")$`, 'm'))?.[1]; return value && JSON.parse(value); };
+    if (get('type') !== type || !get('command').includes('hook.sh')) continue;
+    const match = get('match');
+    if (match && !new RegExp(`^(?:${match.replace(/^re:/, '')})$`).test(extra.notification_type)) continue;
+    ran++;
+    const out = spawnSync('/bin/sh', ['-c', get('command')], { env: w.env, encoding: 'utf8',
+      input: JSON.stringify({ session_id: 'v1', transcript_path: '/tmp/x', cwd: join(w.project, 'src'), parent_session_id: null, hook_event_name: type, ...extra }) });
+    assert.deepEqual([out.status, out.stdout, out.stderr], [0, '', '']);
+  }
+  if (wait) w.settle();
+  return ran;
+}
+const approval = tool_name => ({ notification_type: 'approval_requested', message: 'secret words', tool_name });
+
+// Loads the plugin that connect wrote, and gives it events like OpenCode does.
+async function opencode(w) {
+  const { Pelote } = await import(pathToFileURL(w.file('opencode')).href + '?' + Math.random());
+  const hooks = await Pelote({ directory: join(w.project, 'src') });
+  return async (type, properties) => {
+    assert.equal(hooks.event({ event: { type, properties } }), undefined);  // Never something to wait for.
+    await new Promise(done => setTimeout(done, 700));
+    w.settle();
+  };
+}
+
+test('connect and disconnect leave the files of Vibe and OpenCode as they were', t => {
+  for (const before of [undefined, "", '# mine\n[[hooks]]\nname = "lint"\ntype = "pre_tool"\ncommand = "lint"\n', '[[hooks]]\nname = "é"\ntype = "post_agent"\ncommand = \'say done\'']) {
+    const w = world(t, both);
+    if (before !== undefined) put(w.file('vibe'), before);
+    const { status, stdout } = w.run('connect', '--yes');
+    assert.equal(status, 0, stdout);
+    assert.match(stdout, /Mistral Vibe: connected\.\nOpenCode: connected\./);
+    if (before) assert.ok(text(w.file('vibe')).startsWith(before));
+    assert.ok(existsSync(w.file('opencode')));
+    assert.match(w.run('connect', '--yes').stdout, /Mistral Vibe: already connected\.\nOpenCode: already connected\./);
+    assert.match(w.run('waiting').stdout, /Connected: Mistral Vibe \(~\/\.vibe\)|Mistral Vibe has not reported since connect/);
+    const gone = w.run('disconnect');
+    assert.equal(gone.status, 0, gone.stdout);
+    assert.match(gone.stdout, /^Mistral Vibe: settings back as they were[^]*^OpenCode: settings back as they were/m);
+    if (before === undefined) assert.ok(!existsSync(w.file('vibe')));
+    else assert.equal(text(w.file('vibe')), before);
+    assert.ok(!existsSync(w.file('opencode')));
+    assert.ok(!existsSync(w.state));
+  }
+});
+
+test('what someone added to hooks.toml after connect stays', t => { for (const again of [false, true]) {
+  const w = world(t, both);
+  put(w.file('vibe'), '# mine\n');
+  w.run('connect', '--yes', '--vibe');
+  assert.ok(!existsSync(w.file('opencode')));
+  const own = '\n[[hooks]]\nname = "own"\ntype = "pre_tool"\ncommand = "own"\n';
+  const lines = text(w.file('vibe')).split('\n');
+  // In the middle of what Pelote wrote, and at the end.
+  const middle = lines.indexOf('[[hooks]]', lines.indexOf('[[hooks]]') + 1);
+  writeFileSync(w.file('vibe'), [...lines.slice(0, middle), '[[hooks]]', 'name = "middle"', 'type = "pre_tool"', 'command = "middle"', '', ...lines.slice(middle)].join('\n') + own);
+  if (again) assert.match(w.run('connect', '--yes', '--vibe').stdout, /will update/);
+  const { status, stdout } = w.run('disconnect');
+  assert.equal(status, 0, stdout);
+  assert.match(stdout, again ? /back as they were/ : /Pelote removed, everything else kept/);
+  assert.doesNotMatch(text(w.file('vibe')), /pelote|hook\.sh/i);
+  assert.match(text(w.file('vibe')), /^# mine\n[^]*name = "middle"\ntype = "pre_tool"\ncommand = "middle"\n[^]*name = "own"/);
+} });
+
+test('connect refuses a file that it cannot extend safely', t => {
+  for (const before of ['hooks = []\n', 'hooks = [{ name = "a", type = "pre_tool", command = "b" }]\n', '[hooks]\na = 1\n', '"hooks" = []\n', Buffer.from([0x23, 0xff, 0x0a])]) {
+    const w = world(t, { ...both, opencode: null });
+    put(w.file('vibe'), before);
+    const { status, stdout } = w.run('connect', '--yes');
+    assert.equal(status, 1);
+    assert.match(stdout, /Mistral Vibe: not connected, .*Nothing was changed/);
+    assert.deepEqual(readFileSync(w.file('vibe')), Buffer.from(before));
+  }
+  const w = world(t, { ...both, vibe: null });
+  put(w.file('opencode'), 'export const Mine = 1;\n');
+  assert.match(w.run('connect', '--yes').stdout, /OpenCode: not connected, .*not written by Pelote/);
+  assert.equal(text(w.file('opencode')), 'export const Mine = 1;\n');
+  assert.match(w.run('disconnect').stdout, /Pelote was not connected/);
+  assert.equal(text(w.file('opencode')), 'export const Mine = 1;\n');
+});
+
+test('an old version is refused, and a missing tool is one short line', t => {
+  const w = world(t, { claude: null, codex: null, vibe: 'vibe 3.1.0', opencode: '1.15.9' });
+  const { stdout } = w.run('connect', '--yes');
+  assert.match(stdout, /Mistral Vibe: not connected, version 3\.1\.0 is too old, 3\.2\.9 or later is needed/);
+  assert.match(stdout, /OpenCode: not connected, version 1\.15\.9 is too old, 1\.16\.2 or later is needed/);
+  assert.match(stdout, /^Not on your PATH: Claude Code \(`claude`\), Codex \(`codex`\)\./m);
+  // Vibe and OpenCode are named as not connected only where they were used.
+  const one = world(t, { codex: null });
+  one.run('connect', '--yes');
+  assert.match(one.run('waiting').stdout, /Not connected: Codex\. If you use it,/);
+  mkdirSync(join(one.root, '.vibe'));
+  assert.match(one.run('waiting').stdout, /Not connected: Codex, Mistral Vibe\. If you use one,/);
+});
+
+test('a wait of Vibe opens, and ends at the next step of the agent', t => {
+  const w = world(t, { ...both, opencode: null });
+  w.run('connect', '--yes');
+  const line = 'Approve or refuse an action in Mistral Vibe. If you did, it may still be running.';
+  assert.equal(vibe(w, 'session_start'), 1);
+  assert.match(w.run('waiting').stdout, /Nothing reported\. Last heard: Mistral Vibe just now/);
+  for (const end of ['pre_llm', 'pre_agent', 'post_agent', 'session_end']) {
+    vibe(w, 'notification', approval('file_system.bash'));
+    assert.deepEqual(next(w), [line], end);
+    vibe(w, 'pre_llm', { session_id: 'other' });
+    assert.deepEqual(next(w), [line], end);
+    vibe(w, end);
+    assert.deepEqual(next(w), [], end);
+  }
+  vibe(w, 'notification', { notification_type: 'question_asked', message: 'secret words' });
+  assert.deepEqual(next(w), ['Answer a question in Mistral Vibe.']);
+  // Vibe asks one thing at a time: a new request means that the one before was answered.
+  vibe(w, 'notification', approval('file_system.bash'));
+  assert.deepEqual(next(w), [line]);
+  assert.doesNotMatch(notes(w), /secret|bash/);
+  // The end of a turn is not a question. A finished tool is not an answer: another request may be open.
+  vibe(w, 'pre_llm');
+  assert.equal(vibe(w, 'notification', { notification_type: 'agent_turn_completed' }), 0);
+  assert.equal(vibe(w, 'post_tool', { tool_name: 'file_system.bash' }), 0);
+});
+
+test('a wait of OpenCode ends with the answer to that very request', async t => {
+  const w = world(t, { ...both, vibe: null });
+  w.run('connect', '--yes');
+  assert.match(w.run('waiting').stdout, /OpenCode has not reported since connect/);
+  const send = await opencode(w);
+  await send('session.created', { info: { id: 'o1' } });
+  assert.match(w.run('waiting').stdout, /Nothing reported\. Last heard: OpenCode just now/);
+  const line = 'Approve or refuse an action in OpenCode.';
+  await send('permission.asked', { id: 'p1', sessionID: 'o1', permission: 'bash', patterns: ['secret words'], metadata: { command: 'secret words' } });
+  await send('permission.asked', { id: 'p2', sessionID: 'o1', permission: 'edit' });
+  assert.deepEqual(next(w), [line + ' (2 times)']);
+  await send('permission.replied', { sessionID: 'o1', requestID: 'p1', reply: 'once' });
+  assert.deepEqual(next(w), [line]);
+  await send('permission.replied', { sessionID: 'o1', requestID: 'p2', reply: 'reject' });
+  assert.deepEqual(next(w), []);
+  for (const end of ['question.replied', 'question.rejected']) {
+    await send('question.asked', { id: 'q1', sessionID: 'o1', questions: [{ question: 'secret words' }] });
+    assert.deepEqual(next(w), ['Answer a question in OpenCode.']);
+    assert.doesNotMatch(notes(w), /secret/);
+    await send(end, { sessionID: 'o1', requestID: 'q1' });
+    assert.deepEqual(next(w), []);
+  }
+  await send('question.asked', { id: 'q2', sessionID: 'o1', questions: [] });
+  await send('session.idle', { sessionID: 'other' });
+  assert.equal(next(w).length, 1);
+  await send('session.idle', { sessionID: 'o1' });
+  assert.deepEqual(next(w), []);
+  // An event of an unknown shape never reaches OpenCode as an error.
+  await send('permission.asked', undefined);
+  await send('question.asked', { id: 'q3', sessionID: 'o1' });
+});
+
+test('the text of a question is kept for OpenCode only when asked, and never for Vibe', async t => {
+  const w = world(t, both);
+  const { stdout } = w.run('connect', '--yes', '--show-questions');
+  assert.match(stdout, /Mistral Vibe does not give the text of its questions/);
+  assert.match(w.run('connect', '--yes', '--show-questions').stdout, /Mistral Vibe: already connected\.\nOpenCode: already connected\./);
+  assert.doesNotMatch(text(w.file('vibe')), / text"/);
+  await (await opencode(w))('question.asked', { id: 'q1', sessionID: 'o1', questions: [{ question: 'Blue or green?', options: ['secret'] }] });
+  assert.deepEqual(next(w), ['Answer in OpenCode: Blue or green?']);
+  assert.doesNotMatch(notes(w), /secret/);
+  w.run('connect', '--yes');
+  assert.doesNotMatch(text(w.file('opencode')), / text"/);
+  assert.deepEqual(next(w), ['Answer a question in OpenCode.']);
+});
+
+test('a call to Pelote itself is known by the name of its tool', async t => {
+  const w = world(t, both);
+  w.run('connect', '--yes');
+  const marked = () => notes(w).match(/"pelote":"[0-9a-f]{12}"/g)?.length ?? 0;
+  vibe(w, 'notification', approval('pelote_pelote_usage'));
+  assert.equal(marked(), 1);
+  vibe(w, 'pre_llm');
+  vibe(w, 'notification', approval('file_system.bash'));
+  assert.equal(marked(), 0);
+  await (await opencode(w))('permission.asked', { id: 'p1', sessionID: 'o1', permission: 'pelote_pelote_usage' });
+  assert.equal(marked(), 1);
+  // Found again from the name alone, whatever the arguments.
+  for (const name of readdirSync(join(w.state, 'waits'))) {
+    const file = join(w.state, 'waits', name), row = JSON.parse(text(file));
+    writeFileSync(file, JSON.stringify({ ...row, pid: process.ppid, started: null, process: '' }));
+  }
+  assert.equal(liveSnapshot(w.state, { tool: 'pelote_usage', input: { provider: 'x' } }).projects.flatMap(p => p.agents).length, 1);
+  assert.equal(liveSnapshot(w.state, { tool: 'pelote_list_tasks', input: {} }).projects.flatMap(p => p.agents).length, 2);
+});
+
+test('hooks that were taken out, moved, or a file with two names are said', t => {
+  const w = world(t, both);
+  put(w.file('vibe'), '# mine\n');
+  w.run('connect', '--yes');
+  const [v, o] = [text(w.file('vibe')), text(w.file('opencode'))];
+  writeFileSync(w.file('vibe'), '# mine\n');
+  writeFileSync(w.file('opencode'), '// empty\n');
+  assert.match(w.run('waiting').stdout, /Mistral Vibe no longer has the Pelote hooks[^]*connect --vibe[^]*OpenCode no longer has the Pelote hooks[^]*connect --opencode/);
+  writeFileSync(w.file('vibe'), v.slice(0, v.lastIndexOf('[[hooks]]')));
+  assert.match(w.run('waiting').stdout, /Some Pelote hooks are missing from the settings of Mistral Vibe/);
+  writeFileSync(w.file('vibe'), v);
+  writeFileSync(w.file('opencode'), o);
+  linkSync(w.file('vibe'), join(w.root, 'second'));
+  assert.match(w.run('waiting').stdout, /has not reported since connect/);
+  const { stdout, status } = w.run('disconnect');
+  assert.equal(status, 1);
+  assert.match(stdout, /Mistral Vibe: nothing was changed, because this file has a second name/);
+  assert.ok(readdirSync(w.state).some(name => /^before-vibe-.*\.toml$/.test(name)));
+  assert.ok(!existsSync(w.file('opencode')));
+});
+
+test('another settings folder is named by the variable of its own tool', t => {
+  const w = world(t, both);
+  Object.assign(w.env, { VIBE_HOME: join(w.root, 'v2'), OPENCODE_CONFIG_DIR: join(w.root, 'o2') });
+  assert.equal(w.run('connect', '--yes').status, 0);
+  const files = [join(w.root, 'v2', 'hooks.toml'), join(w.root, 'o2', 'plugins', 'pelote.js')];
+  for (const file of files) assert.ok(existsSync(file), file);
+  delete w.env.VIBE_HOME; delete w.env.OPENCODE_CONFIG_DIR;
+  for (const file of files) writeFileSync(file, '');
+  assert.match(w.run('waiting').stdout, /VIBE_HOME='[^\n]*v2' [^\n]*--vibe[^]*OPENCODE_CONFIG_DIR='[^\n]*o2' [^\n]*--opencode/);
+});
+
+test('a lost Pelote folder does not keep its hooks', t => {
+  const w = world(t, both);
+  put(w.file('vibe'), '# mine\n');
+  w.run('connect', '--yes');
+  spawnSync('/bin/rm', ['-r', w.state]);
+  const again = w.run('connect', '--yes');
+  assert.equal(again.status, 0, again.stdout);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(text(w.file('vibe')), '# mine\n');
+  assert.ok(!existsSync(w.file('opencode')));
+  // Without its note, disconnect still finds what Pelote wrote.
+  w.run('connect', '--yes');
+  spawnSync('/bin/rm', ['-r', w.state]);
+  assert.match(w.run('disconnect').stdout, /Mistral Vibe: Pelote removed[^]*OpenCode: Pelote removed/);
+  assert.equal(text(w.file('vibe')), '# mine\n');
+  assert.ok(!existsSync(w.file('opencode')));
+});
