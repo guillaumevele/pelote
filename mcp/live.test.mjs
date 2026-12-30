@@ -867,3 +867,48 @@ test('two calls that differ only by an argument named description are two waits'
   w.fire('claude', 'PostToolUse', make('one'));
   assert.equal(w.run('waiting', '--short').stdout.trim(), '1 approval');
 });
+
+test('an approved patch leaves the list, however the model wrapped it', t => {
+  const w = world(t, { claude: null });
+  w.run('connect', '--yes');
+  // As a real Codex sends them: trimmed in the request, as the model wrote it at the end.
+  const body = (file, line) => `*** Begin Patch\n*** Add File: ${file}\n+${line}\n*** End Patch`;
+  const patch = command => ({ tool_name: 'apply_patch', tool_input: { command } });
+  const short = () => w.run('waiting', '--short').stdout.trim();
+  const one = body('a.txt', 'one  '), two = body('a.txt', 'one');
+  for (const wrap of [x => x, x => x + '\n', x => `\n  ${x}  \n\n`, x => `<<'EOF'\n${x}\nEOF\n`]) {
+    w.fire('codex', 'PermissionRequest', patch(one));
+    w.fire('codex', 'PermissionRequest', patch(two));
+    assert.equal(short(), '2 approvals');
+    w.fire('codex', 'PostToolUse', patch(wrap(one)));
+    assert.equal(short(), '1 approval');
+    w.fire('codex', 'PostToolUse', patch(wrap(two)));
+    assert.equal(short(), '');
+  }
+});
+
+test('settings in use that were never connected are said, beside others that are', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  for (const client of ['claude', 'codex']) w.fire(client, 'Stop');
+  assert.doesNotMatch(w.run('waiting').stdout, /not to the ones/);
+  const pro = join(w.root, 'pro');
+  w.env.CODEX_HOME = pro;
+  assert.doesNotMatch(w.run('waiting').stdout, /not to the ones/);  // Codex never ran there.
+  mkdirSync(pro);
+  const line = /Pelote listens to other settings of Codex, not to the ones in use here: /;
+  assert.match(w.run('waiting').stdout, line);
+  assert.match(w.run('waiting').stdout, /pro\. Run: node .* connect/);
+  assert.doesNotMatch(w.run('waiting').stdout, /Claude Code, not to the ones/);
+  assert.equal(w.run('waiting', '--short').stdout, '');  // It speaks of connected settings only.
+  const client = new Client({ name: 'test-profile', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs')], env: w.env }));
+  try {
+    const { notes } = (await client.callTool({ name: 'pelote_list_projects', arguments: {} })).structuredContent;
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /other settings of Codex, not to the ones in use here/);
+    assert.equal(notes[0].includes(w.root), false);
+  } finally { await client.close(); }
+  assert.equal(w.run('connect', '--yes').status, 0);
+  assert.doesNotMatch(w.run('waiting').stdout, /not to the ones/);
+});

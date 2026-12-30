@@ -4,8 +4,8 @@ import './needs-node.mjs';
 import { existsSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, strangers, tidy } from './connect.mjs';
-import { connections, describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
+import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, stillThere, strangers, tidy } from './connect.mjs';
+import { connections, describe, isConnected, lastHeard, liveSource, neverConnected, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients, unheard } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -67,6 +67,7 @@ function screen(rows) {
   }
   for (const line of silentClients({ paths: true })) lines.push(paint('90', line));
   for (const row of reportsElsewhere()) lines.push(away(row));
+  for (const { name, folder } of neverConnected()) lines.push(`${unheard(name)}: ${folder}. Run: ${me} connect`);
   return lines.join('\n').trimEnd();
 }
 
@@ -77,11 +78,12 @@ async function connect(options) {
     return 1;
   }
   const steps = planAll(options);
+  const kept = step => stillThere(step) ? ' The hooks from an earlier connect are still there.' : '';
   const off = step => step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : '';
   for (const step of steps) {
     if (step.state === 'missing') console.log(`${step.name}: no \`${step.id}\` command on your PATH.`);
     if (step.state === 'already') console.log(`${step.name}: already connected.` + off(step));
-    if (step.state === 'refused') console.log(`${step.name}: not connected, ${step.why}.\n  ${step.file}`);
+    if (step.state === 'refused') console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${step.why}.${kept(step)}\n  ${step.file}`);
     if (step.state === 'add') console.log(`${step.name}: will ${step.again ? 'update' : 'add'} ${eventsOf(step.id).length} hooks ${step.again ? 'in' : 'to'} ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
       off(step));
   }
@@ -131,7 +133,7 @@ async function connect(options) {
   for (const step of todo) {
     try { const gone = apply(step, options); done.push(step.id); console.log(`${step.name}: connected.`); erased(step, gone); } catch (error) {
       failed++;
-      console.log(`${step.name}: not connected, ${['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'this file cannot be written' : error.message}. Run connect again.\n  ${step.file}`);
+      console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'this file cannot be written' : error.message}.${kept(step)} Run connect again.\n  ${step.file}`);
     }
   }
   if (!done.length && !already) { tidy(); return 1; }

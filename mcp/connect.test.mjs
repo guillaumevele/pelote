@@ -857,3 +857,23 @@ test('following the advice for a copy of connected settings connects both', t =>
   }
   assert.match(w.run('waiting').stdout, /^Nothing reported/);
 });
+
+test('a connection that cannot be updated is not called missing', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  linkSync(w.file('claude'), join(w.root, 'copy'));
+  const { status, stdout } = w.run('connect', '--yes', '--show-questions');
+  assert.equal(status, 1);
+  assert.match(stdout, /^Claude Code: not updated, this file has a second name.*The hooks from an earlier connect are still there\./);
+  assert.doesNotMatch(stdout, /not connected/);
+});
+
+test('the hooks never depend on a folder that fnm makes for one terminal', t => {
+  const w = world(t, { codex: null });
+  const session = join(w.root, 'fnm_multishells', '123_456', 'bin');
+  mkdirSync(session, { recursive: true });
+  symlinkSync(process.execPath, join(session, 'node'));
+  w.env.PATH = session + ':' + w.env.PATH;
+  w.run('connect', '--yes');
+  assert.doesNotMatch(readFileSync(join(w.state, 'hook.sh'), 'utf8'), /fnm_multishells/);
+});

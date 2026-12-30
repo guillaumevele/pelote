@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { inspectClients, verify } from './diagnostic.mjs';
+import { world } from './world.fixture.mjs';
 
 const script = join(import.meta.dirname, 'server.mjs');
 const launch = { command: 'node', args: [script] };
@@ -93,3 +94,11 @@ test('isolated macOS home, dedicated MCP settings and failures without private o
     bins.gemini = script;
     assert.ok(states().every(c => c.state === 'unknown'));
   });
+
+test('the server added through a linked folder is the same server', t => {
+  const link = join(world(t).root, 'mcp');
+  symlinkSync(import.meta.dirname, link);
+  const [codex] = inspectClients({ bins: { codex: 'codex' },
+    codexList: () => JSON.stringify([{ name: 'pelote', transport: { command: 'node', args: [join(link, 'server.mjs')] } }]) });
+  assert.deepEqual(codex, { id: 'codex', state: 'configured' });
+});

@@ -77,6 +77,22 @@ export function reportsElsewhere(home = peloteHome()) {
   });
 }
 
+// The settings in use exist but were never connected, while others of the same client are: their silence proves nothing.
+export function neverConnected(home = peloteHome()) {
+  const all = records(home);
+  return Object.entries(clientNames).flatMap(([id, name]) => {
+    const file = settingsFile(id), rows = all.filter(row => row.id === id);
+    if (!rows.length || rows.some(row => row.damaged) || !existsSync(dirname(file))) return [];
+    try { if (rows.some(row => row.asked === file || row.file === canonical(file))) return []; } catch { return []; }
+    try {
+      const data = JSON.parse(readFileSync(file, 'utf8'));
+      if (otherHome(data, home) || countHooks(data, home, id, '')) return [];  // Said elsewhere, or a copy that reports.
+    } catch { /* absent, or not plain JSON: not connected either */ }
+    return [{ name, folder: dirname(file) }];
+  });
+}
+export const unheard = name => `Pelote listens to other settings of ${name}, not to the ones in use here`;
+
 // The hooks that report to this Pelote folder, for these settings. Those of another one do not count.
 export function countHooks(data, home, id, folder) {
   const start = `/bin/sh ${quote(join(home, 'hook.sh'))} ${id} `;
@@ -142,6 +158,7 @@ export function silentClients({ home = peloteHome(), paths = false } = {}) {
   });
   // With paths, the caller gives the command to run there.
   if (all.length && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
+  if (!paths) for (const { name } of neverConnected(home)) lines.push(`${unheard(name)}, so their silence proves nothing.`);
   return [...new Set(lines)];
 }
 

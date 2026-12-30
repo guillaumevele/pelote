@@ -195,6 +195,13 @@ export const planAll = ({ home = peloteHome(), showQuestions = false } = {}) => 
   } catch { /* the address cannot be read */ }
   return step;
 });
+// The hooks of an earlier connect stay when the file cannot be updated.
+export function stillThere({ id, file }, home = peloteHome()) {
+  try {
+    const target = canonical(file), row = connections(home).find(row => row.id === id && row.file === target);
+    return Boolean(row) && countHooks(JSON.parse(readFileSync(target, 'utf8')), home, id, row.folder) > 0;
+  } catch { return false; }
+}
 export const eventsOf = id => Object.keys(clients[id].events);
 
 // Only what Pelote wrote is replaced or removed. The folder may hold other things.
@@ -210,7 +217,8 @@ export function installReceiver(home = peloteHome()) {
   mkdirSync(join(home, 'waits'), { recursive: true, mode: 0o700 });
   // Prefer the name on PATH: the real file moves at each Node.js update.
   const found = onPath('node'), onpath = found && resolve(found);
-  const node = onpath && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
+  // Not the folder that fnm makes for one terminal: it goes away with it.
+  const node = onpath && !onpath.includes('fnm_multishells') && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
   // A copy, so that Pelote's own folder can move.
   save(join(home, 'receive.mjs'), readFileSync(new URL('./receive.mjs', import.meta.url)), 0o600);
   save(hookFile(home), `#!/bin/sh

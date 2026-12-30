@@ -28,6 +28,8 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
   // Elsewhere, and in every tool of an MCP server, "description" is a real argument.
   const { description, ...rest } = input ?? {};
   if (typeof rest.command !== 'string' || String(tool).startsWith('mcp__')) return short(tool + '\n' + JSON.stringify(input ?? {}, sorted));
+  // Codex trims a patch in the request, and gives it at the end as the model wrote it.
+  if (client === 'codex' && tool === 'apply_patch') return short(tool + '\n' + (/\*\*\* Begin Patch[^]*\*\*\* End Patch/.exec(rest.command)?.[0] ?? rest.command.trim()));
   return short(tool + '\n' + (client === 'codex' ? rest.command : JSON.stringify(rest, sorted)));
 }
 

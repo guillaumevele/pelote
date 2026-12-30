@@ -1,10 +1,12 @@
 import { isMain } from './main.mjs';
 import { accessSync, constants, lstatSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const entry = join(import.meta.dirname, 'server.mjs');
+// A relative path depends on the folder of the client: it is never the documented one.
+const isEntry = path => { try { return isAbsolute(path) && realpathSync(path) === realpathSync(entry); } catch { return false; } };
 const ids = ['codex', 'claude', 'vibe', 'gemini'];
 
 export async function verify() {
@@ -73,7 +75,7 @@ function classify(row) {
   const { command, args = [] } = transport;
   if (type !== 'stdio' || !Array.isArray(args)) return 'different';
   const argv = [...(Array.isArray(command) ? command : [command]), ...args];
-  if (argv[1] !== entry || !documented(argv.slice(2))) return 'different';
+  if (!isEntry(argv[1]) || !documented(argv.slice(2))) return 'different';
   if (argv[0] === 'node' || argv[0] === process.execPath) return 'configured';
   return 'different';
 }
