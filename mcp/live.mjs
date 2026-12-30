@@ -200,7 +200,8 @@ const answers = row => row.kind !== 'approval';
 
 // One line for a status bar. Without any project name, and never empty when Pelote cannot be sure.
 export function shortLine(home = peloteHome()) {
-  if (!isConnected(home)) return 'Pelote: not connected';
+  const away = reportsElsewhere(home).map(({ name }) => name + ' reports elsewhere');
+  if (!isConnected(home)) return away.join(', ') || 'Pelote: not connected';
   const rows = readWaits(home);
   const asks = rows.filter(row => !row.quiet);
   const count = (n, one, more) => n ? [`${n} ${n > 1 ? more : one}`] : [];
@@ -209,7 +210,7 @@ export function shortLine(home = peloteHome()) {
     ...count(asks.filter(row => !answers(row)).length, 'approval', 'approvals'),
     ...count(rows.length - asks.length, 'to check', 'to check'),
     ...silentNames(home).map(name => name + ' not heard'),
-    ...reportsElsewhere(home).map(({ name }) => name + ' reports elsewhere')
+    ...away
   ].join(', ');
 }
 
@@ -254,7 +255,7 @@ export function liveSnapshot(home = peloteHome()) {
       status: answer ? 'decision' : asks.length ? 'active' : 'idle',
       // Rows come oldest first: an approval may have been waiting longer than the question.
       phase: asks.length ? `Waiting since ${asks[0].at}` : `No news since ${first.at}`,
-      next: summary(open.length ? open : [first]),
+      next: summary([...open, ...rows.filter(row => row.quiet)]),
       agents: rows.map(row => {
         seen[row.name] = (seen[row.name] ?? 0) + 1;
         return { name: row.name + (seen[row.name] > 1 ? ' ' + seen[row.name] : ''),
@@ -271,6 +272,9 @@ export function liveSource() {
   try { snapshot = isConnected() && liveSnapshot(); } catch {
     throw new NotConnected('Pelote cannot read its notes, so it does not know what is waiting. To see why, the user can run: node pelote.mjs waiting');
   }
-  if (!snapshot) throw new NotConnected();
+  if (!snapshot) {
+    const [there] = reportsElsewhere();
+    throw there ? new NotConnected(`The settings of ${there.name} in use here report to another Pelote folder. The user can run: node pelote.mjs waiting. It gives the command to read that folder.`) : new NotConnected();
+  }
   return snapshot;
 }

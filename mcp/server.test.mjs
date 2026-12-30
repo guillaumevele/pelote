@@ -2,6 +2,7 @@ import { decodeSnapshot } from './contract.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, unlink, symlink } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
@@ -234,4 +235,11 @@ test('two rows with one name are named in the refusal', () => {
   const twice = structuredClone(sample);
   twice.projects[0].agents = [twice.projects[0].agents[0], twice.projects[0].agents[0]];
   assert.throws(() => decodeSnapshot(twice), /projects\.0\.agents: two rows have the same name/);
+});
+
+test('check.mjs accepts the files that the server accepts', async t => {
+  const { file } = await session(t);
+  await writeFile(file, '\uFEFF' + JSON.stringify(sample));
+  const out = execFileSync(process.execPath, [join(import.meta.dirname, 'check.mjs'), file], { encoding: 'utf8' });
+  assert.match(out, /^OK/);
 });

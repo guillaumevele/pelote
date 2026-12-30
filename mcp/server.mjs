@@ -5,7 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { contract, decodeSnapshot, id, projectStatus, repositoryId, taskStatus, text } from './contract.mjs';
 import { fileSource } from './sources.mjs';
-import { isConnected, liveSource, NotConnected, silentClients } from './live.mjs';
+import { isConnected, liveSource, NotConnected, reportsElsewhere, silentClients } from './live.mjs';
 import { providers, readLimits } from './limits.mjs';
 
 const failure = message => ({ isError: true, content: [{ type: 'text', text: message }] });
@@ -147,7 +147,7 @@ if (isMain(import.meta.filename)) {
   const demo = fileSource(new URL('./demo.json', import.meta.url));
   // Without an option, the sample data gives way to your own agents as soon as they are connected.
   const load = option === '--snapshot' ? fileSource(value) : option === '--live' ? liveSource : option === '--demo' ? demo
-    : () => isConnected() ? liveSource() : demo();
+    : () => isConnected() || reportsElsewhere().length ? liveSource() : demo();
   const notes = option === '--live' || !option ? () => silentClients() : undefined;
   const server = createPeloteServer({ load, notes, repository: args[3] });
   await server.connect(new StdioServerTransport());

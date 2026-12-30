@@ -417,6 +417,13 @@ test('leaving several settings folders says that each needs its own connect', t 
   writeFileSync(w.file('claude'), readFileSync(w.file('claude'), 'utf8').replace('{', '{"disableAllHooks":true,'));
   assert.match(w.run('connect', '--yes').stdout, /already connected\.\n {2}Hooks are turned off/);
   assert.match(w.run('disconnect').stdout, /left several settings folders[^\n]*connect once for each/);
+  // Only the folders that Pelote really left count.
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'third');
+  w.run('connect', '--yes');
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'fourth');
+  w.run('connect', '--yes');
+  writeFileSync(w.file('claude'), readFileSync(w.file('claude'), 'utf8') + '// note');
+  assert.doesNotMatch(w.run('disconnect').stdout, /left several settings folders/);
 });
 
 test('three connects at the same instant leave Pelote connected', async t => {
@@ -587,11 +594,13 @@ test('a missing hook is said, and connect puts it back', t => {
 test('settings that report to another Pelote folder are said, with the command to use', t => {
   const w = world(t);
   w.env.PELOTE_HOME = join(w.root, "it's work");
-  w.run('connect', '--yes');
+  assert.match(w.run('connect', '--yes').stdout, /PELOTE_HOME='.*work' node .* waiting/);
   w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'x' } });
   delete w.env.PELOTE_HOME;  // Another terminal.
   const waiting = w.run('waiting').stdout;
   assert.match(waiting, /Claude Code reports to another Pelote folder/);
+  assert.equal(w.run('waiting', '--short').stdout.trim(), 'Claude Code reports elsewhere, Codex reports elsewhere');
+  assert.match(w.run('waiting', '--json').stderr, /report to another Pelote folder\. The user can run: node pelote\.mjs waiting/);
   const { status, stdout } = w.run('disconnect');
   assert.equal(status, 1);
   assert.doesNotMatch(stdout, /was not connected/);

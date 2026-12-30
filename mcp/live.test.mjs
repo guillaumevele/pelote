@@ -277,6 +277,17 @@ test('two projects of the same name are told apart, and one alone keeps its plai
   for (const p of projects) assert.ok(w.run('waiting').stdout.includes(p.name));
 });
 
+test('a wait without news is still named beside one that is open', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', question);
+  const waits = join(w.state, 'waits'), [name] = readdirSync(waits);
+  const old = JSON.parse(readFileSync(join(waits, name), 'utf8'));
+  writeFileSync(join(waits, name), JSON.stringify({ ...old, unsure: true }));
+  w.fire('claude', 'PermissionRequest', { ...command, session_id: 's2' });
+  assert.match(w.live().projects[0].next, /^Approve or refuse an action.*Check Claude Code: it stopped/);
+});
+
 test('two reads of the same file are two waits', t => {
   const w = world(t);
   w.run('connect', '--yes');

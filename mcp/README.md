@@ -68,6 +68,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
 - Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
+- A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.
 - Two identical requests open at the same time in one session count as one.
 - Pelote does not listen to Gemini, Grok and Mistral Vibe yet. They can read it through MCP. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
 - Usage, tasks and machines are empty: hooks do not report them.
@@ -181,7 +182,7 @@ Copy the structure of [demo.json](demo.json) into a file outside this repository
 - A regular UTF-8 file of at most 2,000,000 bytes.
 - Every `pelote.v1` key is required. Extra or duplicate keys are refused. `source` is `demo` or `local`. The date is UTC with milliseconds, such as `2026-03-10T12:15:00.000Z`.
 - Project status: `decision`, `active`, `idle`. Agent status: `active`, `waiting`, `idle`.
-- Project identifiers are unique. Inside a project, the names of agents, providers and machines are unique too.
+- A project identifier uses lower case letters and digits, with single hyphens between them, such as `studio-site`. Project identifiers are unique. Inside a project, the names of agents, providers and machines are unique too.
 - Task status: `todo`, `active`, `blocked`, `done`, `review`, `waiting`, `interrupted`, `stopped`, `answered`, `researching`.
 - Use `null` for an unknown phase, next step, agent task or CPU/GPU value. CPU and GPU go from 0 to 100.
 

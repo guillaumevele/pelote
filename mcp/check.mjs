@@ -2,9 +2,9 @@
 import './needs-node.mjs';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { decodeSnapshot } from './contract.mjs';
+import { fileSource } from './sources.mjs';
 
 const custom = process.argv[2];
 const file = custom ?? join(import.meta.dirname,'demo.json');
@@ -21,12 +21,11 @@ async function call(name, parameters={}) {
   return result.structuredContent;
 }
 try{
-  decodeSnapshot(await readFile(file,'utf8'));
+  const data=decodeSnapshot(await fileSource(file)());
   await client.connect(transport);
   const {tools}=await client.listTools();
   check(tools.length===5 && tools.every(t=>t.annotations?.readOnlyHint===true));
   const {projects}=await call('pelote_list_projects');
-  const data=JSON.parse(await readFile(file,'utf8'));
   check(projects.length===data.projects.length);
   const usage=await call('pelote_usage');
   const tasks=await call('pelote_list_tasks');
