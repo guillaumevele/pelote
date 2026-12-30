@@ -97,7 +97,7 @@ export ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_AUTH_TOKEN=local CL
 # An issue that waits for a decision, as gh exports it, joins the same list.
 issue() { printf '[{"number":12,"title":"Which cover?","state":"%s","stateReason":"%s","labels":[{"name":"needs-decision"}]}]' "$1" "$2" | (cd "$MCP" && node from-issues.mjs studio-site studio/site active --add); }
 issue OPEN ''
-drive '[["Blueorgreen", ["\r"], 2, "shows \"website      Answer a question in Claude Code.\" && shows \"studio/site  Decide: #12 Which cover?\""], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
+drive '[["Blueorgreen", ["\r"], 2, "shows \"website  Answer a question in Claude Code.\" && shows \"studio/site  Decide: #12 Which cover?\""], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
 for _ in $(seq 40); do pelote waiting | grep -q 'in Claude Code' || break; sleep 0.25; done
 if pelote waiting | grep 'in Claude Code'; then exit 1; fi
 shows '#12 Which cover?'

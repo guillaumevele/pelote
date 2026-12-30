@@ -31,7 +31,7 @@ These commands need no package: skip `npm ci` if this is all you want. `connect`
 | Mistral Vibe | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
 | OpenCode | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
 
-If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. The end of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. In `waiting`, the line that starts with "Connected" names the tools and folders: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -71,7 +71,7 @@ node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out. Tw
 
 ```
 Needs your answer
-  website      Answer a question in Claude Code.  4 min ago
+  website  Answer a question in Claude Code.  4 min ago
 
 From your lists
   studio/site  Decide: #12 Which cover for the launch?  imported 2 h ago
@@ -117,7 +117,7 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 | Any of them asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
 | You answer, refuse, interrupt or close the session | The line goes away |
 | A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done` |
-| You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at", until the next `refresh` or change of the file |
+| You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at" or "File dated", until the next `refresh` or change of the file |
 | Claude Code or OpenCode is killed before an answer, OpenCode is closed before an answer, or you interrupt Claude Code while a helper is asking | `idle`, "No news since" |
 | Mistral Vibe is killed before an answer | The line goes away: a part of Vibe that is still running reports the end. If that part is killed too, `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |

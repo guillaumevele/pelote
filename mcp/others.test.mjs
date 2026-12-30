@@ -302,12 +302,18 @@ test('OpenCode connected in two folders reports one request once', async t => {
   assert.ok(existsSync(usual));
   const send = async (type, properties) => { second.event({ event: { type, properties } }); await first(type, properties); };
   await send('permission.asked', { id: 'p1', sessionID: 'o1', permission: 'bash' });
-  assert.equal(readdirSync(join(w.state, 'waits')).length, 2);
+  // Nothing tells when the second plugin has finished: a busy computer may need longer than "send" waits.
+  const until = async done => { for (let i = 0; i < 100 && !done(); i++) await new Promise(again => setTimeout(again, 100)); w.settle(); };
+  const noted = () => readdirSync(join(w.state, 'waits')).filter(name => name.endsWith('.json')).length;
+  await until(() => noted() === 2);
+  assert.equal(noted(), 2);
   assert.match(w.run('waiting', '--short').stdout, /^1 approval/);
   await send('permission.asked', { id: 'p2', sessionID: 'o1', permission: 'bash' });
+  await until(() => noted() === 4);
   assert.match(w.run('waiting', '--short').stdout, /^2 approvals/);
   await send('permission.replied', { sessionID: 'o1', requestID: 'p1' });
   await send('permission.replied', { sessionID: 'o1', requestID: 'p2' });
+  await until(() => noted() === 0);
   assert.deepEqual(next(w), []);
 });
 
@@ -351,4 +357,11 @@ test('a command line of Pelote changed by hand in hooks.toml is refused, never d
     assert.match(left.stdout, /nothing was changed[^]*Take out the entries whose name starts with "pelote-"/);
     assert.equal(text(w.file('vibe')), changed);
   }
+});
+
+test('Pelote entries turned into comments are said to be gone, not to report elsewhere', t => {
+  const w = world(t, { ...both, opencode: null });
+  w.run('connect', '--yes', '--vibe');
+  writeFileSync(w.file('vibe'), text(w.file('vibe')).replace(/^(?=.)/gm, '# '));
+  assert.match(w.run('waiting').stdout, /^Mistral Vibe no longer has the Pelote hooks/);
 });

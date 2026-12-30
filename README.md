@@ -107,10 +107,10 @@ node pelote.mjs waiting   # add --watch to keep it open, and --bell to hear one 
 
 ```
 Needs your answer
-  website      Answer a question in Claude Code.  4 min ago
+  website  Answer a question in Claude Code.  4 min ago
 
 Needs an approval
-  podcast      Approve or refuse an action in Claude Code.  just now
+  podcast  Approve or refuse an action in Claude Code.  just now
   Already approved in Claude Code? The line stays until the command ends.
 
 From your lists

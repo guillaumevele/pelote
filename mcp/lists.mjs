@@ -17,9 +17,13 @@ const unnamed = 'without a name';
 const own = /^[0-9a-f]{12}\.json(\.new)?$/;
 const words = value => typeof value === 'string' && /\S/.test(value);
 
+// Said to the person who adds the file.
+const refuse = why => Object.assign(new Error(why), { why });
+
 // Only what is shown is checked here. check.mjs looks at the whole file, and names the first field to fix.
 function decisions(raw, imported = false) {
   const data = parseJSON(raw);
+  if (data.schema === 'pelote.v1' && data.source === 'demo') throw refuse('its "source" is "demo", for made-up projects. Real decisions say "local"');
   if (data.schema !== 'pelote.v1' || data.source !== 'local' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(data.at) || !Number.isFinite(Date.parse(data.at)) || !Array.isArray(data.projects)) throw new Error();
   const rows = data.projects.flatMap(({ name, status, next, tasks }) => {
     if (!words(name) || !['decision', 'active', 'idle'].includes(status) || next !== null && !words(next) || !Array.isArray(tasks) || !tasks.every(task => words(task?.title))) throw new Error();
@@ -33,7 +37,7 @@ function decisions(raw, imported = false) {
 
 function readFile(file) {
   const stat = statSync(file);
-  if (!stat.isFile() || stat.size > 2_000_000) throw new Error();
+  if (!stat.isFile() || stat.size > 2_000_000) throw refuse('this is not a file, or it is larger than 2 MB');
   return new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
 }
 

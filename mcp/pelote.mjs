@@ -71,8 +71,8 @@ const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
 // Where an imported decision comes from, and how old that is.
 const from = ({ list, imported, project, at }) => imported ? `${list === project ? '' : list + ', '}imported ${ago(at)}` : `${list}, ${ago(at)}`;
 
-function listOf(rows, all = rows, kinds = new Map()) {
-  const width = Math.max(0, ...all.map(r => plain(r.title).length));
+function listOf(rows, kinds = new Map()) {
+  const width = Math.max(0, ...rows.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
     ['Needs your answer', '1;35', r => !r.quiet && !['approval', 'list'].includes(r.kind)],
@@ -102,7 +102,7 @@ function screen(rows, kinds = new Map(), note) {
     return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
   }
   const imported = rows.filter(row => row.kind === 'list'), live = rows.filter(row => row.kind !== 'list');
-  const lines = listOf(live, rows, kinds);
+  const lines = listOf(live, kinds);  // Its own width: a long name in the lists must not make these lines longer.
   // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
   const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
   for (const line of doubts) kinds.set(line, 'warning');
@@ -114,7 +114,7 @@ function screen(rows, kinds = new Map(), note) {
   }
   if (doubts.length) lines.push(...doubts, '');
   const { yes, no, lists } = connected(undefined, true);
-  lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))), ...(note ? [note] : []), '', ...listOf(imported, rows, kinds));
+  lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))), ...(note ? [note] : []), '', ...listOf(imported, kinds));
   const twice = name => lists.filter(list => list.name === name).length > 1;
   if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, address, imported, at, lost }) => `${twice(name) ? address : name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
@@ -236,7 +236,7 @@ else if (command === 'add') {
     const { name, file, count } = addFile(rest[0], peloteHome());
     console.log(plain(`Added: ${name}, ${count === 1 ? '1 decision' : `${count} decisions`} now. Pelote reads this file each time and never changes it.`) + `\n  ${plain(file)}`);
   } catch (error) {
-    console.error(`Nothing was added: ${error.code ? `this file cannot be read, or Pelote cannot write in ${peloteHome()} (${error.code})` : 'this is not a pelote.v1 file with "source": "local". To see why, run check.mjs on it'}.`);
+    console.error(`Nothing was added: ${error.code ? `this file cannot be read, or Pelote cannot write in ${peloteHome()} (${error.code})` : error.why ?? 'this is not a pelote.v1 file with "source": "local". To see why, run check.mjs on it'}.`);
     process.exitCode = 1;
   }
 } else if (command === 'refresh') {

@@ -134,7 +134,7 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
   let found = 0, any = 0;
   try { found = countHooks(data, home, id, folder); any = countHooks(data, home, id, ''); } catch { /* hooks of a shape nobody knows */ }
   if (!found && any) return moved;  // Written for another settings folder.
-  if (!found) return mentions(text) ? `${name} now reports to another Pelote folder${paths ? ` than ${home}` : ''}, so its silence here proves nothing.`
+  if (!found) return Object.values(data?.hooks ?? {}).flat().flatMap(group => group?.hooks ?? []).some(ours) ? `${name} now reports to another Pelote folder${paths ? ` than ${home}` : ''}, so its silence here proves nothing.`
     : `${name} no longer has the Pelote hooks in its settings. Run connect again.`;
   if (found < hooks) return `Some Pelote hooks are missing from the settings of ${name}, so its silence proves nothing. Run connect again.`;
   if (data?.disableAllHooks === true) return `Hooks are turned off in the settings of ${name} (disableAllHooks), so it reports nothing.`;
@@ -182,7 +182,7 @@ export function silentClients({ home = peloteHome(), command } = {}) {
   });
   for (const { name, address, lost } of readLists(home)) if (lost) lines.push(`The list ${name} cannot be read, so its decisions are not shown.` + (paths ? ` Run: ${command({ list: address })}` : ''));
   // With paths, the caller gives the command to run there.
-  if (all.length && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
+  if (isUsed(home) && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
   return [...new Set(lines)];
 }
 
@@ -255,7 +255,7 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   // Two folders of the same name: the start of the identifier tells them apart.
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   return rows.map(row => ({
-    ...row, name: clientNames[row.client] ?? (row.kind === 'list' ? 'Imported list' : 'Report'), title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
+    ...row, name: clientNames[row.client] ?? (row.kind === 'list' ? row.imported ? 'Imported list' : 'Your file' : 'Report'), title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
     // Without a client to look at, an hour of silence is not proof of waiting.
     quiet: row.kind !== 'list' && (row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour))
     // One rule: what waits right now, oldest first, then what was imported, oldest first.
@@ -295,11 +295,12 @@ export function shortLine(home = peloteHome()) {
   return [
     ...count(asks.filter(answers).length, 'answer', 'answers'),
     ...count(asks.filter(row => row.kind === 'approval').length, 'approval', 'approvals'),
-    ...count(asks.filter(row => row.kind === 'list').length, 'imported', 'imported'),
     ...count(rows.length - asks.length, 'to check', 'to check'),
     ...silentNames(home).map(name => name + ' not heard'),
     ...readLists(home).filter(list => list.lost).map(({ name }) => plain(name) + ' not read'),
-    ...away
+    ...away,
+    // Last: a status bar may cut the end.
+    ...count(asks.filter(row => row.kind === 'list').length, 'imported', 'imported')
   ].join(', ') || (isConnected(home) ? '' : 'Pelote: not connected');  // Reports or lists alone: no tool is heard.
 }
 
@@ -356,7 +357,7 @@ function summary(rows) {
   for (const line of rows.map(row => row.kind === 'list' ? sentence(describe(row)) : describe(row))) counts.set(line, (counts.get(line) ?? 0) + 1);
   const lines = [...counts].map(([line, n]) => n > 1 ? `${line} (${n} times)` : line);
   const more = [...counts.values()].slice(5).reduce((sum, n) => sum + n, 0);
-  return lines.slice(0, 5).join(' ') + (more ? ` And ${more} more.` : '') + (rows.some(row => row.kind === 'list') ? ' Imported, so it may be settled since.' : '');
+  return lines.slice(0, 5).join(' ') + (more ? ` And ${more} more.` : '') + (rows.some(row => row.kind === 'list') ? ` ${rows.some(row => row.imported) ? 'Imported' : 'From a file'}, so it may be settled since.` : '');
 }
 
 const slug = name => name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
@@ -376,7 +377,7 @@ export function liveSnapshot(home = peloteHome(), call) {
       name: first.title,
       status: answer ? 'decision' : asks.length ? 'active' : 'idle',
       // Rows come oldest first: an approval may have been waiting longer than the question.
-      phase: first.kind === 'list' ? `Imported at ${first.at}` : asks.length ? `Waiting since ${asks[0].at}` : `No news since ${first.at}`,
+      phase: first.kind === 'list' ? `${first.imported ? 'Imported at' : 'File dated'} ${first.at}` : asks.length ? `Waiting since ${asks[0].at}` : `No news since ${first.at}`,
       next: summary([...open, ...rows.filter(row => row.quiet)]),
       agents: rows.map(row => {
         seen[row.name] = (seen[row.name] ?? 0) + 1;

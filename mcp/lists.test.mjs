@@ -48,7 +48,7 @@ test('agents, reports and imported issues share one list, and each goes when it 
   assert.match(shown, /^Needs your answer\n[^]*(Atlas[^\n]*Claude Code[^\n]*\n[^\n]*letter|letter[^\n]*\n[^\n]*Atlas)[^\n]*\n\nCodex has not reported[^\n]*\n\nConnected: [^\n]*\n\nFrom your lists\n {2}studio\/site {2}Decide: #3 Pick a cover {2}imported just now\n/);
   assert.doesNotMatch(shown, /typo|Old one/);
   assert.match(shown, /Lists: studio\/site \(imported just now\)\./);
-  assert.equal(w.run('waiting', '--short').stdout.trim().split(', ').slice(0, 2).join(), '2 answers,1 imported');
+  assert.equal(w.run('waiting', '--short').stdout, '2 answers, Codex not heard, 1 imported\n');  // A short status bar cuts the end.
 
   const client = new Client({ name: 'test', version: '1' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs')], env: w.env }));
@@ -83,6 +83,10 @@ test('a file is read again each time, and never changed', t => {
   assert.match(shown, /^Not connected: [^\n]*\n\nFrom your lists\n {2}Film {2}Decide: Soften the light\? {2}plan\.json, 2 h ago\n {2}Site {2}Decide: #1 A {2}plan\.json, 2 h ago\n {2}Site {2}Decide: #2 B {2}plan\.json, 2 h ago\n/);
   assert.doesNotMatch(shown, /Calm/);
   assert.equal(readFileSync(file, 'utf8'), plan);
+  // A file is read, not imported: a script and an agent are told so.
+  const film = w.live().projects.find(({ name }) => name === 'Film');
+  assert.match(film.phase, /^File dated \d{4}-/);
+  assert.doesNotMatch(JSON.stringify(film), /[Ii]mported/);
   writeFileSync(file, snapshot([project('Film', { next: 'Which music?' })]));
   assert.match(w.run('waiting').stdout, /^Not connected: [^\n]*\n\nFrom your lists\n {2}Film {2}Decide: Which music\?/);
   // The same file twice is one list.
@@ -105,7 +109,7 @@ test('a list that cannot be read is said, and hides nothing else', t => {
     const shown = w.run('waiting').stdout;
     assert.match(shown, /#3 Pick a cover/);
     assert.match(shown, /The list plan\.json cannot be read, so its decisions are not shown\. Run: .*remove '[^\n]*\/plan\.json'/);
-    assert.match(w.run('waiting', '--short').stdout, /1 imported.*plan\.json not read/);
+    assert.match(w.run('waiting', '--short').stdout, /plan\.json not read, 1 imported$/m);
     assert.match(w.run('waiting', '--json').stderr, /The list plan\.json cannot be read/);
     repair();
     assert.match(w.run('waiting').stdout, /Soften the light/);
@@ -121,6 +125,9 @@ test('what is not a list of real decisions is refused', t => {
     assert.match(stderr, /Nothing was added/);
   }
   assert.equal(w.run('add', join(w.root, 'none')).status, 1);
+  writeFileSync(file, snapshot([], { source: 'demo' }));
+  assert.match(w.run('add', file).stderr, /"source" is "demo"/);
+  assert.match(w.run('add', w.root).stderr, /not a file, or it is larger than 2 MB/);
   assert.equal(w.run('add').status, 2);
   assert.equal(w.run('remove', 'none').status, 1);
   assert.ok(!existsSync(w.state));
@@ -189,6 +196,9 @@ test('when what is live fills the window, the oldest stays and the rest is count
   for (let i = 1; i <= 9; i++) w.run('report', '--waiting', `Question ${i}?`, '--project', 'letter');
   const seen = screen(w, 8, 200);
   assert.match(seen.join('\n'), /^Needs your answer\n[^\n]*Question 1\?[^\n]*\n[^\n]*Question 2\?[^]*Question 5\?[^\n]*\n… more below: 4 waiting, 2 warnings, 30 from your lists$/);
+  // At 80 columns too, a long name in the lists never makes the live lines longer.
+  load(w, tickets, 'studio-with-a-very-long-name/site-with-a-very-long-name');
+  assert.match(screen(w, 21, 80).join('\n'), /Question 9\?  just now\n\n.*has not reported[^]*has not reported[^]*Connected: [^]*\n… more below: \d+ from your lists$/);
   // The last line may take two rows itself: the top never scrolls away.
   const narrow = screen(w, 8, 40);
   assert.equal(narrow[0], 'Needs your answer');
@@ -247,4 +257,12 @@ test('a list is removed by any address that leads to it, and a repository in any
   load(w, [issue(3, 'Pick a cover', needs)]);
   assert.equal(w.run('remove', 'Studio/Site').status, 0);
   assert.ok(!existsSync(join(w.state, 'lists')));
+});
+
+test('with lists alone here, a script is told that the tools report to another Pelote folder', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  w.env.PELOTE_HOME = join(w.root, 'second');
+  load(w, [issue(3, 'Pick a cover', needs)]);
+  assert.match(w.run('waiting', '--json').stderr, /The settings of Claude Code in use here report to another Pelote folder/);
 });
