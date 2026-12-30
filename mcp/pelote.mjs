@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // pelote connect | disconnect | waiting. Needs Node.js only, no package.
 import './needs-node.mjs';
+import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, strangers, tidy } from './connect.mjs';
 import { describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, shortLine, silentClients } from './live.mjs';
 
-// Installed as a command, or run from its folder.
-const me = basename(process.argv[1]) === 'pelote' ? 'pelote' : 'node pelote.mjs';
+// The command that works from where the user is.
+const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
+  : existsSync('pelote.mjs') ? 'node pelote.mjs' : `node ${quote(import.meta.filename)}`;
 
 const usage = `Usage: ${me} <command>
 

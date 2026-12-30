@@ -33,7 +33,7 @@ pelote waiting
 
 If you move this folder, run the first line again. If your system refuses a global install, keep `node pelote.mjs`.
 
-`pelote waiting --watch --bell` rings the bell of your terminal once for each new wait, and shows the count in its title. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
+`pelote waiting --watch --bell` rings the bell of your terminal for a new wait (once if several arrive together), and shows the count in its title. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 
 `pelote waiting --short` prints one line, such as `2 answers, 1 approval`. It has no project name. `1 to check` counts the lines under "No news", and `Codex not heard` means that Pelote cannot be sure. It is empty only when nothing waits and every connected tool was heard. In `~/.tmux.conf`:
 
