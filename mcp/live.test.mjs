@@ -1022,6 +1022,48 @@ function terminal(t, w, name, session = 's1') {
   } };
 }
 
+test('two notifications at the same instant do not wait for each other', async t => {
+  const w = world(t), waits = join(w.state, 'waits');
+  w.run('connect', '--yes', '--claude');
+  w.fire('claude', 'PermissionRequest', command);
+  const [record] = readdirSync(w.state).filter(name => name.startsWith('settings-claude-')), now = Date.now() / 1000;
+  const input = JSON.stringify({ session_id: 's1', cwd: w.project, hook_event_name: 'Notification', notification_type: 'permission_prompt' });
+  // The clock of a disk may move in steps of a few milliseconds.
+  const markers = ['claude-open.aaaaaa', 'claude-open.bbbbbb'];
+  for (const name of markers) { writeFileSync(join(waits, name), 's1'); utimesSync(join(waits, name), now, now); }
+  const start = Date.now();
+  await Promise.all(markers.map(name => new Promise(done => {
+    const child = spawn(process.execPath, [join(w.state, 'receive.mjs'), w.state, 'claude', 'open', name, 'quiet', record.slice(16, 28), String(process.pid)], { env: w.env });
+    child.on('exit', () => { unlinkSync(join(waits, name)); done(); });  // As hook.sh does.
+    child.stdin.end(input);
+  })));
+  assert.ok(Date.now() - start < 15_000, `${Date.now() - start} ms`);
+  assert.equal(readdirSync(waits).length, 1);
+});
+
+test('two questions of Claude Code with the same words and other choices are two waits', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  const ask = (header, ...labels) => ({ question: 'Which color?', header, options: labels.map(label => ({ label, description: 'd' })), multiSelect: false });
+  // As Claude Code 2.1.358 gives them: the questions come back as they were, and the answers beside them.
+  const event = (question, more) => ({ tool_name: 'AskUserQuestion', tool_input: { questions: [question], ...more } });
+  const done = question => event(question, { answers: { 'Which color?': 'Red' }, annotations: {} });
+  const open = () => w.live().projects.flatMap(p => p.agents).filter(({ status }) => status === 'waiting').length;
+  for (const [first, second] of [[ask('Lyon', 'Red', 'Blue'), ask('Nice', 'Red', 'Blue')], [ask('City', 'Red', 'Blue'), ask('City', 'Green', 'Yellow')]]) {
+    w.fire('claude', 'PermissionRequest', event(first));
+    w.fire('claude', 'PermissionRequest', event(second));
+    assert.equal(open(), 2);
+    w.fire('claude', 'PostToolUse', done(first));
+    assert.equal(open(), 1);
+    w.fire('claude', 'PostToolUse', done(second));
+    assert.equal(open(), 0);
+  }
+  // Whatever came back, the end of the group of calls ends both.
+  w.fire('claude', 'PermissionRequest', event(ask('City', 'Red')));
+  w.fire('claude', 'PostToolBatch');
+  assert.equal(open(), 0);
+});
+
 test('one session open in two terminals: neither ends the wait of the other', async t => {
   const ends = { claude: ['UserPromptSubmit', 'PostToolBatch', 'Stop', 'Interrupt', 'SessionEnd'], codex: ['UserPromptSubmit', 'Stop', 'Interrupt', 'SessionEnd'], vibe: ['pre_llm', 'post_agent', 'session_end'] };
   const w = world(t, { vibe: 'vibe 3.2.9' });

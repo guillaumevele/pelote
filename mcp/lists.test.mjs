@@ -116,6 +116,44 @@ test('a list that cannot be read is said, and hides nothing else', t => {
   }
 });
 
+test('a file of the person in the lists folder is never a list of Pelote', t => {
+  // PELOTE_HOME may be a folder of the person: a date and a time look like the name of a note.
+  const w = world(t), folder = join(w.state, 'lists'), file = join(w.root, 'plan.json');
+  writeFileSync(file, snapshot([project('Film', { next: 'Soften the light?' })]));
+  mkdirSync(folder, { recursive: true });
+  const mine = { '202612301555.json': JSON.stringify({ name: 'archive', file, info: 'mine' }), '202612301556.json': JSON.stringify({ name: 'archive', file: '/home/me/invoice.pdf' }),
+    '202612301557.json': JSON.stringify({ name: 'studio/site', snapshot: JSON.parse(readFileSync(file, 'utf8')) }), '202612301558.json': '# notes', '202612301559.json': 'null' };
+  for (const [name, text] of Object.entries(mine)) writeFileSync(join(folder, name), text);
+  const same = () => { for (const [name, text] of Object.entries(mine)) assert.equal(readFileSync(join(folder, name), 'utf8'), text, name); };
+  for (const args of [[], ['--short'], ['--json']]) {
+    const { stdout, stderr } = w.run('waiting', ...args);
+    assert.doesNotMatch(stdout + stderr, /archive|studio|Soften|not read|cannot be read|imported|2026123015/, args.join());
+  }
+  for (const name of ['archive', 'studio/site', file, '/home/me/invoice.pdf', ...Object.keys(mine).map(name => join(folder, name))]) assert.equal(w.run('remove', name).status, 1, name);
+  same();
+  // A list of Pelote beside them is read and taken out as usual.
+  w.run('add', file);
+  assert.match(w.run('waiting').stdout, /Soften the light/);
+  assert.equal(w.run('remove', file).status, 0);
+  same();
+});
+
+test('a note of Pelote that was cut is said, with its address, and is left to the person', t => {
+  const w = world(t), folder = join(w.state, 'lists'), file = join(w.root, 'plan.json');
+  writeFileSync(file, snapshot([]));
+  w.run('add', file);
+  const note = realpathSync(join(folder, readdirSync(folder)[0]));
+  for (const length of [0, 12]) {
+    writeFileSync(note, readFileSync(note).subarray(0, length));
+    assert.ok(w.run('waiting').stdout.includes(`cannot be read, so its decisions are not shown. See the file ${note}`));
+    assert.match(w.run('waiting', '--short').stdout, /not read/);
+    assert.equal(w.run('remove', note).status, 1);
+    assert.ok(existsSync(note));
+    w.run('add', file);
+    assert.doesNotMatch(w.run('waiting').stdout, /cannot be read/);
+  }
+});
+
 test('what is not a list of real decisions is refused', t => {
   const w = world(t), file = join(w.root, 'plan.json');
   for (const text of ['{', '{}', snapshot([], { source: 'demo' }), snapshot([{ name: 'x' }]), snapshot([], { at: 'yesterday' })]) {

@@ -35,6 +35,10 @@ const short = value => createHash('sha256').update(value).digest('hex').slice(0,
 export const listsFolder = home => join(home, 'lists');
 const unnamed = 'without a name';
 const own = /^[0-9a-f]{12}\.json(\.new)?$/;
+// The name of a note comes from what it holds, and this is how each one begins.
+const isNote = (note, name) => note !== null && typeof note === 'object' &&
+  name.startsWith(short(typeof note.file === 'string' ? 'file\n' + note.file : 'import\n' + String(note.name).toLowerCase()) + '.');
+const start = '{"name":"';
 const words = value => typeof value === 'string' && /\S/.test(value);
 
 // Said to the person who adds the file.
@@ -65,14 +69,18 @@ const names = folder => { try { return readdirSync(folder).filter(name => own.te
 
 // Every list, each with its rows, or "lost" when it cannot be read.
 // "address" is the file, or else the note about it: two lists may have the same name.
+// "unsure" when the note itself cannot be read: it may be a file of the person, so Pelote says it and never takes it out.
 // Two addresses may lead to one file today: both lists stay, and its decisions are given once.
 export function readLists(home) {
   const folder = listsFolder(home), seen = new Set();
   return names(folder).filter(name => name.endsWith('.json')).flatMap(key => {
-    let name = unnamed, imported = false, address = join(folder, key);
+    let name = unnamed, imported = false, address = join(folder, key), text = '', note;
+    try { note = JSON.parse(text = readFileSync(address, 'utf8')); } catch (error) {
+      if (error.code === 'ENOENT' || !text.startsWith(start) && !start.startsWith(text)) return [];
+      return { key, name, imported, address, rows: [], lost: true, unsure: true };
+    }
+    if (!isNote(note, key)) return [];
     try {
-      const note = JSON.parse(readFile(join(folder, key)));
-      if (note && note.file === undefined && note.snapshot === undefined) return [];  // Not written by Pelote.
       if (words(note.name)) name = note.name;
       imported = note.file === undefined;
       if (words(note.file)) address = note.file;
@@ -110,7 +118,7 @@ export function addImport(name, snapshot, home, status) {
 // The imports, with the status chosen then, for refresh. The date is missing when the note cannot be read.
 export function imports(home) {
   return readLists(home).filter(list => list.imported && list.name !== unnamed).map(({ key, name, at }) => {
-    const { status } = JSON.parse(readFile(join(listsFolder(home), key)));
+    const { status } = JSON.parse(readFileSync(join(listsFolder(home), key), 'utf8'));
     return { name, at, status: ['decision', 'active', 'idle'].includes(status) ? status : 'active' };
   });
 }
@@ -120,7 +128,7 @@ const removeEmpty = folder => { try { rmdirSync(folder); } catch (error) { if (!
 // Gives the lists of this name or address. One is taken out only when it is alone. The file of the person stays.
 // The same words may be the address of one list and the name of another: then both are given.
 export function removeList(name, home) {
-  const all = readLists(home), at = resolve(name);
+  const all = readLists(home).filter(list => !list.unsure), at = resolve(name);
   const closest = (...ways) => ways.map(same => all.filter(same)).find(some => some.length) ?? [];
   // An address may pass through a link, and GitHub ignores the case of a name.
   const there = closest(list => list.address === at, list => follow(list.address) === follow(at));
@@ -132,6 +140,5 @@ export function removeList(name, home) {
   return found;
 }
 
-// Forgets them all, for disconnect. False when there was none. The name of a note comes from what it holds.
-export const clearLists = home => existsSync(listsFolder(home)) && eraseNotes(listsFolder(home),
-  (note, name) => name.startsWith(short(typeof note?.file === 'string' ? 'file\n' + note.file : 'import\n' + String(note?.name).toLowerCase()) + '.'), '{"name":"');
+// Forgets them all, for disconnect. False when there was none.
+export const clearLists = home => existsSync(listsFolder(home)) && eraseNotes(listsFolder(home), isNote, start);

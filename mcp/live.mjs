@@ -197,7 +197,7 @@ export function silentClients({ home = peloteHome(), command } = {}) {
       (run ? ` Run: ${command(row)}` : '')];
   });
   for (const file of unread(home)) lines.push('A wait cannot be read, so it is not shown.' + (paths ? ` See the rights of ${file}` : ''));
-  for (const { name, address, lost } of readLists(home)) if (lost) lines.push(`The list ${name} cannot be read, so its decisions are not shown.` + (paths ? ` Run: ${command({ list: address })}` : ''));
+  for (const { name, address, lost, unsure } of readLists(home)) if (lost) lines.push(`The list ${name} cannot be read, so its decisions are not shown.` + (!paths ? '' : unsure ? ` See the file ${address}` : ` Run: ${command({ list: address })}`));
   // With paths, the caller gives the command to run there.
   if (isUsed(home) && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
   return [...new Set(lines)];

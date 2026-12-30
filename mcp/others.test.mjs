@@ -399,6 +399,67 @@ test('a command line of Pelote changed by hand in hooks.toml is refused, never d
   }
 });
 
+test('a line added to an entry of Pelote in hooks.toml never lands in a hook of the person', t => {
+  const own = '[[hooks]]\nname = "own"\ntype = "post_agent"\ncommand = "own"\n', end = '# End of what "pelote connect" added.\n';
+  const after = line => s => s.replace(/^(timeout = .*\n)/m, `$1${line}`);
+  const changes = {
+    'at the end of an entry': after('enabled = false\n'),
+    'after an empty line and a comment': after('\n# off for now\n\n  enabled = false\n'),
+    'with a quoted name': after('"enabled" = false\n'),
+    'in the middle': s => s.replace(/^(command = .*hook\.sh.*\n)/m, '$1enabled = false\n'),
+    'at the start': s => s.replace(/^(\[\[hooks\]\]\n)(?=name = "pelote-)/m, '$1enabled = false\n'),
+    'under the last entry': s => s.replace(end, 'enabled = false\n' + end),
+    'at the end of the file': s => s + 'enabled = false\n',
+    'as a table of its own': after('\n[[hooks.extra]]\na = 1\n'),
+    'as a value on two lines': s => s.replace(/^timeout = .*\n/m, 'match = """\n[a]"""\n')
+  };
+  for (const before of ['', own, own + 'enabled = true\n']) for (const [where, change] of Object.entries(changes)) {
+    const w = world(t, { ...both, opencode: null }), file = w.file('vibe');
+    put(file, before);
+    w.run('connect', '--yes', '--vibe');
+    const changed = change(text(file));
+    assert.notEqual(changed, text(file), where);
+    writeFileSync(file, changed);
+    const again = w.run('connect', '--yes', '--vibe');
+    assert.equal(text(file), changed, `connect, ${where}`);
+    assert.equal(again.status, 1, where);
+    assert.match(again.stdout, /Mistral Vibe: not updated, an entry of Pelote in this file was changed by hand\. Take out the entries whose name starts with "pelote-", each with every line up to the next \[\[hooks\]\], then run connect again/);
+    const left = w.run('disconnect');
+    assert.equal(text(file), changed, `disconnect, ${where}`);
+    assert.equal(left.status, 1, where);
+    assert.match(left.stdout, /nothing was changed, because an entry of Pelote in this file was changed by hand\. Take out the entries whose name starts with "pelote-", each with every line up to the next \[\[hooks\]\], then run disconnect again/);
+    // What the message asks for is enough.
+    writeFileSync(file, before);
+    assert.equal(w.run('disconnect').status, 0, where);
+    assert.equal(text(file), before, where);
+  }
+});
+
+test('entries of Pelote that nobody changed go, whatever stands around them in hooks.toml', t => {
+  const own = '[[hooks]]\nname = "own"\ntype = "post_agent"\ncommand = "own"\n';
+  for (const added of ['# a note\n', '\n[[hooks]]\nname = "next"\nenabled = false\n', '\n  # a note\n\n [other]\nenabled = false\n']) {
+    const w = world(t, { ...both, opencode: null }), file = w.file('vibe');
+    put(file, own);
+    w.run('connect', '--yes', '--vibe');
+    writeFileSync(file, text(file) + added);
+    const { stdout, status } = w.run('disconnect');
+    assert.equal(status, 0, stdout);
+    assert.match(stdout, /Pelote removed, everything else kept/);
+    assert.equal(text(file).replace(/\n+/g, '\n'), (own + added).replace(/\n+/g, '\n'));
+  }
+});
+
+test('a plugin of OpenCode that someone changed is said to be deleted whole', t => {
+  const w = world(t, { ...both, vibe: null }), file = w.file('opencode');
+  w.run('connect', '--yes', '--opencode');
+  writeFileSync(file, text(file) + 'export const Mine = async () => ({});\n');
+  const { stdout, status } = w.run('disconnect');
+  assert.equal(status, 0, stdout);
+  assert.match(stdout, /^OpenCode: Pelote removed\. This file was its plugin, so all of it was deleted\.$/m);
+  assert.doesNotMatch(stdout, /else kept/);
+  assert.ok(!existsSync(file));
+});
+
 test('Pelote entries turned into comments are said to be gone, not to report elsewhere', t => {
   const w = world(t, { ...both, opencode: null });
   w.run('connect', '--yes', '--vibe');

@@ -4,7 +4,7 @@ import './needs-node.mjs';
 import { existsSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile } from './connect.mjs';
+import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
 import { clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
@@ -294,13 +294,14 @@ else if (command === 'add') {
   const results = disconnect();
   if (!results.length && !reports && !lists) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
-    restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
+    restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: id === 'opencode' ? 'Pelote removed. This file was its plugin, so all of it was deleted' : 'Pelote removed, everything else kept',
     lost: `file not found, so Pelote forgot it. If it moved, run disconnect again with ${folderVariable[id]} set to its new folder`,
     changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
     linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
     locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, then run disconnect again',
     elsewhere: `these settings report to another Pelote folder, so they were left as they are. To disconnect them, run:\n  ${other && inFolder(other, 'disconnect')}`,
     damaged: 'this note of Pelote cannot be read, so it was left there. It may hold your settings from before connect',
+    edited: `nothing was changed, because ${whyEdited}, then run disconnect again`,
     failed: `nothing was changed, because this file is not ${id && whatFile(id)}. ` + ({ vibe: 'Take out the entries whose name starts with "pelote-"', opencode: 'Delete it if it is not yours' }[id] ??
       'Look for a comment, a repeated key, a number of more than 15 digits or a missing end') + ', then run disconnect again'
   }[state] + `${state === 'elsewhere' ? '' : '.'}\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (state === 'lost' ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
@@ -308,7 +309,7 @@ else if (command === 'add') {
   const clients = results.filter(({ state }) => ['restored', 'cleaned', 'untouched', 'lost'].includes(state)).map(({ name }) => name);
   if (new Set(clients).size < clients.length) console.log('\nPelote left several settings folders. To listen again, run connect once for each, with ' + every('or', folderVariable) + ' set to it.');
   console.log('\nIf you added the Pelote MCP server to a client, remove it there too: see "Taking it out" in mcp/README.md.');
-  if (results.some(r => r.left || ['elsewhere', 'failed', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
+  if (results.some(r => r.left || ['elsewhere', 'failed', 'edited', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {
   try {
     console.log(JSON.stringify(liveSource()));

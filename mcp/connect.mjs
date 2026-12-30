@@ -53,6 +53,10 @@ class Changed extends Error {
   constructor() { super('this file changed meanwhile. That change was kept'); }
 }
 
+// An entry of Pelote in hooks.toml that no longer ends where Pelote ended it.
+class Edited extends Error {}
+const byHand = 'an entry of Pelote in this file was changed by hand. Take out the entries whose name starts with "pelote-", each with every line up to the next [[hooks]]';
+
 const remove = file => { try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; } };
 const removeEmpty = dir => { try { rmdirSync(dir); } catch { /* used by something else */ } };
 
@@ -183,9 +187,16 @@ const formats = {
       return text;
     },
     // Only the entries of Pelote go, also when others were added between them.
+    // A line that someone added to one of them would fall into the hook above: then nothing is taken out.
     without(text, home) {
-      const rest = text.replace(/^\[\[hooks\]\]\n(?:(?:name|type|match|command|timeout) = .*\n)+\n?/gm, entry =>
-        hooksIn('vibe', entry).hooks.all[0].hooks.some(({ command }) => isMine(command, home)) ? '' : entry);
+      const holds = part => hooksIn('vibe', part).hooks.all[0].hooks.some(({ command }) => isMine(command, home));
+      const rest = text.replace(/^\[\[hooks\]\]\n(?:(?:name|type|match|command|timeout) = (?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[\d.]+)[ \t]*(?:#.*)?\n)+\n?/gm, (entry, start) => {
+        if (!holds(entry)) return entry;
+        const next = text.slice(start + entry.length).split('\n').map(line => line.trim()).find(line => line && !line.startsWith('#')) ?? '[';
+        if (!next.startsWith('[') || /^\[\[?\s*["']?hooks["']?\s*\./.test(next)) throw new Edited();
+        return '';
+      });
+      if (holds(rest)) throw new Edited();
       return rest === text ? text : rest.replace(/(?<=^|\n)\n?# Added by "pelote connect"\..*\n/, '').replace(/^# End of what "pelote connect" added\.\n/m, '');
     },
     with(text, home, id, folder) {
@@ -273,7 +284,7 @@ function plan(id, home, asked) {
     if (other) return { ...step, state: 'refused', why: `it already reports to another Pelote folder, ${other}. Run disconnect there first` };
     const clean = file.without(data, home);
     // A command of Pelote that was changed by hand would stay beside the new one, and run too.
-    if (id === 'vibe' && mentions(clean)) return { ...step, state: 'refused', why: 'an entry of Pelote in this file was changed by hand. Take out the entries whose name starts with "pelote-", then run connect again' };
+    if (id === 'vibe' && mentions(clean)) return { ...step, state: 'refused', why: `${byHand}, then run connect again` };
     const known = connections(home).filter(row => row.id === id);
     step.folder = folderOf(step.target);
     const record = known.find(row => row.folder === step.folder);
@@ -296,8 +307,8 @@ function plan(id, home, asked) {
       step.original = record.original === null ? null : Buffer.from(record.original, 'base64');
     } else step.original = isDeepStrictEqual(data, clean) ? step.before : file.write(clean, text);
     return { ...step, state: 'add', again: !isDeepStrictEqual(data, clean) };
-  } catch {
-    return { ...step, state: 'refused', why: id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely. Nothing was changed` };
+  } catch (error) {
+    return { ...step, state: 'refused', why: error instanceof Edited ? `${byHand}, then run connect again` : id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely. Nothing was changed` };
   }
 }
 
@@ -319,6 +330,7 @@ export function stillThere({ id, file }, home = peloteHome()) {
     return Boolean(row) && countHooks(hooksIn(id, readFileSync(target, 'utf8')), home, id, row.folder) > 0;
   } catch { return false; }
 }
+export const whyEdited = byHand;
 export const whatFile = id => formats[id].what;
 export const givesNoText = id => clients[id].silent === true;
 export const eventsOf = id => Object.keys(clients[id].events);
@@ -475,12 +487,13 @@ function clean(id, file, record, home) {
     const rest = format.without(data, home), other = otherHome(format.view(rest), home);
     if (other && isDeepStrictEqual(rest, data)) return 'untouched';
     const next = format.write(rest, text);
-    if (!other && next && mentions(next.toString('utf8'))) return 'failed';
+    if (!other && next && mentions(next.toString('utf8'))) return id === 'vibe' ? 'edited' : 'failed';
     if (next) save(file, next, mode, now);
     else { unchanged(file, now); remove(file); removeMade(file, record?.made); }
     return 'cleaned';
   } catch (error) {
     if (error instanceof Changed) return 'changed';
+    if (error instanceof Edited) return 'edited';
     return error.code ? 'locked' : 'failed';
   }
 }

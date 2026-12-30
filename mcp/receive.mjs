@@ -26,7 +26,9 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
   if (name === 'Notification') return notice;
   if (form !== undefined) return short('form\n' + form + '\n' + (id ?? ''));
   if (questions[tool] === 'plan') return short(tool);
-  if (questions[tool]) return short(tool + '\n' + JSON.stringify([].concat(input?.questions ?? []).map(q => q?.question)));
+  // Claude Code may ask two questions at once with the same words. The title and the choices come back as they were.
+  if (questions[tool]) return short(tool + '\n' + JSON.stringify([].concat(input?.questions ?? []).map(q =>
+    client === 'claude' ? [q?.question, q?.header, [].concat(q?.options ?? []).map(choice => choice?.label)] : q?.question)));
   // Only the reason given for a command may differ: Codex adds it to the request and leaves it out at the end.
   // Elsewhere, and in every tool of an MCP server, "description" is a real argument.
   const { description, ...rest } = input ?? {};
@@ -118,6 +120,8 @@ async function settled() {
   const late = () => readdirSync(waits).some(row => {
     const file = join(waits, row);
     if (row === marker || !row.startsWith(client + '-open.') || !(time(file) <= at)) return false;
+    // Two notifications at the very same instant: only one waits for the other.
+    if (mode === 'open' && time(file) === at && row > marker) return false;
     const age = Date.now() - time(file);
     let from;
     try { from = readFileSync(file, 'utf8'); } catch { return false; }
