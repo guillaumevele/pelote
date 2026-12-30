@@ -113,7 +113,7 @@ For a command that works from any folder, run `npm install -g .` here once: then
 
 Pelote notes the tool, the folder name, the time and the kind of wait on your computer, and sends nothing itself. If you add the MCP server below to an agent, that agent and its model provider will see these lines.
 
-An empty list means that nothing was reported, not that every agent is done. Pelote says when it last heard each tool. It does not see a question an agent writes as plain text or a cloud session, and it does not listen to Gemini, Grok or Mistral Vibe yet. Those three can still ask Pelote through MCP. If you only use Claude Code, its own `claude agents` view may be enough. [How it works, and its limits](mcp/README.md#connect-claude-code-and-codex).
+An empty list means that nothing was reported, not that every agent is done. Pelote says when it last heard each tool. It does not see a question an agent writes as plain text or a cloud session, and it does not listen to Gemini, Grok or Mistral Vibe yet. Those three can still ask Pelote through MCP, and any script or agent can say that it waits, in one line: [`pelote report`](mcp/README.md#from-a-script-or-another-agent). If you only use Claude Code, its own `claude agents` view may be enough. [How it works, and its limits](mcp/README.md#connect-claude-code-and-codex).
 
 ### Ask from any agent
 

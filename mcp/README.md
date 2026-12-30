@@ -43,6 +43,29 @@ set -g status-right '#(pelote waiting --short || echo "Pelote: error")'
 
 In Claude Code, call it from the script of your own [status line](https://code.claude.com/docs/en/statusline).
 
+### From a script, or another agent
+
+A tool that Pelote does not hear can speak for itself, in one line. It works without `connect`. Below, `pelote` is the command [from any folder](#from-any-folder); `node /path/to/pelote/mcp/pelote.mjs` does the same:
+
+```sh
+id=$(pelote report --waiting "Which headline?" --project site --choice Short --choice Long)
+# ... ask the person, in your own way, then:
+pelote report --done "$id"
+```
+
+Until `--done`, the line is under "Needs your answer", as `Reported: Which headline? (Short / Long)`, and your other agents read it through MCP like any other wait.
+
+- Pelote only shows the wait. It never sends the answer back: the script or the agent asks for it where it runs.
+- `--waiting` is one line of up to 200 characters. A longer one is cut, and control characters become spaces.
+- `--project` is a name of your choice. Without it, or with the name of the folder you are in, the report joins the project of that folder, next to the waits of Claude Code and Codex.
+- `--choice` is optional and may be repeated.
+- The command prints 12 characters, the identifier for `--done`. It fails with status 1 when the note cannot be written or nothing is open under that identifier, and with status 2 when an option is wrong.
+- A report that nobody closes goes to "No news" after an hour. A day later, the next `report` removes it. In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
+- The text is kept because you wrote it in the command, whatever you chose with `--show-questions`. It is a small file in `~/.pelote/reports`, readable by you only: project, fingerprint of the folder, date, text. `disconnect` erases them all.
+- An agent that runs in a sandbox needs the right to write in `~/.pelote`.
+
+To have an agent do it, add this to its instructions: "Before you wait for me, run `pelote report --waiting` with your question in a few words. When I have answered, run `pelote report --done` with the identifier it printed." Whether it does depends on the agent.
+
 ### What it does
 
 `connect` puts a copy of its receiver in `~/.pelote`, so you can move this folder. After an update of Pelote, run `connect` again. If you use the MCP server, [remove it](#taking-it-out) and add it again after a move.
@@ -52,6 +75,7 @@ In Claude Code, call it from the script of your own [status line](https://code.c
 | Claude Code asks a question, shows a plan or opens the form of an MCP server, Codex asks a question | `decision`: needs your answer |
 | Either one asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
 | You answer, refuse, interrupt or close the session | The line goes away |
+| A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done` |
 | Claude Code is killed before an answer, or you interrupt while a helper is asking | `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
 
@@ -72,7 +96,10 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
 - A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.
 - Two identical requests open at the same time in one session count as one.
-- Pelote does not listen to Gemini, Grok and Mistral Vibe yet. They can read it through MCP. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
+- Pelote does not listen to Mistral Vibe yet.
+- Gemini CLI says when it asks for an approval, but its [documented hooks](https://geminicli.com/docs/hooks/reference/) have no event for a refusal, nor for a question. A line could stay for no reason, so Pelote does not listen to it.
+- Grok Build has hooks for an approval, but no real session has been tried with Pelote yet. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
+- These tools can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).
 - Usage, tasks and machines are empty: hooks do not report them.
 - Cloud sessions do not run the hooks of your computer.
 - Real sessions have been tried on macOS, and on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358 and Codex 0.180.0: a question and an approval in each, a refusal in Claude Code, and Claude Code killed before an answer. Other Linux systems are only covered by the tests with made-up clients.

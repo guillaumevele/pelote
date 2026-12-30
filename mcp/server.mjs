@@ -5,7 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { contract, decodeSnapshot, id, projectStatus, repositoryId, taskStatus, text } from './contract.mjs';
 import { fileSource } from './sources.mjs';
-import { connected, isConnected, liveSource, NotConnected, reportsElsewhere, silentClients } from './live.mjs';
+import { connected, isUsed, liveSource, NotConnected, reportsElsewhere, silentClients } from './live.mjs';
 import { providers, readLimits } from './limits.mjs';
 
 const failure = message => ({ isError: true, content: [{ type: 'text', text: message }] });
@@ -154,7 +154,7 @@ if (isMain(import.meta.filename)) {
   const load = option === '--snapshot' ? fileSource(value) : option === '--live' ? liveSource : option === '--demo' ? demo
     : () => {
       let own = true;  // When that cannot be read, liveSource says why.
-      try { own = isConnected() || reportsElsewhere().length > 0; } catch {}
+      try { own = isUsed() || reportsElsewhere().length > 0; } catch {}
       return own ? liveSource() : demo();
     };
   const live = option === '--live' || !option;

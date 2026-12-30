@@ -52,6 +52,11 @@ const counted = home => records(home).filter(row => !row.damaged || existsSync(j
 
 export const isConnected = (home = peloteHome()) => counted(home).length > 0;
 
+// Written by "pelote report", from its first use until disconnect.
+export const reportsFolder = home => join(home, 'reports');
+// An empty list is worth showing as soon as something can fill it.
+export const isUsed = (home = peloteHome()) => isConnected(home) || existsSync(reportsFolder(home));
+
 // Looks in the raw text, where an editor may have written the quote as \u0027.
 export const mentions = text => /hook\.sh(?:'|\\u0027) (claude|codex) (open|close)/.test(text);
 export const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
@@ -81,7 +86,7 @@ export function reportsElsewhere(home = peloteHome()) {
 // The addresses are for the terminal only.
 export function connected(home = peloteHome(), paths = false) {
   const all = records(home), user = resolve(homedir()), short = path => path.startsWith(user + '/') ? '~' + path.slice(user.length) : path;
-  if (!all.length) return;
+  if (!isUsed(home)) return;
   const yes = [], no = [];
   for (const [id, name] of Object.entries(clientNames)) {
     const mine = all.filter(row => row.id === id), known = mine.filter(row => !row.damaged);
@@ -194,6 +199,13 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
       return clientNames[row.client] && row.project && Number.isFinite(Date.parse(row.at)) ? [{ ...row, key: name + row.at }] : [];
     } catch { return []; }  // Answered between the two reads.
   });
+  const words = value => typeof value === 'string' && /\S/.test(value);
+  for (const name of list(reportsFolder(home)).filter(name => /^[0-9a-f]{12}\.json$/.test(name))) {
+    try {
+      const { project, place, at, text } = JSON.parse(readFileSync(join(reportsFolder(home), name), 'utf8'));
+      if (words(project) && words(text) && /^[0-9a-f]{12}$/.test(place) && Number.isFinite(Date.parse(at))) rows.push({ client: 'report', kind: 'report', project, place, at, text, key: name });
+    } catch { /* closed between the two reads */ }
+  }
   const found = running([...new Set(rows.map(row => row.pid).filter(Number.isInteger))], ps);
   // Linux works out the start time from a clock that may be corrected: then the name decides.
   const alive = ({ pid, started, client }) => found
@@ -201,13 +213,14 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   // Two folders of the same name: the start of the identifier tells them apart.
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   return rows.map(row => ({
-    ...row, name: clientNames[row.client], title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
+    ...row, name: clientNames[row.client] ?? 'Report', title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
     // Without a client to look at, an hour of silence is not proof of waiting.
     quiet: row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour)
   })).sort((a, b) => a.at.localeCompare(b.at));
 }
 
 export function describe({ kind, name, text, quiet }) {
+  if (kind === 'report') return quiet ? `Reported more than an hour ago, and not closed: ${text}` : `Reported: ${text}`;
   if (quiet) return `Check ${name}: it stopped, or went silent, before an answer was seen.`;
   if (kind === 'question') return text ? `Answer in ${name}: ${text}` : `Answer a question in ${name}.`;
   if (kind === 'form') return `Fill in a form in ${name}.`;
@@ -221,7 +234,7 @@ const answers = row => row.kind !== 'approval';
 // One line for a status bar. Without any project name, and never empty when Pelote cannot be sure.
 export function shortLine(home = peloteHome()) {
   const away = reportsElsewhere(home).map(({ name }) => name + ' reports elsewhere');
-  if (!isConnected(home)) return away.join(', ') || 'Pelote: not connected';
+  if (!isUsed(home)) return away.join(', ') || 'Pelote: not connected';
   const rows = readWaits(home);
   const asks = rows.filter(row => !row.quiet);
   const count = (n, one, more) => n ? [`${n} ${n > 1 ? more : one}`] : [];
@@ -310,7 +323,7 @@ export function liveSnapshot(home = peloteHome()) {
 
 export function liveSource() {
   let snapshot;
-  try { snapshot = isConnected() && liveSnapshot(); } catch {
+  try { snapshot = isUsed() && liveSnapshot(); } catch {
     throw new NotConnected('Pelote cannot read its notes, so it does not know what is waiting. To see why, the user can run: node pelote.mjs waiting');
   }
   if (!snapshot) {

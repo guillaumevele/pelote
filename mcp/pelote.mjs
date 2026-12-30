@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// pelote connect | disconnect | waiting. Needs Node.js only, no package.
+// pelote connect | disconnect | waiting | report. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { existsSync, statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, stillThere, strangers, tidy } from './connect.mjs';
-import { connected, connections, describe, fit, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
+import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
+import { connected, connections, describe, fit, isUsed, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -29,7 +30,12 @@ const usage = `Usage: ${me} <command>
     --short                            One line for a status bar. Empty only when nothing waits
                                        and every connected tool was heard.
     --json                             For a script. Doubts go to standard error.
-  disconnect                           Put the settings back as they were, in every connected folder.`;
+  report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
+                                       For a script, or an agent that Pelote does not hear.
+                                       Prints an identifier.
+  report --done IDENTIFIER             That wait is over.
+  disconnect                           Put the settings back as they were, in every connected folder.
+                                       Erases the reports too.`;
 
 function ago(at) {
   const minutes = Math.floor((Date.now() - Date.parse(at)) / 60_000);
@@ -48,7 +54,7 @@ function view() {
 }
 
 function screen(rows) {
-  if (!isConnected()) {
+  if (!isUsed()) {
     const there = reportsElsewhere().map(away);
     return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
   }
@@ -157,8 +163,9 @@ async function connect(options) {
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const allowed = { connect: ['--yes', '--show-questions', '--claude', '--codex'], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [] }[command];
-if (['--help', '-h', 'help'].includes(command) || rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
+const report = command === 'report' ? parseReport(rest) : undefined;
+const allowed = { connect: ['--yes', '--show-questions', '--claude', '--codex'], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], report: report && rest }[command];
+if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
   console.error(usage);
@@ -173,9 +180,26 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 } else if (command === 'connect') {
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
     only: ['claude', 'codex'].filter(id => rest.includes('--' + id)) });
+} else if (command === 'report') {
+  try {
+    if (report.done === undefined) console.log(openReport(report, peloteHome()));
+    else if (!closeReport(report.done, peloteHome())) {
+      console.error('No open report has this identifier.');
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(`Pelote could not note this in ${peloteHome()} (${error.code ?? error.message}).`);
+    process.exitCode = 1;
+  }
 } else if (command === 'disconnect') {
+  let reports = false;
+  try { reports = clearReports(peloteHome()); if (reports) console.log('Reports: erased.'); } catch {
+    reports = true;
+    process.exitCode = 1;
+    console.log(`Reports: some could not be erased from ${peloteHome()}. Correct its rights, then run disconnect again.`);
+  }
   const results = disconnect();
-  if (!results.length) console.log(`Pelote was not connected. It looked here:\n  ${[settingsFile('claude'), settingsFile('codex'), peloteHome()].join('\n  ')}\nIf you set CLAUDE_CONFIG_DIR, CODEX_HOME or PELOTE_HOME for connect, set them again, then run disconnect.`);
+  if (!results.length && !reports) console.log(`Pelote was not connected. It looked here:\n  ${[settingsFile('claude'), settingsFile('codex'), peloteHome()].join('\n  ')}\nIf you set CLAUDE_CONFIG_DIR, CODEX_HOME or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
     lost: 'file not found, so Pelote forgot it. If it moved, run disconnect again with CLAUDE_CONFIG_DIR or CODEX_HOME set to its new folder',
