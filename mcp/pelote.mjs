@@ -260,7 +260,7 @@ else if (command === 'add') {
     const found = removeList(rest[0], peloteHome());
     if (found.length === 1) console.log(plain(`Removed: ${rest[0]}.`));
     else {
-      console.error(found.length ? `${found.length} lists have this name, so nothing was removed. Choose one:` + found.map(list => '\n  ' + plain(again({ list: list.address }))).join('') : 'No list has this name. "waiting" shows the names.');
+      console.error(found.length ? `${found.length} lists match, so nothing was removed. Choose one:` + found.map(list => '\n  ' + plain(again({ list: list.address }))).join('') : 'No list has this name. "waiting" shows the names.');
       process.exitCode = 1;
     }
   } catch (error) {

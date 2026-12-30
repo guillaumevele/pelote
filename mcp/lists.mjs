@@ -11,6 +11,9 @@ export function canonical(path) {
   return join(canonical(dirname(path)), basename(path));
 }
 
+// Where an address leads now, or the address itself when nobody can tell.
+const follow = path => { try { return canonical(path); } catch { return path; } };
+
 const short = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
 export const listsFolder = home => join(home, 'lists');
 const unnamed = 'without a name';
@@ -25,12 +28,12 @@ function decisions(raw, imported = false) {
   const data = parseJSON(raw);
   if (data.schema === 'pelote.v1' && data.source === 'demo') throw refuse('its "source" is "demo", for made-up projects. Real decisions say "local"');
   if (data.schema !== 'pelote.v1' || data.source !== 'local' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(data.at) || !Number.isFinite(Date.parse(data.at)) || !Array.isArray(data.projects)) throw new Error();
-  const rows = data.projects.flatMap(({ name, status, next, tasks }) => {
+  const rows = data.projects.flatMap(({ id, name, status, next, tasks }) => {
     if (!words(name) || !['decision', 'active', 'idle'].includes(status) || next !== null && !words(next) || !Array.isArray(tasks) || !tasks.every(task => words(task?.title))) throw new Error();
     if (status !== 'decision') return [];
     const asks = tasks.filter(task => task.status === 'waiting').map(task => task.title);
     if (imported && !asks.length) return [];  // Only an issue can be decided there.
-    return (asks.length ? asks : [next ?? 'see this project']).map(text => ({ project: name, text }));
+    return (asks.length ? asks : [next ?? 'see this project']).map(text => ({ project: name, id, text }));
   });
   return { at: data.at, rows };
 }
@@ -45,8 +48,9 @@ const names = folder => { try { return readdirSync(folder).filter(name => own.te
 
 // Every list, each with its rows, or "lost" when it cannot be read.
 // "address" is the file, or else the note about it: two lists may have the same name.
+// Two addresses may lead to one file today: both lists stay, and its decisions are given once.
 export function readLists(home) {
-  const folder = listsFolder(home);
+  const folder = listsFolder(home), seen = new Set();
   return names(folder).filter(name => name.endsWith('.json')).map(key => {
     let name = unnamed, imported = false, address = join(folder, key);
     try {
@@ -56,7 +60,11 @@ export function readLists(home) {
       if (words(note.file)) address = note.file;
       return { key, name, imported, address, ...decisions(imported ? JSON.stringify(note.snapshot) : readFile(note.file), imported) };
     } catch { return { key, name, imported, address, rows: [], lost: true }; }
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  }).sort((a, b) => a.name.localeCompare(b.name) || (a.key < b.key ? -1 : 1)).map(list => {
+    if (list.imported || list.lost) return list;
+    const file = follow(list.address);
+    return seen.has(file) ? { ...list, rows: [] } : (seen.add(file), list);
+  });
 }
 
 function keep(home, about, note) {
@@ -92,12 +100,14 @@ export function imports(home) {
 const removeEmpty = folder => { try { rmdirSync(folder); } catch (error) { if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error; } };
 
 // Gives the lists of this name or address. One is taken out only when it is alone. The file of the person stays.
+// The same words may be the address of one list and the name of another: then both are given.
 export function removeList(name, home) {
-  const all = readLists(home), at = name.includes('/') && resolve(name);
-  const follow = path => { try { return canonical(path); } catch { return path; } };
-  // The closest match first. An address may pass through a link, and GitHub ignores the case of a name.
-  const found = [list => list.address === at, list => at && follow(list.address) === follow(at), list => list.name === name,
-    list => list.imported && list.name.toLowerCase() === name.toLowerCase()].map(same => all.filter(same)).find(some => some.length) ?? [];
+  const all = readLists(home), at = resolve(name);
+  const closest = (...ways) => ways.map(same => all.filter(same)).find(some => some.length) ?? [];
+  // An address may pass through a link, and GitHub ignores the case of a name.
+  const there = closest(list => list.address === at, list => follow(list.address) === follow(at));
+  const named = closest(list => list.name === name, list => list.imported && list.name.toLowerCase() === name.toLowerCase());
+  const found = [...new Set([...there, ...named])];
   if (found.length !== 1) return found;
   unlinkSync(join(listsFolder(home), found[0].key));
   removeEmpty(listsFolder(home));

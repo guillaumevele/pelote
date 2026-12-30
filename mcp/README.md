@@ -66,7 +66,7 @@ gh issue list --repo "$REPO" --label needs-decision --state open --limit 1000 \
 node pelote.mjs refresh                  # later: reads all your imported repositories again
 
 node pelote.mjs add /path/to/plan.json   # a pelote.v1 file, see "Write your own snapshot"
-node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out. Two of the same name? Give the address
+node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out. If two lists match, it asks for the address
 ```
 
 ```
@@ -79,7 +79,7 @@ From your lists
 
 - Everything live comes first: what waits, what went silent, every warning, and the tools that are connected. Your lists come last, under their own title, so a small window with `--watch` cuts them first. Its last line then counts what it hides, as `… more below: 12 from your lists`. In each group, the oldest is first.
 - An import is a photograph. Its line gives the time of the import, and stays until you run `refresh`. That command alone lets `gh` ask GitHub, when you run it: nothing refreshes by itself, and Pelote reads and stores no token. A repository that cannot be read is named, keeps its earlier import with its age, and does not stop the others.
-- A file is read again each time, and never changed. If you add a link, it is followed again each time. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
+- A file is read again each time, and never changed. If you add a link, it is followed again each time. A file added at two addresses is counted once, as long as both lead to it. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
 - A list that cannot be read is named, and hides nothing else. The last line of `waiting` names every list, even one without a decision. `--short` counts them apart, as `2 answers, 1 imported`, and they never ring the bell.
 - `disconnect` forgets every list. Your own files stay. The titles of imported issues are kept in `~/.pelote`, readable by you only.
 - Through MCP, the agent and its model provider see them too.

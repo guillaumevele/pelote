@@ -296,3 +296,82 @@ test('a file added through a link follows it each time, also when the link moves
   assert.match(left, /Which font\?/);
   assert.doesNotMatch(left, /Which cover\?/);
 });
+
+test('two projects of one name in a file stay two, and an identifier never passes to the other', t => {
+  const w = world(t), file = join(w.root, 'plan.json');
+  const fr = project('Site', { id: 'site-fr', next: 'Publish in France?' }), uk = project('Site', { id: 'site-uk', next: 'Publish in England?' });
+  const ids = projects => {
+    writeFileSync(file, snapshot(projects));
+    w.run('add', file);
+    return Object.fromEntries(JSON.parse(w.run('waiting', '--json').stdout).projects.map(({ id, next }) => [next.split('?')[0], id]));
+  };
+  const both = ids([fr, uk]);
+  assert.deepEqual(Object.keys(both).sort(), ['Decide: Publish in England', 'Decide: Publish in France']);
+  assert.notEqual(both['Decide: Publish in England'], both['Decide: Publish in France']);
+  // Alone or not, first or last, each keeps its own.
+  assert.deepEqual(ids([uk, fr]), both);
+  assert.deepEqual({ ...ids([fr]), ...ids([uk]) }, both);
+  // The person sees two projects too.
+  ids([fr, uk]);
+  assert.match(w.run('waiting').stdout, /Site \([0-9a-f]{4}\) {2}Decide: Publish in [^]*Site \([0-9a-f]{4}\) {2}Decide: Publish in /);
+});
+
+test('remove never takes out another list than the one meant', t => {
+  const w = world(t), root = realpathSync(w.root), here = join(root, 'here'), there = join(root, 'there');
+  const remove = name => spawnSync(process.execPath, [join(import.meta.dirname, 'pelote.mjs'), 'remove', name], { cwd: here, env: w.env, encoding: 'utf8' });
+  for (const folder of [here, there]) mkdirSync(folder);
+  writeFileSync(join(there, 'plan.json'), snapshot([project('Site', { next: 'Green?' })]));
+  writeFileSync(join(here, 'actual.json'), snapshot([project('New', { next: 'Release?' })]));
+  symlinkSync('actual.json', join(here, 'plan.json'));
+  // Here, plan.json leads to one list and is the name of another.
+  for (const file of [join(there, 'plan.json'), join(here, 'actual.json')]) w.run('add', file);
+  const vague = remove('plan.json');
+  assert.equal(vague.status, 1, vague.stdout);
+  assert.match(vague.stderr, /^2 lists match, so nothing was removed/);
+  for (const file of [join(there, 'plan.json'), join(here, 'actual.json')]) assert.ok(vague.stderr.includes(quote(file)), vague.stderr);
+  assert.match(w.run('waiting').stdout, /Release\?[^]*Green\?|Green\?[^]*Release\?/);
+  assert.equal(remove('./plan.json').status, 0);
+  assert.doesNotMatch(w.run('waiting').stdout, /Release\?/);
+  assert.equal(remove('plan.json').status, 0);
+  assert.ok(!existsSync(join(w.state, 'lists')));
+  // A repository and a file may share their words too.
+  mkdirSync(join(here, 'studio'));
+  writeFileSync(join(here, 'studio', 'site'), snapshot([project('Film', { next: 'Which music?' })]));
+  w.run('add', join(here, 'studio', 'site'));
+  load(w, [issue(3, 'Pick a cover', needs)]);
+  assert.equal(remove('studio/site').status, 1);
+  assert.match(w.run('waiting').stdout, /Pick a cover[^]*Which music\?|Which music\?[^]*Pick a cover/);
+});
+
+test('a link whose file is gone is said, and is removed by the address given to add', t => {
+  const w = world(t), file = join(w.root, 'actual.json'), link = join(w.root, 'plan.json');
+  writeFileSync(file, snapshot([project('Film', { next: 'Which music?' })]));
+  symlinkSync('actual.json', link);
+  w.run('add', link);
+  unlinkSync(file);
+  assert.match(w.run('waiting').stdout, /The list plan\.json cannot be read, so its decisions are not shown/);
+  assert.match(w.run('waiting', '--short').stdout, /plan\.json not read/);
+  assert.equal(w.run('remove', link).status, 0);
+  assert.ok(!existsSync(join(w.state, 'lists')));
+});
+
+test('one file at two addresses counts once, until they lead to two files', t => {
+  const w = world(t), file = join(w.root, 'monday.json'), link = join(w.root, 'today.json');
+  writeFileSync(file, snapshot([project('Film', { next: 'Which music?' })]));
+  symlinkSync('monday.json', link);
+  for (const path of [file, link]) w.run('add', path);
+  const shown = w.run('waiting').stdout;
+  assert.equal(shown.split('Which music?').length, 2, shown);
+  assert.match(shown, /Lists: monday\.json \([^)]*\), today\.json \(/);
+  assert.match(w.run('waiting', '--short').stdout, /^1 imported/);
+  assert.equal(w.live().projects.length, 1);
+  writeFileSync(join(w.root, 'tuesday.json'), snapshot([project('Film', { next: 'Which cover?' })]));
+  unlinkSync(link);
+  symlinkSync('tuesday.json', link);
+  assert.match(w.run('waiting', '--short').stdout, /^2 imported/);
+  // Taking one out leaves the decisions of the other.
+  unlinkSync(link);
+  symlinkSync('monday.json', link);
+  assert.equal(w.run('remove', file).status, 0);
+  assert.match(w.run('waiting', '--short').stdout, /^1 imported/);
+});

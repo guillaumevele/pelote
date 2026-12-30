@@ -244,9 +244,9 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
       if (words(project) && words(text) && /^[0-9a-f]{12}$/.test(place) && Number.isFinite(Date.parse(at))) rows.push({ client: 'report', kind: 'report', project, place, at, text, key: name });
     } catch { /* closed between the two reads */ }
   }
-  // Imported: known as of a date, never as a wait of this moment.
-  for (const { key, name: list, imported, at, rows: asks } of readLists(home)) for (const [i, { project, text }] of asks.entries()) {
-    rows.push({ client: 'list', kind: 'list', project, place: createHash('sha256').update(`list\n${key}\n${project}`).digest('hex').slice(0, 12), at, text, list, imported, key: `${key} ${i}` });
+  // Imported: known as of a date, never as a wait of this moment. One file may hold two projects of the same name.
+  for (const { key, name: list, imported, at, rows: asks } of readLists(home)) for (const [i, { project, id, text }] of asks.entries()) {
+    rows.push({ client: 'list', kind: 'list', project, place: createHash('sha256').update(JSON.stringify(['list', key, project, id])).digest('hex').slice(0, 12), at, text, list, imported, key: `${key} ${i}` });
   }
   const found = running([...new Set(rows.map(row => row.pid).filter(Number.isInteger))], ps);
   // Linux works out the start time from a clock that may be corrected: then the name decides.
