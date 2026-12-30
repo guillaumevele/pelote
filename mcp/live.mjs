@@ -258,7 +258,7 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   })).sort((a, b) => (a.kind === 'list') - (b.kind === 'list') || a.at.localeCompare(b.at));
 }
 
-export function describe({ kind, name, text, quiet }) {
+export function describe({ kind, name, text, quiet }, short = false) {
   if (kind === 'list') return `Decide: ${text}`;
   if (kind === 'report') return quiet ? `Reported more than an hour ago, and not closed: ${text}` : `Reported: ${text}`;
   if (quiet) return `Check ${name}: it stopped, or went silent, before an answer was seen.`;
@@ -266,8 +266,17 @@ export function describe({ kind, name, text, quiet }) {
   if (kind === 'form') return `Fill in a form in ${name}.`;
   if (kind === 'plan') return `Review a plan in ${name}.`;
   // OpenCode says at once that it was answered. Codex may let its own reviewer decide, and does not say so.
-  if (name === clientNames.opencode) return `Approve or refuse an action in ${name}.`;
+  if (short || name === clientNames.opencode) return `Approve or refuse an action in ${name}.`;
   return `Approve or refuse an action in ${name}. If you did, ${name === clientNames.codex ? 'or if Codex reviews it for you, it may still be listed' : 'it may still be running'}.`;
+}
+
+// The same doubt, said once for a list that a person reads whole. An agent may repeat one line alone: there it stays on each.
+export function doubt(rows) {
+  const some = order.filter(id => id !== 'opencode' && rows.some(row => row.kind === 'approval' && !row.quiet && row.client === id));
+  if (!some.length) return;
+  const names = some.map(id => clientNames[id]), last = names.pop();
+  return `Already approved in ${names.length ? names.join(', ') + ' or ' : ''}${last}? The line stays until the command ends.` +
+    (some.includes('codex') ? ' Codex may also review a request itself.' : '');
 }
 
 const answers = row => !['approval', 'list'].includes(row.kind);

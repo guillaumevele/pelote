@@ -7,6 +7,18 @@ pid, fd = pty.fork()
 if pid == 0:
     os.execvp(command[0], command)
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 120, 0, 0))
+
+
+def drain():
+    if select.select([fd], [], [], 0.1)[0]:
+        try:
+            if os.read(fd, 65536):
+                return
+        except OSError:
+            pass
+        time.sleep(0.1)  # The client is gone.
+
+
 seen, failed, end = '', None, time.time() + int(os.environ.get('LIMIT', '60'))
 for want, keys, pause, check in steps:
     while not re.search(want, re.sub(r'\s+', '', seen), re.I):
@@ -30,10 +42,17 @@ for want, keys, pause, check in steps:
         seen += re.sub(r'\x1b[\[(][0-9;?<>=]*[A-Za-z]', '', text)
     if failed:
         break
-    time.sleep(pause)
-    if check and subprocess.run(['bash', '-c', check]).returncode:
-        failed = 'check failed: ' + check
-        break
+    # Keeps reading meanwhile, like a real terminal: a client whose screen nobody reads may stop.
+    rest = time.time() + pause
+    while time.time() < rest:
+        drain()
+    if check:
+        running = subprocess.Popen(['bash', '-c', check])
+        while running.poll() is None:
+            drain()
+        if running.returncode:
+            failed = 'check failed: ' + check
+            break
     seen = ''
     for key in keys:
         os.write(fd, key.encode())

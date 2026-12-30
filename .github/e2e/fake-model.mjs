@@ -7,7 +7,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 const [, , portFile, scenario] = process.argv;
 const questions = [{ question: 'Blue or green cover?', header: 'Cover', multiSelect: false, id: 'cover',
   options: [{ label: 'Blue', description: 'Calm' }, { label: 'Green', description: 'Fresh' }] }];
-const command = 'sleep 2; touch made-by-test.txt';
+const command = 'sleep 2; touch made-by-test.txt', slow = command.replace('2', '8');
 const callPelote = `async function main() {
   for (const group of Object.values(tools)) for (const [name, run] of Object.entries(group)) if (/list_?projects$/i.test(name)) return await run({});
   throw new Error('no such tool in ' + JSON.stringify(Object.entries(tools).map(([group, all]) => [group, Object.keys(all)])));
@@ -48,7 +48,7 @@ function completions(res, body, wanted) {
   if (wanted && answer.length) writeFileSync(portFile + '.answer', JSON.stringify(answer));
   const go = wanted && name && !answer.length;
   const message = go ? { role: 'assistant', content: '', tool_calls: [{ index: 0, id: 'call00001', type: 'function', function: { name,
-    arguments: JSON.stringify(scenario === 'question' ? { questions: questions.map(({ id, multiSelect, ...q }) => q) } : program ? { code: callPelote } : scenario === 'pelote' ? {} : { command, description: 'Create a file' }) } }] } : { role: 'assistant', content: 'Done.' };
+    arguments: JSON.stringify(scenario === 'question' ? { questions: questions.map(({ id, multiSelect, ...q }) => q) } : program ? { code: callPelote } : scenario === 'pelote' ? {} : { command: JSON.stringify(body.messages).includes('GOPELOTE-SLOW') ? slow : command, description: 'Create a file' }) } }] } : { role: 'assistant', content: 'Done.' };
   const base = { id: 'c1', created: 1, model: body.model }, finish_reason = go ? 'tool_calls' : 'stop';
   const counts = { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 };
   if (!body.stream) return json(res, { ...base, object: 'chat.completion', choices: [{ index: 0, message, finish_reason }], usage: counts });

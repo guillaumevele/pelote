@@ -8,7 +8,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createPeloteServer } from './server.mjs';
 import { world } from './world.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
-import { fit, newCalls, readWaits } from './live.mjs';
+import { doubt, fit, newCalls, readWaits } from './live.mjs';
 
 const secret = 'EXEMPLE_CONFIDENTIEL_FICTIF';
 
@@ -712,13 +712,28 @@ test('an empty list says when each client was last heard, and every event counts
   assert.match(w.run('waiting').stdout, /Last heard: Claude Code just now\./);
 });
 
-test('only an approval of Codex says that its own reviewer may answer', t => {
-  const w = world(t);
+test('the doubt about approvals is said once under them, and names only the tools shown', t => {
+  const w = world(t), under = () => w.run('waiting').stdout.split('Needs an approval\n')[1].split('\n\n')[0].split('\n').slice(1).filter(line => !/Approve or refuse an action in [\w ]+\.  /.test(line));
   w.run('connect', '--yes');
   w.fire('claude', 'PermissionRequest', command);
-  assert.doesNotMatch(w.run('waiting').stdout, /reviews it/);
+  w.fire('claude', 'PermissionRequest', { ...command, session_id: 'second' });
+  const seen = w.run('waiting').stdout;
+  assert.equal(seen.match(/Approve or refuse an action in Claude Code\.  /g).length, 2);
+  assert.deepEqual(under(), ['  Already approved in Claude Code? The line stays until the command ends.']);
   w.fire('codex', 'PermissionRequest', command);
-  assert.match(w.run('waiting').stdout, /in Codex\. If you did, or if Codex reviews it for you, it may still be listed\./);
+  assert.deepEqual(under(), ['  Already approved in Claude Code or Codex? The line stays until the command ends. Codex may also review a request itself.']);
+  // An agent may repeat one line alone: there, each one keeps its own doubt.
+  assert.deepEqual(w.live().projects.map(p => (p.next.match(/If you did, (it may still be running|or if Codex reviews it for you)/g) ?? []).length), [2]);
+});
+
+test('a question has no doubt under it, and neither has an approval of OpenCode', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PreToolUse', { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Blue?' }] } });
+  assert.doesNotMatch(w.run('waiting').stdout, /Already approved/);
+  assert.equal(doubt([{ kind: 'approval', client: 'opencode' }, { kind: 'approval', client: 'claude', quiet: true }]), undefined);
+  assert.equal(doubt(['codex', 'vibe', 'opencode', 'claude'].map(client => ({ kind: 'approval', client }))),
+    'Already approved in Claude Code, Codex or Mistral Vibe? The line stays until the command ends. Codex may also review a request itself.');
 });
 
 test('the short line counts, hides no doubt and names no project', t => {

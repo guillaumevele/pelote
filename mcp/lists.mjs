@@ -7,6 +7,7 @@ import { parseJSON } from './json.mjs';
 
 const short = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
 export const listsFolder = home => join(home, 'lists');
+const unnamed = 'without a name';
 const own = /^[0-9a-f]{12}\.json(\.new)?$/;
 const words = value => typeof value === 'string' && /\S/.test(value);
 
@@ -35,7 +36,7 @@ const names = folder => { try { return readdirSync(folder).filter(name => own.te
 export function readLists(home) {
   const folder = listsFolder(home);
   return names(folder).filter(name => name.endsWith('.json')).map(key => {
-    let name = 'without a name', imported = false;
+    let name = unnamed, imported = false;
     try {
       const note = JSON.parse(readFile(join(folder, key)));
       if (words(note.name)) name = note.name;
@@ -60,10 +61,18 @@ export function addFile(path, home) {
 }
 
 // The same repository again takes the place of the import before.
-export function addImport(name, snapshot, home) {
+export function addImport(name, snapshot, home, status) {
   const { rows } = decisions(JSON.stringify(snapshot));
-  keep(home, 'import\n' + name.toLowerCase(), { name, snapshot });
+  keep(home, 'import\n' + name.toLowerCase(), { name, status, snapshot });
   return rows.length;
+}
+
+// The imports, with the status chosen then, for refresh. The date is missing when the note cannot be read.
+export function imports(home) {
+  return readLists(home).filter(list => list.imported && list.name !== unnamed).map(({ key, name, at }) => {
+    const { status } = JSON.parse(readFile(join(listsFolder(home), key)));
+    return { name, at, status: ['decision', 'active', 'idle'].includes(status) ? status : 'active' };
+  });
 }
 
 const removeEmpty = folder => { try { rmdirSync(folder); } catch (error) { if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error; } };

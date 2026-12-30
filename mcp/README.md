@@ -57,11 +57,13 @@ In Claude Code, call it from the script of your own [status line](https://code.c
 An agent is not the only one that waits for you. `waiting` and the MCP server can also show the open GitHub issues that carry the label `needs-decision`, and the decisions of a file of your own:
 
 ```sh
-# One repository. gh asks GitHub, Pelote only reads what it prints. It needs the packages: npm ci --ignore-scripts
+# One repository. gh asks GitHub with its own sign-in, Pelote only reads what it prints. It needs the packages: npm ci --ignore-scripts
 REPO=OWNER/REPO
-gh issue list --repo "$REPO" --state all --limit 100 \
+gh issue list --repo "$REPO" --label needs-decision --state open --limit 1000 \
   --json number,title,state,stateReason,labels |
   node from-issues.mjs owner-repo "$REPO" active --add
+
+node pelote.mjs refresh                  # later: reads all your imported repositories again
 
 node pelote.mjs add /path/to/plan.json   # a pelote.v1 file, see "Write your own snapshot"
 node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out
@@ -74,7 +76,7 @@ Needs your answer
 ```
 
 - One rule for the order: what waits right now comes first, oldest first. Then what was imported, oldest first.
-- An import is a photograph. Its line gives the time of the import, and stays until you import again: Pelote never contacts GitHub, and stores no token. The same repository again replaces its earlier import.
+- An import is a photograph. Its line gives the time of the import, and stays until you run `refresh`. That command alone lets `gh` ask GitHub, when you run it: nothing refreshes by itself, and Pelote reads and stores no token. A repository that cannot be read is named, keeps its earlier import with its age, and does not stop the others.
 - A file is read again each time, and never changed. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
 - A list that cannot be read is named, and hides nothing else. The last line of `waiting` names every list, even one without a decision. `--short` counts them apart, as `2 answers, 1 imported`, and they never ring the bell.
 - `disconnect` forgets every list. Your own files stay. The titles of imported issues are kept in `~/.pelote`, readable by you only.
@@ -113,7 +115,7 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 | Any of them asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
 | You answer, refuse, interrupt or close the session | The line goes away |
 | A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done` |
-| You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at", until the next import or change of the file |
+| You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at", until the next `refresh` or change of the file |
 | Claude Code or OpenCode is killed before an answer, OpenCode is closed before an answer, or you interrupt Claude Code while a helper is asking | `idle`, "No news since" |
 | Mistral Vibe is killed before an answer | The line goes away: a part of Vibe that is still running reports the end. If that part is killed too, `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
@@ -127,7 +129,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 **What it cannot see.**
 
 - Hooks turned off in the settings of one project, or by your organization, are not noticed.
-- Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends, which is why the line says it may still be running.
+- Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends. `waiting` says so once, under the list, and the MCP server on each line.
 - A question an agent writes as plain text at the end of its turn is not detected. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.
 - Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
 - When you approve a command in Mistral Vibe, then interrupt it while it runs, the line stays until your next message or the end of the session: Vibe reports nothing at that moment.
@@ -142,7 +144,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Gemini CLI, Grok Build and Cursor can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).
 - Usage, tasks and machines are empty: hooks do not report them.
 - Cloud sessions do not run the hooks of your computer.
-- Real sessions have been tried on macOS and on Ubuntu 24.04, there under WSL 2, with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.9 and OpenCode 1.16.2. In all four, an approval. In Claude Code, Vibe and OpenCode, also a question, a refusal, and the tool killed before an answer. In Codex, also a question. The tests on GitHub run them again, with a small local script as the model. Other Linux systems are only covered by the tests with made-up clients.
+- Real sessions have been tried on macOS and on Ubuntu 24.04, there under WSL 2, with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.9 and OpenCode 1.16.2. In all four, an approval. In Claude Code, Vibe and OpenCode, also a question, a refusal, and the tool killed before an answer. In Codex, also a question. The tests on GitHub run them again, except the question of Codex, with a small local script as the model. Other Linux systems are only covered by the tests with made-up clients.
 
 ### Taking it out
 

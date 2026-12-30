@@ -42,6 +42,13 @@ export function fromIssues(input, meta) {
   });
 }
 
+// The same reading for an import by hand and for "pelote refresh".
+export function importIssues(text, name, status, key=repositoryId(name)) {
+  const data=fromIssues(parseJSON(text),{key,name,status});
+  if(Buffer.byteLength(JSON.stringify(data))>=limit)throw new RangeError();
+  return data;
+}
+
 if (isMain(import.meta.filename)){
   try {
     const [key,name,status,...extra]=process.argv.slice(2);
@@ -59,14 +66,12 @@ if (isMain(import.meta.filename)){
       if(size>limit)throw new RangeError();
       chunks.push(part);
     }
-    const input=parseJSON(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
-    const data=fromIssues(input,{key,name,status});
+    const data=importIssues(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)),name,status,key);
     const result=JSON.stringify(data)+'\n';
-    if(Buffer.byteLength(result)>limit)throw new RangeError();
     if(save)await writeFile('pelote-import.json',result,{flag:'wx',mode:0o600});
     else if(add){
-      const count=addImport(name.trim(),data,peloteHome());
-      console.log(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". Import again to refresh it.`);
+      const count=addImport(name.trim(),data,peloteHome(),status);
+      console.log(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". Read again with "pelote refresh".`);
     } else process.stdout.write(result);
   } catch (error) {
     console.error(error.code==='EEXIST'?'pelote-import.json already exists. Nothing was replaced.':

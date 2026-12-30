@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
-import { clientNames, connected, connections, describe, fit, folderVariable, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
+import { clientNames, connected, connections, describe, doubt, fit, folderVariable, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -43,6 +43,7 @@ const usage = `Usage: ${me} <command>
   add FILE                             Show the decisions of a pelote.v1 file in the same list.
                                        For GitHub issues, see mcp/README.md.
   remove NAME                          Take that list out. Your file stays.
+  refresh                              Read the imported GitHub issues again: gh asks GitHub now.
   report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
                                        For a script, or an agent that Pelote does not hear.
                                        Prints an identifier.
@@ -80,7 +81,8 @@ function listOf(rows) {
     const group = rows.filter(keep);
     if (!group.length) continue;
     lines.push(paint(code, title));
-    for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`);
+    for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`);
+    if (doubt(group)) lines.push(paint('90', '  ' + doubt(group)));
     lines.push('');
   }
   return lines;
@@ -109,7 +111,7 @@ function screen(rows) {
 
 // Shown before anything is connected. Reads and writes nothing.
 function demo() {
-  const row = (title, client, kind, minutes, more) => ({ title, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
+  const row = (title, client, kind, minutes, more) => ({ title, client, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
   return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf([
     row('website', 'claude', 'question', 4), row('podcast', 'opencode', 'question', 1, { text: 'Which intro, calm or lively?' }),
     { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() },
@@ -201,7 +203,7 @@ async function connect(options) {
 
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
-const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
+const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
 if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
@@ -226,6 +228,22 @@ else if (command === 'add') {
     console.error(`Nothing was added: ${error.code ? `this file cannot be read, or Pelote cannot write in ${peloteHome()} (${error.code})` : 'this is not a pelote.v1 file with "source": "local". To see why, run check.mjs on it'}.`);
     process.exitCode = 1;
   }
+} else if (command === 'refresh') {
+  let all;
+  // The only command that needs the packages, like the import itself.
+  try { all = (await import('./refresh.mjs')).refresh(peloteHome()); } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+    console.error(`Nothing was refreshed: run "npm ci --ignore-scripts" in ${import.meta.dirname} first.`);
+    process.exitCode = 1;
+  }
+  let none = true;
+  for (const { name, count, at, why } of all ?? []) {
+    none = false;
+    if (!why) { console.log(plain(`${name}: ${count === 1 ? '1 decision' : `${count} decisions`}.`)); continue; }
+    console.error(plain(`${name}: not refreshed, the import from ${at ? ago(at) : 'before'} is kept. ${why}`));
+    process.exitCode = 1;
+  }
+  if (all && none) console.log('No imported issues to refresh. To import some, see mcp/README.md.');
 } else if (command === 'remove') {
   try { if (removeList(rest[0], peloteHome())) console.log(plain(`Removed: ${rest[0]}.`)); else { console.error('No list has this name. "waiting" shows the names.'); process.exitCode = 1; } } catch (error) {
     console.error(`Pelote cannot write in ${peloteHome()} (${error.code ?? error.message}).`);

@@ -111,7 +111,8 @@ Needs your answer
   studio/site  Decide: #12 Which cover for the launch?  imported 2 h ago
 
 Needs an approval
-  podcast      Approve or refuse an action in Claude Code. If you did, it may still be running.  just now
+  podcast      Approve or refuse an action in Claude Code.  just now
+  Already approved in Claude Code? The line stays until the command ends.
 ```
 
 A question and an approval are kept apart: one needs your judgment, the other a click. A question goes away when you answer. An approval stays until the command ends, because only OpenCode says when you approve. To see the question itself, connect with `--show-questions`. `node pelote.mjs disconnect` puts your settings back. It does not remove the MCP server below: [see how](mcp/README.md#taking-it-out).
@@ -122,7 +123,7 @@ Pelote notes the tool, the folder name, the time and the kind of wait on your co
 
 An empty list means that nothing was reported, not that every agent is done. Pelote says when it last heard each tool. It does not see a question an agent writes as plain text or a cloud session, and it does not listen to Gemini or Grok. Those two can still ask Pelote through MCP, and any script or agent can say that it waits, in one line: [`pelote report`](mcp/README.md#from-a-script-or-another-agent). If you only use Claude Code, its own `claude agents` view may be enough. [How it works, and its limits](mcp/README.md#connect-your-tools).
 
-The second line above is a GitHub issue. The same list can hold the issues that wait for your decision, and the decisions of a file of your own, each with its source and its age: [see how](mcp/README.md#your-other-decisions-in-the-same-list).
+The second line above is a GitHub issue. The same list can hold the issues that wait for your decision, and the decisions of a file of your own, each with its source and its age. `node pelote.mjs refresh` reads your imported issues again, when you ask: [see how](mcp/README.md#your-other-decisions-in-the-same-list).
 
 ### Ask from any agent
 

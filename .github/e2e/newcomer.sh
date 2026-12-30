@@ -81,17 +81,17 @@ say 'one command, nothing connected'
 (cd "$HOME" && npx -y "git+file://$(cd "$here/../.." && pwd)" demo) | grep -A3 '^Made-up projects'
 [ ! -e "$HOME/.pelote" ]
 
-say 'OpenCode opens once before Pelote: its first start installs a package of its own, and can take minutes'
+say 'the package that OpenCode installs at its first start'
+# Installed here by npm, once. Left to OpenCode, this took two minutes on macOS, and the Ubuntu machine of GitHub stopped before the end.
 export VIBE_TOKEN_STORE=memory PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring OPENCODE_DISABLE_MODELS_FETCH=1
-serve question
-drive '[["Done", [], 1, "for _ in $(seq 400); do [ -f ~/.config/opencode/package-lock.json ] && exit; sleep 1; done; exit 1"]]' opencode --prompt hello
-[ -d "$HOME/.config/opencode/node_modules/@opencode-ai/plugin" ]
+(cd "$HOME/.config/opencode" && npm install --ignore-scripts --no-audit --no-fund "@opencode-ai/plugin@$(opencode --version)")
 
 say connect
 (cd "$MCP" && python3 "$here/drive.py" '[["Goahead", ["y\r"], 0, ""], ["Youragentscan", [], 1, ""]]' node pelote.mjs connect)
 if cmp -s "$HOME/before/settings.json" "$HOME/.claude/settings.json"; then echo 'connect changed nothing'; exit 1; fi
 
 say 'Claude Code asks a question'
+serve question
 printf '{"hasCompletedOnboarding":true,"theme":"dark","projects":{"%s":{"hasTrustDialogAccepted":true}}}' "$HOME/website" > "$HOME/.claude.json"
 export ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_AUTH_TOKEN=local CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1
 # An issue that waits for a decision, as gh exports it, joins the same list.
@@ -116,8 +116,10 @@ for tool in vibe opencode; do
   [ ! -f "$HOME/website/made-by-test.txt" ] || fail 'the command ran'
   say "$name is interrupted while the command runs"
   # Vibe says nothing at that moment, as the guide tells: the line goes away with the next message or the end of the session.
-  if [ $tool = vibe ]; then then='shows Mistral'; else then=quiet; fi
-  { drive '[["Allowonce", ["\r"], 2, ""], [".", ["\u001b", "\u001b"], 0, ""], [".", [], 3, "'"$then"'"]]' "${start[@]}" GOPELOTE && quiet; } || fail 'an interruption is not seen as the guide tells'
+  # The command takes 8 seconds: long enough to be interrupted for sure, and the last look comes after its end.
+  if [ $tool = vibe ]; then then='shows Mistral' stop='[".", ["\u001b", "\u001b"], 0, ""]'
+  else then=quiet stop='[".", ["\u001b"], 1, ""], ["againtointerrupt", ["\u001b"], 0, ""]'; fi
+  { drive '[["Allowonce", ["\r"], 2, ""], '"$stop"', [".", [], 9, "'"$then"'"]]' "${start[@]}" GOPELOTE-SLOW && quiet; } || fail 'an interruption is not seen as the guide tells'
   [ ! -f "$HOME/website/made-by-test.txt" ] || { rm -f "$HOME/website/made-by-test.txt"; fail 'it was not interrupted'; }
 done
 
