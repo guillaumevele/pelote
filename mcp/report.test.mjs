@@ -32,6 +32,8 @@ test('a report opens a wait, --done closes it, without any client connected', t 
   assert.equal(statSync(join(w.state, 'reports')).mode & 0o777, 0o700);
   assert.deepEqual([w.run('report', '--done', id).status, w.run('report', '--done', id).status], [0, 1]);
   assert.match(w.run('waiting').stdout, /^Nothing reported\.\n/);
+  // No tool is heard: an empty status bar would look calm.
+  assert.equal(w.run('waiting', '--short').stdout, 'Pelote: not connected\n');
   assert.ok(!existsSync(join(w.root, 'claude')) && !existsSync(join(w.root, 'codex')));
 });
 

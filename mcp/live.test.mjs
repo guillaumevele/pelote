@@ -982,7 +982,7 @@ test('demo shows made-up waits, and neither reads nor writes anything', t => {
   const w = world(t);
   const { status, stdout, stderr } = w.run('demo');
   assert.deepEqual([status, stderr], [0, '']);
-  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Needs an approval\n[^]*No news\n/);
+  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Needs an approval\n[^]*No news\n[^]*From your lists\n/);
   assert.match(stdout, /github\.com\/guillaumevele\/pelote#connect-your-own-agents/);
   assert.ok(!existsSync(w.state));
   // Real waits stay out of it.

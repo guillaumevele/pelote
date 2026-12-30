@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { imports } from './lists.mjs';
 import { world } from './world.fixture.mjs';
 
 const issue = (number, title) => ({ number, title, state: 'OPEN', stateReason: null, labels: [{ name: 'needs-decision' }] });
@@ -86,7 +87,9 @@ test('the choice made at the import stays, and a name that is not a repository i
   load(w, [issue(2, 'Colour')], 'my-list');
   gh(w, { 'studio/site': '[]' });
   assert.match(w.run('refresh').stderr, /my-list: not refreshed.*not the name of a repository/);
-  assert.match(w.run('waiting').stdout, /studio\/site {2}Decide: see this project/);
+  assert.equal(imports(w.state).find(list => list.name === 'studio/site').status, 'decision');
+  // Without an issue to decide, no decision is made up.
+  assert.doesNotMatch(w.run('waiting').stdout, /studio\/site {2}Decide/);
   assert.equal(readFileSync(join(w.root, 'asked'), 'utf8').trim().split('\n').length, 1);
   // One that can no longer be read is repaired.
   unlinkSync(join(w.root, 'asked'));

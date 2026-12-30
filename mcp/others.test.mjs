@@ -266,3 +266,67 @@ test('a lost Pelote folder does not keep its hooks', t => {
   assert.equal(text(w.file('vibe')), '# mine\n');
   assert.ok(!existsSync(w.file('opencode')));
 });
+
+test('a hook of the person that Pelote cannot read is kept as it is, and blocks nothing', t => {
+  for (const line of ['command = """echo ok"""', 'command = """\necho ok\n"""', 'command = "echo ok" # says "ok"']) {
+    const w = world(t, { ...both, opencode: null }), own = `[[hooks]]\nname = "mine"\ntype = "post_agent"\n${line}\n`;
+    put(w.file('vibe'), own);
+    assert.match(w.run('connect', '--yes').stdout, /Mistral Vibe: connected/, line);
+    assert.equal(w.run('disconnect').status, 0);
+    assert.equal(text(w.file('vibe')), own);
+    // Added after connect, it does not keep Pelote there either.
+    put(w.file('vibe'), '# mine\n');
+    w.run('connect', '--yes');
+    writeFileSync(w.file('vibe'), text(w.file('vibe')) + own);
+    assert.doesNotMatch(w.run('waiting').stdout, /cannot be read/);
+    assert.match(w.run('disconnect').stdout, /Pelote removed/);
+    assert.equal(text(w.file('vibe')).replace(/^# mine\n+/, ''), own);
+  }
+  // A line of Pelote that was changed by hand is not a line of the person.
+  const w = world(t, { ...both, opencode: null });
+  w.run('connect', '--yes');
+  const changed = text(w.file('vibe')).replace(/^(command = .*)$/m, '$1 # says "ok"');
+  writeFileSync(w.file('vibe'), changed);
+  assert.equal(w.run('connect', '--yes').status, 1);
+  assert.equal(text(w.file('vibe')), changed);
+});
+
+test('OpenCode connected in two folders reports one request once', async t => {
+  const w = world(t, { ...both, vibe: null });
+  w.run('connect', '--yes');
+  const first = await opencode(w), usual = w.file('opencode');
+  w.env.OPENCODE_CONFIG_DIR = join(w.root, 'o2');
+  w.run('connect', '--yes');
+  const { Pelote } = await import(pathToFileURL(join(w.root, 'o2', 'plugins', 'pelote.js')).href);
+  const second = await Pelote({ directory: join(w.project, 'src') });
+  assert.ok(existsSync(usual));
+  const send = async (type, properties) => { second.event({ event: { type, properties } }); await first(type, properties); };
+  await send('permission.asked', { id: 'p1', sessionID: 'o1', permission: 'bash' });
+  assert.equal(readdirSync(join(w.state, 'waits')).length, 2);
+  assert.match(w.run('waiting', '--short').stdout, /^1 approval/);
+  await send('permission.asked', { id: 'p2', sessionID: 'o1', permission: 'bash' });
+  assert.match(w.run('waiting', '--short').stdout, /^2 approvals/);
+  await send('permission.replied', { sessionID: 'o1', requestID: 'p1' });
+  await send('permission.replied', { sessionID: 'o1', requestID: 'p2' });
+  assert.deepEqual(next(w), []);
+});
+
+test('the folder of OpenCode is named as it is, and goes away only when connect made it', t => {
+  const w = world(t, { ...both, vibe: null }), folder = join(w.root, '.config', 'opencode');
+  w.run('connect', '--yes');
+  assert.match(w.run('waiting').stdout, /OpenCode \(~\/\.config\/opencode[ )]/);
+  // Connected again: who made the folder is not forgotten.
+  w.run('connect', '--yes', '--show-questions');
+  w.run('disconnect');
+  assert.ok(!existsSync(folder));
+  mkdirSync(folder, { recursive: true });
+  w.run('connect', '--yes');
+  w.run('disconnect');
+  assert.deepEqual(readdirSync(folder), []);
+  w.run('disconnect');
+  spawnSync('/bin/rm', ['-r', folder]);
+  w.run('connect', '--yes');
+  writeFileSync(join(folder, 'mine.json'), '{}');
+  w.run('disconnect');
+  assert.deepEqual(readdirSync(folder), ['mine.json']);
+});

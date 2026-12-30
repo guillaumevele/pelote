@@ -66,16 +66,18 @@ gh issue list --repo "$REPO" --label needs-decision --state open --limit 1000 \
 node pelote.mjs refresh                  # later: reads all your imported repositories again
 
 node pelote.mjs add /path/to/plan.json   # a pelote.v1 file, see "Write your own snapshot"
-node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out
+node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out. Two of the same name? Give the address
 ```
 
 ```
 Needs your answer
   website      Answer a question in Claude Code.  4 min ago
+
+From your lists
   studio/site  Decide: #12 Which cover for the launch?  imported 2 h ago
 ```
 
-- One rule for the order: what waits right now comes first, oldest first. Then what was imported, oldest first.
+- What waits right now comes first. Your lists come last, under their own title, so that they never push a live request out of a small window. In each group, the oldest is first.
 - An import is a photograph. Its line gives the time of the import, and stays until you run `refresh`. That command alone lets `gh` ask GitHub, when you run it: nothing refreshes by itself, and Pelote reads and stores no token. A repository that cannot be read is named, keeps its earlier import with its age, and does not stop the others.
 - A file is read again each time, and never changed. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
 - A list that cannot be read is named, and hides nothing else. The last line of `waiting` names every list, even one without a decision. `--short` counts them apart, as `2 answers, 1 imported`, and they never ring the bell.
@@ -152,7 +154,7 @@ Run `disconnect` before you go back to an older Claude Code. If the settings hav
 
 When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder, then `connect` again in each. If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it. If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
 
-When Pelote cannot rewrite a settings file without a loss (a comment, a repeated key, a number of more than 15 digits, a missing end), it changes nothing. In `hooks.toml` of Vibe, comments are fine, and only a list written as `hooks = [...]` is refused. `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours. It prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
+When Pelote cannot rewrite a settings file without a loss (a comment, a repeated key, a number of more than 15 digits, a missing end), it changes nothing. In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. A list written as `hooks = [...]` is refused, and so is a line of Pelote that was changed by hand. `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours. It prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
 
 `disconnect` does not touch the MCP server, which you added yourself. Remove it with the command of your client:
 
@@ -192,7 +194,7 @@ Then ask your agent: "Which project is waiting for my decision, and what should 
 | `pelote_usage` | `{"id":"video","provider":"Mistral"}` | Input, output and total tokens over 24 hours |
 | `pelote_limits` | `{"provider":"Mistral"}` | Share of each plan used, with its reset time |
 
-To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it was connected to, with the number of settings folders. If your agent had to ask you before calling Pelote, the answer leaves that request out: you have just approved it. `waiting` still lists it until the call ends. Pelote recognizes it by its tool, its arguments and the client that started the server. If two of them look alike, or if `ps` does not work, both stay.
+To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it was connected to, with the number of settings folders. If your agent had to ask you before calling Pelote, the answer leaves that request out: you have just approved it. If another session of the same process is asking for the same call at that moment, its request may be left out instead. `waiting` still lists it until the call ends. Pelote recognizes it by its tool, its arguments and the client that started the server. If two of them look alike, or if `ps` does not work, both stay.
 
 Every snapshot result repeats the schema, the source and the snapshot date. An unknown identifier returns an error. An empty usage list means "absent or unknown" and gives `total: null`. Only an explicit measurement can be zero.
 

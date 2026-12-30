@@ -2,7 +2,7 @@
 // Pelote reads the file each time and never changes it. Its own notes stay in the Pelote folder. No package needed.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { parseJSON } from './json.mjs';
 
 const short = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
@@ -12,13 +12,14 @@ const own = /^[0-9a-f]{12}\.json(\.new)?$/;
 const words = value => typeof value === 'string' && /\S/.test(value);
 
 // Only what is shown is checked here. check.mjs looks at the whole file, and names the first field to fix.
-function decisions(raw) {
+function decisions(raw, imported = false) {
   const data = parseJSON(raw);
   if (data.schema !== 'pelote.v1' || data.source !== 'local' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(data.at) || !Number.isFinite(Date.parse(data.at)) || !Array.isArray(data.projects)) throw new Error();
   const rows = data.projects.flatMap(({ name, status, next, tasks }) => {
     if (!words(name) || !['decision', 'active', 'idle'].includes(status) || next !== null && !words(next) || !Array.isArray(tasks) || !tasks.every(task => words(task?.title))) throw new Error();
     if (status !== 'decision') return [];
     const asks = tasks.filter(task => task.status === 'waiting').map(task => task.title);
+    if (imported && !asks.length) return [];  // Only an issue can be decided there.
     return (asks.length ? asks : [next ?? 'see this project']).map(text => ({ project: name, text }));
   });
   return { at: data.at, rows };
@@ -33,16 +34,18 @@ function readFile(file) {
 const names = folder => { try { return readdirSync(folder).filter(name => own.test(name)); } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };
 
 // Every list, each with its rows, or "lost" when it cannot be read.
+// "address" is the file, or else the note about it: two lists may have the same name.
 export function readLists(home) {
   const folder = listsFolder(home);
   return names(folder).filter(name => name.endsWith('.json')).map(key => {
-    let name = unnamed, imported = false;
+    let name = unnamed, imported = false, address = join(folder, key);
     try {
       const note = JSON.parse(readFile(join(folder, key)));
       if (words(note.name)) name = note.name;
       imported = note.file === undefined;
-      return { key, name, imported, ...decisions(imported ? JSON.stringify(note.snapshot) : readFile(note.file)) };
-    } catch { return { key, name, imported, rows: [], lost: true }; }
+      if (words(note.file)) address = note.file;
+      return { key, name, imported, address, ...decisions(imported ? JSON.stringify(note.snapshot) : readFile(note.file), imported) };
+    } catch { return { key, name, imported, address, rows: [], lost: true }; }
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -62,7 +65,7 @@ export function addFile(path, home) {
 
 // The same repository again takes the place of the import before.
 export function addImport(name, snapshot, home, status) {
-  const { rows } = decisions(JSON.stringify(snapshot));
+  const { rows } = decisions(JSON.stringify(snapshot), true);
   keep(home, 'import\n' + name.toLowerCase(), { name, status, snapshot });
   return rows.length;
 }
@@ -77,12 +80,14 @@ export function imports(home) {
 
 const removeEmpty = folder => { try { rmdirSync(folder); } catch (error) { if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error; } };
 
-// How many lists had this name. The file of the person stays.
+// Gives the lists of this name or address. One is taken out only when it is alone. The file of the person stays.
 export function removeList(name, home) {
-  const gone = readLists(home).filter(list => list.name === name);
-  for (const { key } of gone) unlinkSync(join(listsFolder(home), key));
+  const all = readLists(home), exact = all.filter(list => name.includes('/') && list.address === resolve(name));
+  const found = exact.length ? exact : all.filter(list => list.name === name);
+  if (found.length !== 1) return found;
+  unlinkSync(join(listsFolder(home), found[0].key));
   removeEmpty(listsFolder(home));
-  return gone.length;
+  return found;
 }
 
 // Forgets them all, for disconnect. False when there was none.

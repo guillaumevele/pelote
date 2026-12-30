@@ -56,6 +56,14 @@ class Changed extends Error {
 const remove = file => { try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; } };
 const removeEmpty = dir => { try { rmdirSync(dir); } catch { /* used by something else */ } };
 
+// The folders that connect made for this file, as long as nothing else came in. "made" is the first of them.
+function removeMade(file, made) {
+  if (!made) return;
+  const dir = dirname(file);
+  removeEmpty(dir);
+  if (basename(dir) === 'plugins' && dir.startsWith(made + '/')) removeEmpty(dirname(dir));
+}
+
 // "before" is what the file held when the new version was prepared. Someone else may have saved it since:
 // look again right before the change. No file system lets us close the last instant between the two.
 function unchanged(file, before) {
@@ -388,7 +396,7 @@ export function apply(step, { home = peloteHome() } = {}) {
   const showQuestions = step.texts;
   unchanged(step.target, step.before);
   const dir = dirname(step.target);
-  const made = mkdirSync(dir, { recursive: true, mode: 0o700 }) !== undefined || step.made;
+  const first = mkdirSync(dir, { recursive: true, mode: 0o700 }), made = step.made || (first ?? false);
   const mode = step.before ? statSync(step.target).mode & 0o777 : 0o600;
   const file = recordFile(home, step.id, step.folder);
   const earlier = read(file);
@@ -447,7 +455,7 @@ function clean(id, file, record, home) {
     const mode = statSync(file).mode & 0o777;
     if (record && digest(now) === record.written && (back || record.original === null && file === record.file)) {
       if (back) save(file, back, mode, now);
-      else { unchanged(file, now); remove(file); if (record.made) removeEmpty(dirname(file)); }
+      else { unchanged(file, now); remove(file); removeMade(file, record.made); }
       return 'restored';
     }
     const text = now.toString('utf8');
@@ -459,7 +467,7 @@ function clean(id, file, record, home) {
     const next = format.write(rest, text);
     if (!other && next && mentions(next.toString('utf8'))) return 'failed';
     if (next) save(file, next, mode, now);
-    else { unchanged(file, now); remove(file); if (record?.made) removeEmpty(dirname(file)); }
+    else { unchanged(file, now); remove(file); removeMade(file, record?.made); }
     return 'cleaned';
   } catch (error) {
     if (error instanceof Changed) return 'changed';

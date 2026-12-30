@@ -28,8 +28,11 @@ export const settingsFile = id => {
 // The value of that variable for a file that settingsFile gave.
 export const settingsFolder = (id, file) => id === 'opencode' ? dirname(dirname(file)) : dirname(file);
 // The hooks in that file, in the shape of Claude Code. Vibe and OpenCode hold each command on a line of its own.
+// A command that the person wrote in another way is left out: only the lines of Pelote must be understood.
 export const hooksIn = (id, text) => ['vibe', 'opencode'].includes(id)
-  ? { hooks: { all: [{ hooks: [...text.matchAll(/^(?:command =|  (?:open|close):) (".*"),?$/gm)].map(([, command]) => ({ command: JSON.parse(command) })) }] } }
+  ? { hooks: { all: [{ hooks: [...text.matchAll(/^(?:command =|  (?:open|close):) (".*"),?$/gm)].flatMap(([, command]) => {
+    try { return [{ command: JSON.parse(command) }]; } catch (error) { if (mentions(command)) throw error; return []; }
+  }) }] } }
   : JSON.parse(text);
 export const hookFile = home => join(home, 'hook.sh');
 const hour = 3_600_000;
@@ -108,7 +111,7 @@ export function connected(home = peloteHome(), paths = false) {
     const mine = all.filter(row => row.id === id), known = mine.filter(row => !row.damaged);
     // Most people have neither Vibe nor OpenCode: name them once they were used here.
     if (!mine.length) { if (['claude', 'codex'].includes(id) || existsSync(settingsFolder(id, settingsFile(id)))) no.push(name); }
-    else if (known.length) yes.push(`${name} (${paths ? known.map(row => short(dirname(row.asked ?? row.file)) + (deaf(home, row) ? ' [not heard, see above]' : '')).sort().join(', ')
+    else if (known.length) yes.push(`${name} (${paths ? known.map(row => short(settingsFolder(id, row.asked ?? row.file)) + (deaf(home, row) ? ' [not heard, see above]' : '')).sort().join(', ')
       : known.length + (known.length > 1 ? ' settings folders' : ' settings folder')})`);
   }
   return { yes: yes.join(', '), no: no.join(', '), lists: readLists(home) };
@@ -181,7 +184,7 @@ export function silentClients({ home = peloteHome(), command } = {}) {
     return [(run ? why.slice(0, -again.length) : why) + (several ? paths ? ` Settings: ${row.file ?? row.name}` : ' This is about one of its settings folders.' : '') +
       (run ? ` Run: ${command(row)}` : '')];
   });
-  for (const { name, lost } of readLists(home)) if (lost) lines.push(`The list ${name} cannot be read, so its decisions are not shown.` + (paths ? ` Run: ${command({ list: name })}` : ''));
+  for (const { name, address, lost } of readLists(home)) if (lost) lines.push(`The list ${name} cannot be read, so its decisions are not shown.` + (paths ? ` Run: ${command({ list: address })}` : ''));
   // With paths, the caller gives the command to run there.
   if (all.length && !paths) for (const { name } of reportsElsewhere(home)) lines.push(`The settings of ${name} in use here report to another Pelote folder, so its silence here proves nothing.`);
   return [...new Set(lines)];
@@ -224,7 +227,7 @@ function exists(pid) {
 
 export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   const from = new Map(connections(home).map(row => [row.id + row.folder, row]));
-  const rows = list(join(home, 'waits')).filter(name => name.endsWith('.json')).flatMap(name => {
+  const noted = list(join(home, 'waits')).filter(name => name.endsWith('.json')).flatMap(name => {
     try {
       const row = JSON.parse(readFileSync(join(home, 'waits', name), 'utf8'));
       const settings = from.get(row.client + row.folder);
@@ -233,6 +236,11 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
       return clientNames[row.client] && row.project && Number.isFinite(Date.parse(row.at)) ? [{ ...row, key: name + row.at }] : [];
     } catch { return []; }  // Answered between the two reads.
   });
+  // OpenCode runs the plugins of both folders when OPENCODE_CONFIG_DIR adds one: the same request is then noted twice.
+  const request = ({ client, pid, place, key }) => client === 'opencode' ? [pid, place, key.split('-')[3].slice(0, 12)].join() : key;
+  const seen = new Map();
+  for (const row of noted) if (!seen.has(request(row)) || row.text) seen.set(request(row), row);
+  const rows = [...seen.values()];
   const words = value => typeof value === 'string' && /\S/.test(value);
   for (const name of list(reportsFolder(home)).filter(name => /^[0-9a-f]{12}\.json$/.test(name))) {
     try {
@@ -296,10 +304,10 @@ export function shortLine(home = peloteHome()) {
     ...silentNames(home).map(name => name + ' not heard'),
     ...readLists(home).filter(list => list.lost).map(({ name }) => plain(name) + ' not read'),
     ...away
-  ].join(', ');
+  ].join(', ') || (isConnected(home) ? '' : 'Pelote: not connected');  // Reports or lists alone: no tool is heard.
 }
 
-// In a small window, keeps the top: what needs an answer comes first. The last row stays free for the cursor.
+// In a small window, keeps the top: what waits right now comes first. The last row stays free for the cursor.
 const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]|\p{Emoji_Presentation}/u;
 export function fit(text, rows, columns, waiting = 0) {
   if (!rows || !columns) return text;

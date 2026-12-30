@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
-import { clientNames, connected, connections, describe, doubt, fit, folderVariable, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
+import { clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -43,6 +43,7 @@ const usage = `Usage: ${me} <command>
   add FILE                             Show the decisions of a pelote.v1 file in the same list.
                                        For GitHub issues, see mcp/README.md.
   remove NAME                          Take that list out. Your file stays.
+                                       If two have the same name, give the address of the file.
   refresh                              Read the imported GitHub issues again: gh asks GitHub now.
   report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
                                        For a script, or an agent that Pelote does not hear.
@@ -74,9 +75,10 @@ function listOf(rows) {
   const width = Math.max(0, ...rows.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
-    ['Needs your answer', '1;35', r => !r.quiet && r.kind !== 'approval'],
+    ['Needs your answer', '1;35', r => !r.quiet && !['approval', 'list'].includes(r.kind)],
     ['Needs an approval', '1;33', r => !r.quiet && r.kind === 'approval'],
-    ['No news', '1;90', r => r.quiet]
+    ['No news', '1;90', r => r.quiet],
+    ['From your lists', '1;35', r => r.kind === 'list']
   ]) {
     const group = rows.filter(keep);
     if (!group.length) continue;
@@ -96,7 +98,8 @@ function screen(rows) {
   const lines = listOf(rows);
   // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
   const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
-  if (!rows.length) {
+  // An imported decision says nothing of the tools: their silence is still told.
+  if (!rows.length || isConnected() && rows.every(row => row.kind === 'list')) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
     const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
@@ -105,7 +108,8 @@ function screen(rows) {
   const { yes, no, lists } = connected(undefined, true);
   if (lines.at(-1)) lines.push('');
   lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))));
-  if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, imported, at, lost }) => `${name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
+  const twice = name => lists.filter(list => list.name === name).length > 1;
+  if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, address, imported, at, lost }) => `${twice(name) ? address : name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
 }
 
@@ -114,8 +118,8 @@ function demo() {
   const row = (title, client, kind, minutes, more) => ({ title, client, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
   return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf([
     row('website', 'claude', 'question', 4), row('podcast', 'opencode', 'question', 1, { text: 'Which intro, calm or lively?' }),
-    { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() },
-    row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true })
+    row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true }),
+    { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() }
   ]), 'To see your own: https://github.com/guillaumevele/pelote#connect-your-own-agents'].join('\n');
 }
 
@@ -245,7 +249,14 @@ else if (command === 'add') {
   }
   if (all && none) console.log('No imported issues to refresh. To import some, see mcp/README.md.');
 } else if (command === 'remove') {
-  try { if (removeList(rest[0], peloteHome())) console.log(plain(`Removed: ${rest[0]}.`)); else { console.error('No list has this name. "waiting" shows the names.'); process.exitCode = 1; } } catch (error) {
+  try {
+    const found = removeList(rest[0], peloteHome());
+    if (found.length === 1) console.log(plain(`Removed: ${rest[0]}.`));
+    else {
+      console.error(found.length ? `${found.length} lists have this name, so nothing was removed. Choose one:` + found.map(list => '\n  ' + plain(again({ list: list.address }))).join('') : 'No list has this name. "waiting" shows the names.');
+      process.exitCode = 1;
+    }
+  } catch (error) {
     console.error(`Pelote cannot write in ${peloteHome()} (${error.code ?? error.message}).`);
     process.exitCode = 1;
   }
@@ -312,7 +323,7 @@ else if (command === 'add') {
       rows = readWaits();
       if (bell && connections().some(({ id }) => id === 'codex')) mute = '\nNo bell for an approval of Codex: its own reviewer may handle it.';
     } catch { /* view() says why */ }
-    const open = rows?.filter(row => !row.quiet).length;
+    const open = rows?.filter(row => !row.quiet && row.kind !== 'list').length;
     const now = fit(view() + mute, process.stdout.rows, process.stdout.columns, open);
     if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
     last = now;
