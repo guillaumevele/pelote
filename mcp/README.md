@@ -130,6 +130,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends, which is why the line says it may still be running.
 - A question an agent writes as plain text at the end of its turn is not detected. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.
 - Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
+- When you approve a command in Mistral Vibe, then interrupt it while it runs, the line stays until your next message or the end of the session: Vibe reports nothing at that moment.
 - When you refuse a tool of an MCP server in Codex, the line stays until Codex ends its turn: no hook says it earlier.
 - Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.

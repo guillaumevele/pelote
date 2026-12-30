@@ -20,7 +20,7 @@ quiet() {  # The end of a wait takes a moment to arrive.
   for _ in $(seq 40); do pelote waiting | grep -Eq 'Needs|No news' || return 0; sleep 0.25; done
   pelote waiting; return 1
 }
-export -f shows pelote
+export -f shows pelote quiet
 failed=
 fail() {  # Goes on, to tell about every tool. Everything here is made up, so it can all be shown.
   echo "FAILED: $*"; failed=1
@@ -34,9 +34,10 @@ fail() {  # Goes on, to tell about every tool. Everything here is made up, so it
   echo '-- processes'; ps -axo pid,ppid,comm | grep -iE 'vibe|opencode|python|hook|node' || true
 }
 pick() { case $1 in vibe) name='Mistral Vibe' start=(vibe) ;; opencode) name=OpenCode start=(opencode --prompt) ;; esac; }
-ask() {  # tool, what happens, text on its screen, key to answer, text after that, line of Pelote meanwhile
+ask() {  # tool, what happens, text on its screen, key to answer, text after that, line of Pelote meanwhile.
+  # The wait must end while the tool is still open.
   pick "$1"; say "$name $2"
-  { drive "[[\"$3\", [\"$4\"], 2, \"shows \\\"$6 $name.\\\"\"], [\"$5\", [], 1, \"\"]]" "${start[@]}" GOPELOTE && quiet; } || fail "$name $2"
+  { drive "[[\"$3\", [\"$4\"], 2, \"shows \\\"$6 $name.\\\"\"], [\"$5\", [], 1, \"quiet\"]]" "${start[@]}" GOPELOTE && quiet; } || fail "$name $2"
 }
 serve() {
   [ -z "$model" ] || kill "$model"
@@ -113,6 +114,11 @@ for tool in vibe opencode; do
   rm -f "$HOME/website/made-by-test.txt"
   ask $tool 'is refused' Allowonce '\u001b' 'Done|reject|denied|interrupt' 'website  Approve or refuse an action in'
   [ ! -f "$HOME/website/made-by-test.txt" ] || fail 'the command ran'
+  say "$name is interrupted while the command runs"
+  # Vibe says nothing at that moment, as the guide tells: the line goes away with the next message or the end of the session.
+  if [ $tool = vibe ]; then then='shows Mistral'; else then=quiet; fi
+  { drive '[["Allowonce", ["\r"], 2, ""], [".", ["\u001b", "\u001b"], 0, ""], [".", [], 3, "'"$then"'"]]' "${start[@]}" GOPELOTE && quiet; } || fail 'an interruption is not seen as the guide tells'
+  [ ! -f "$HOME/website/made-by-test.txt" ] || { rm -f "$HOME/website/made-by-test.txt"; fail 'it was not interrupted'; }
 done
 
 say 'Claude Code asks to run a command'
