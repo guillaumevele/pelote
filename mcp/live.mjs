@@ -86,7 +86,7 @@ export function connected(home = peloteHome(), paths = false) {
   for (const [id, name] of Object.entries(clientNames)) {
     const mine = all.filter(row => row.id === id), known = mine.filter(row => !row.damaged);
     if (!mine.length) no.push(name);
-    else if (known.length) yes.push(`${name} (${paths ? known.map(row => short(dirname(row.asked ?? row.file))).sort().join(', ')
+    else if (known.length) yes.push(`${name} (${paths ? known.map(row => short(dirname(row.asked ?? row.file)) + (deaf(home, row) ? ' [not heard, see above]' : '')).sort().join(', ')
       : known.length + (known.length > 1 ? ' settings folders' : ' settings folder')})`);
   }
   return { yes: yes.join(', '), no: no.join(', ') };
@@ -232,6 +232,18 @@ export function shortLine(home = peloteHome()) {
     ...silentNames(home).map(name => name + ' not heard'),
     ...away
   ].join(', ');
+}
+
+// In a small window, keeps the top: what needs an answer comes first. The last row stays free for the cursor.
+const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]|\p{Emoji_Presentation}/u;
+export function fit(text, rows, columns) {
+  if (!rows || !columns) return text;
+  const lines = text.split('\n');
+  const height = line => Math.max(1, Math.ceil([...line.replace(/\x1b\[[\d;]*m/g, '')].reduce((n, c) => n + (wide.test(c) ? 2 : 1), 0) / columns));
+  if (lines.reduce((n, line) => n + height(line), 0) < rows) return text;
+  const top = [];
+  for (let used = 0; lines.length && used + height(lines[0]) <= rows - 2; top.push(lines.shift())) used += height(lines[0]);
+  return [...top, '… more below'].join('\n');
 }
 
 // Which waits deserve a sound: new, seen on two looks in a row, and surely for a person.

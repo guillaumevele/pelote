@@ -96,7 +96,7 @@ node pelote.mjs connect
 From then on they say by themselves when they need you:
 
 ```sh
-node pelote.mjs waiting   # add --watch to keep it open, and --bell to hear new ones
+node pelote.mjs waiting   # add --watch to keep it open, and --bell to hear new ones (not the approvals of Codex)
 ```
 
 ```

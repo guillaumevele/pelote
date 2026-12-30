@@ -43,7 +43,8 @@ def iso(seconds):
 
 def limit(name, used, resets=None):
     if not 0 <= used <= 100: raise ValueError("Not a percentage.")
-    return {"name": name, "used": round(used), "resets": resets}
+    # Down, so that 99.5% never looks used up. The rest of a computed share is not a digit.
+    return {"name": name, "used": int(used + 1e-6), "resets": resets}
 
 
 def run(argv, timeout=30):

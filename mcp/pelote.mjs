@@ -5,7 +5,7 @@ import { existsSync, statSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, stillThere, strangers, tidy } from './connect.mjs';
-import { connected, connections, describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
+import { connected, connections, describe, fit, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -23,7 +23,8 @@ const usage = `Usage: ${me} <command>
 
   connect [--yes] [--show-questions]   Listen to Claude Code and Codex. Shows the change and asks first.
   waiting                              What needs you now.
-    --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait.
+    --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait,
+                                       except an approval of Codex: its own reviewer may handle it.
     --short                            One line for a status bar. Empty only when nothing waits
                                        and every connected tool was heard.
     --json                             For a script. Doubts go to standard error.
@@ -87,7 +88,7 @@ async function connect(options) {
   const kept = step => stillThere(step) ? ' The hooks from an earlier connect are still there.' : '';
   const off = step => step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : '';
   for (const step of steps) {
-    if (step.state === 'missing') console.log(`${step.name}: no \`${step.id}\` command on your PATH.`);
+    if (step.state === 'missing') console.log(`${step.name}: no \`${step.id}\` command on your PATH. An alias does not count: add its folder to PATH.`);
     if (step.state === 'already') console.log(`${step.name}: already connected.` + off(step));
     if (step.state === 'refused') console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${step.why}.${kept(step)}\n  ${step.file}`);
     if (step.state === 'add') console.log(`${step.name}: will ${step.again ? 'update' : 'add'} ${eventsOf(step.id).length} hooks ${step.again ? 'in' : 'to'} ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
@@ -202,7 +203,8 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   let last, seen, count;
   process.stdout.on('error', () => process.exit(0));  // The reader closed the pipe.
   const draw = () => {
-    const now = view();
+    const mute = bell && connections().some(({ id }) => id === 'codex') ? '\nNo bell for an approval of Codex: its own reviewer may handle it.' : '';
+    const now = fit(view() + mute, process.stdout.rows, process.stdout.columns);
     if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
     last = now;
     if (!bell) return;
@@ -216,6 +218,7 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
     if (next.calls) process.stdout.write('\x07');
   };
   if (bell) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { title(''); process.exit(0); });
+  process.stdout.on('resize', () => { last = undefined; draw(); });
   draw();
   setInterval(draw, 1000);
 } else console.log(view());

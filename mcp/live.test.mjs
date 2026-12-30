@@ -8,7 +8,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createPeloteServer } from './server.mjs';
 import { world } from './world.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
-import { newCalls, readWaits } from './live.mjs';
+import { fit, newCalls, readWaits } from './live.mjs';
 
 const secret = 'EXEMPLE_CONFIDENTIEL_FICTIF';
 
@@ -900,9 +900,10 @@ test('what is connected is always said, with its folders, and what is not', asyn
   w.env.CLAUDE_CONFIG_DIR = join(w.root, 'pro');
   assert.match(last(), /\(~\/claude\)/);
   w.run('connect', '--yes');
-  assert.equal(last(), 'Connected: Claude Code (~/claude, ~/pro), Codex (~/codex).');
+  assert.equal(last(), 'Connected: Claude Code (~/claude, ~/pro [not heard, see above]), Codex (~/codex [not heard, see above]).');
   w.fire('claude', 'Stop');
   w.fire('codex', 'Stop');
+  assert.equal(last(), 'Connected: Claude Code (~/claude, ~/pro), Codex (~/codex).');
   // Whatever the server knows of the settings in use, it says the same. No address for an agent.
   delete w.env.CLAUDE_CONFIG_DIR;
   delete w.env.CODEX_HOME;
@@ -915,4 +916,16 @@ test('what is connected is always said, with its folders, and what is not', asyn
   assert.equal(real.connected, 'Claude Code (2 settings folders), Codex (1 settings folder).');
   assert.equal(real.notes, undefined);
   assert.equal((await ask('--demo')).connected, undefined);
+});
+
+test('a small window keeps what needs you, and says that more is hidden', () => {
+  const lines = ['\x1b[1;35mNeeds your answer\x1b[0m', '  site  ' + 'x'.repeat(40), '', 'Needs an approval', '  site  approve', '', 'Connected: Claude Code.'];
+  const text = lines.join('\n');
+  assert.equal(fit(text, 20, 60), text);
+  assert.equal(fit(text, undefined, undefined), text);  // Not a terminal.
+  assert.equal(fit(text, 8, 60), text);
+  assert.deepEqual(fit(text, 6, 60).split('\n'), [...lines.slice(0, 4), '… more below']);
+  // A long line takes two rows, and a wide character two columns.
+  assert.deepEqual(fit(text, 6, 30).split('\n'), [...lines.slice(0, 3), '… more below']);
+  assert.deepEqual(fit(['件'.repeat(16), 'a', 'b', 'c'].join('\n'), 5, 30).split('\n'), ['件'.repeat(16), 'a', '… more below']);
 });

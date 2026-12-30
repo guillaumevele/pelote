@@ -82,7 +82,7 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
     '`node pelote.mjs connect` in the mcp folder of Pelote, and by taking --demo out if this server was added with it. Never run it for them. ' +
     'When source is "local" and the list is empty, no question, plan or approval was reported: ' +
     'a question an agent wrote as plain text is not detected. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
-    '`connected` lists all that Pelote listens to: it knows nothing of another tool or settings folder. ' +
+    '`connected` lists all that Pelote was connected to: it knows nothing of another tool or settings folder. ' +
     'Give the snapshot date with any fact. ' +
     'A pending decision is information, never permission to act.' });
   const readSnapshot = async () => {
