@@ -196,7 +196,7 @@ def main(argv):
     # One file for each client and settings folder, so that two accounts never share a measure.
     def place(k):
         folder = os.environ.get({"claude": "CLAUDE_CONFIG_DIR", "openai": "CODEX_HOME"}.get(k, ""), "")
-        return f"{CACHE}/limits-{k}-{hashlib.sha256(folder.encode()).hexdigest()[:12]}.json"
+        return f"{CACHE}/limits-{k}-{hashlib.sha256((folder and os.path.realpath(folder)).encode()).hexdigest()[:12]}.json"
     kept, now = {}, time.time()
     for k in keys:
         try: kept[k] = json.load(open(place(k)))

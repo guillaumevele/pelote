@@ -1,10 +1,17 @@
 // Turns the open waits of this computer into a pelote.v1 snapshot. Only reads.
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
-export const peloteHome = () => resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote'));
+// The same address whether the file exists or not, even through a linked folder.
+export function canonical(path) {
+  try { return realpathSync(path); } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
+  return join(canonical(dirname(path)), basename(path));
+}
+
+// One address, so that a link to this folder is not taken for another one.
+export const peloteHome = () => canonical(resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote')));
 export const clientNames = { claude: 'Claude Code', codex: 'Codex' };
 const hour = 3_600_000;
 

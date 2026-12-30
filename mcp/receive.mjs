@@ -20,9 +20,10 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
   if (form !== undefined) return short('form\n' + form + '\n' + (id ?? ''));
   if (questions[tool] === 'plan') return short(tool);
   if (questions[tool]) return short(tool + '\n' + JSON.stringify([].concat(input?.questions ?? []).map(q => q?.question)));
-  // Only the reason given for a command may differ. Elsewhere "description" is a real argument.
+  // Only the reason given for a request may differ. In Claude Code it comes with a command only:
+  // elsewhere "description" is a real argument.
   const { description, ...rest } = input ?? {};
-  const same = typeof rest.command === 'string' ? rest : input ?? {};
+  const same = client === 'codex' || typeof rest.command === 'string' ? rest : input ?? {};
   return short(tool + '\n' + (client === 'codex' && same.command || JSON.stringify(same)));
 }
 

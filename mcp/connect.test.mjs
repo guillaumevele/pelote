@@ -650,3 +650,36 @@ test('a text that cannot be erased is said, and the next connect tries again', t
   assert.equal(w.run('connect', '--yes').status, 0);
   assert.ok(!held());
 });
+
+test('settings moved behind a link keep their open wait, and a file made by Pelote leaves one behind', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', secretQuestion('one'));
+  mkdirSync(join(w.root, 'dotfiles'));
+  renameSync(w.file('claude'), join(w.root, 'dotfiles', 's.json'));
+  symlinkSync(join(w.root, 'dotfiles', 's.json'), w.file('claude'));
+  assert.equal(w.run('connect', '--yes').status, 0);
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '1 answer, Claude Code not heard');
+  w.fire('claude', 'PostToolUse', secretQuestion('one'));
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '');
+  // A new file at the old address is another profile, with a name of its own.
+  unlinkSync(w.file('claude'));
+  writeFileSync(w.file('claude'), '{"model":"opus"}');
+  w.run('connect', '--yes');
+  const records = readdirSync(w.state).filter(name => name.startsWith('settings-'));
+  assert.equal(records.length, 2);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model":"opus"}');
+  assert.equal(readFileSync(join(w.root, 'dotfiles', 's.json'), 'utf8').trim(), '{}');
+});
+
+test('a link to the Pelote folder is the same folder', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  w.fire('claude', 'UserPromptSubmit');
+  symlinkSync(w.state, join(w.root, 'alias'));
+  w.env.PELOTE_HOME = join(w.root, 'alias');
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '');
+  assert.match(w.run('connect', '--yes').stdout, /already connected/);
+  assert.equal(w.run('disconnect').status, 0);
+});

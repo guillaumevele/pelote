@@ -147,9 +147,9 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 } else if (command === 'disconnect') {
   const results = disconnect();
   if (!results.length) console.log('Pelote was not connected.');
-  for (const { name, file, state, copy, left } of results) console.log(`${name}: ` + {
+  for (const { name, file, state, copy, left, note } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
-    lost: 'file not found. If it moved, run disconnect with its new folder. If you deleted it, delete ' + peloteHome() + ' too',
+    lost: 'file not found. If it moved, run disconnect with its new folder. If you deleted it, delete this note of Pelote too: ' + note,
     changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
     linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
     locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, then run disconnect again',

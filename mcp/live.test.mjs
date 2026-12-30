@@ -514,8 +514,10 @@ test('a live client is not called silent because ps is missing or the clock move
   const wait = JSON.parse(readFileSync(join(waits, name), 'utf8'));
   // A process with the name of the client, noted with another start time.
   symlinkSync(process.execPath, join(w.root, 'claude-client'));
-  const client = spawn(join(w.root, 'claude-client'), ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  // Node.js 24 names its process itself on Linux: take the name back, as a real client has it, and wait for that.
+  const client = spawn(join(w.root, 'claude-client'), ['-e', 'process.title = "claude"; console.log("ready"); setTimeout(() => {}, 60000)'], { stdio: ['ignore', 'pipe', 'ignore'] });
   t.after(() => client.kill());
+  await new Promise(done => client.stdout.once('data', done));
   writeFileSync(join(waits, name), JSON.stringify({ ...wait, pid: client.pid, started: 'Thu Jan 1 00:00:01 1970' }));
   assert.equal(readWaits(w.state)[0].quiet, false);
   // Another program that took the number is not the client.
