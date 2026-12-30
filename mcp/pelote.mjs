@@ -2,16 +2,20 @@
 // pelote connect | disconnect | waiting. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { existsSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, stillThere, strangers, tidy } from './connect.mjs';
-import { connections, describe, isConnected, lastHeard, liveSource, neverConnected, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients, unheard } from './live.mjs';
+import { connected, connections, describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
   : existsSync('pelote.mjs') ? 'node pelote.mjs' : `node ${quote(import.meta.filename)}`;
 
 const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
+
+// Connects one settings folder again, from any terminal and with the same choice about texts.
+const again = ({ id, asked, texts }) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') +
+  (asked === settingsFile(id) ? '' : `${id === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'}=${quote(dirname(asked))} `) + `${me} connect${texts === true ? ' --show-questions' : ''}`;
 
 const away = ({ name, other }) => `${name} reports to another Pelote folder. Run: ${inFolder(other, 'waiting')}`;
 
@@ -22,7 +26,7 @@ const usage = `Usage: ${me} <command>
     --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait.
     --short                            One line for a status bar. Empty only when nothing waits
                                        and every connected tool was heard.
-    --json                             For a script.
+    --json                             For a script. Doubts go to standard error.
   disconnect                           Put the settings back as they were, in every connected folder.`;
 
 function ago(at) {
@@ -65,9 +69,11 @@ function screen(rows) {
     const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
   }
-  for (const line of silentClients({ paths: true })) lines.push(paint('90', line));
+  for (const line of silentClients({ command: again })) lines.push(paint('90', line));
   for (const row of reportsElsewhere()) lines.push(away(row));
-  for (const { name, folder } of neverConnected()) lines.push(`${unheard(name)}: ${folder}. Run: ${me} connect`);
+  const { yes, no } = connected(undefined, true);
+  if (lines.at(-1)) lines.push('');
+  lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use it, run: ${me} connect`].filter(Boolean).join(' '))));
   return lines.join('\n').trimEnd();
 }
 

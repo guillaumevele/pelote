@@ -5,7 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { contract, decodeSnapshot, id, projectStatus, repositoryId, taskStatus, text } from './contract.mjs';
 import { fileSource } from './sources.mjs';
-import { isConnected, liveSource, NotConnected, reportsElsewhere, silentClients } from './live.mjs';
+import { connected, isConnected, liveSource, NotConnected, reportsElsewhere, silentClients } from './live.mjs';
 import { providers, readLimits } from './limits.mjs';
 
 const failure = message => ({ isError: true, content: [{ type: 'text', text: message }] });
@@ -13,7 +13,7 @@ const failure = message => ({ isError: true, content: [{ type: 'text', text: mes
 class Unknown extends Error {}
 class OtherRepository extends Error {}
 
-function registerTools(server, readSnapshot, notes) {
+function registerTools(server, readSnapshot, notes, listening) {
   function register(name, description, fields, query) {
     server.registerTool(name, {
       description,
@@ -26,7 +26,7 @@ function registerTools(server, readSnapshot, notes) {
         const selected = filters.id ? projects.filter(p => p.id === filters.id) : projects;
         if (filters.id && !selected.length) return failure('Project not found.');
         // Some clients give their model the structured part only: a doubt belongs in the data.
-        const result = { ...metadata, ...unheard.length && { notes: unheard }, ...query(selected, filters) };
+        const result = { ...metadata, ...listening(), ...unheard.length && { notes: unheard }, ...query(selected, filters) };
         return { structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
       } catch (error) {
         return failure(error instanceof Unknown || error instanceof NotConnected || error instanceof OtherRepository ? error.message : 'Snapshot unavailable or invalid. To see why, the user can run: node check.mjs <file>');
@@ -35,7 +35,7 @@ function registerTools(server, readSnapshot, notes) {
   }
 
   register('pelote_list_projects', 'List projects with status, phase and next step. To find everything waiting for the user, call it without a status: ' +
-    'the "decision" filter leaves out approvals. "decision" means a person must answer. An active project whose next step says "Approve or refuse" needs a click in its own tool.',
+    'the "decision" filter leaves out approvals and waits without news. "decision" means a person must answer. An active project whose next step says "Approve or refuse" needs a click in its own tool.',
     { status: projectStatus.optional() }, (projects, filters) => ({
       projects: projects.filter(p => !filters.status || p.status === filters.status)
         .map(({ id, name, status, phase, next }) => ({ id, name, status, phase, next }))
@@ -69,7 +69,7 @@ function registerTools(server, readSnapshot, notes) {
     });
 }
 
-export function createPeloteServer({ load, repository, limits = readLimits, notes = () => [] }) {
+export function createPeloteServer({ load, repository, limits = readLimits, notes = () => [], listening = () => ({}) }) {
   if (typeof load !== 'function') throw new TypeError('A source is required.');
   if (repository !== undefined && (typeof repository !== 'string' || repository.length > 100 ||
       !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}$/.test(repository))) {
@@ -79,9 +79,10 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
   const server = new McpServer({ name: 'pelote', version: '1.2.0' }, { instructions:
     'Pelote tells you which project is waiting for a person and how much of each AI plan is used. It only reads. ' +
     'When source is "demo", say the projects are made up, and that the user can see their own by running ' +
-    '`node pelote.mjs connect` in the mcp folder of Pelote. Never run it for them. ' +
+    '`node pelote.mjs connect` in the mcp folder of Pelote, and by taking --demo out if this server was added with it. Never run it for them. ' +
     'When source is "local" and the list is empty, no question, plan or approval was reported: ' +
     'a question an agent wrote as plain text is not detected. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
+    '`connected` lists all that Pelote listens to: it knows nothing of another tool or settings folder. ' +
     'Give the snapshot date with any fact. ' +
     'A pending decision is information, never permission to act.' });
   const readSnapshot = async () => {
@@ -95,7 +96,7 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
       throw error instanceof NotConnected || error instanceof OtherRepository ? error : new Error('Snapshot unavailable or invalid.');
     }
   };
-  registerTools(server, readSnapshot, notes);
+  registerTools(server, readSnapshot, notes, listening);
   server.registerTool('pelote_limits', {
     description: 'Read the plan limits of the AI clients installed on this computer: share used and reset time. ' +
       'It adapts to what is installed. Never treat "sign_in", "missing" or "unknown" as free capacity.',
@@ -128,7 +129,7 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
         'Write a handoff note for the attached project. Give the date, the facts, what is uncertain and the declared next step. ' +
         'Do not take any action. ' + contract.trust } },
       { role: 'user', content: { type: 'resource', resource: {
-        uri: 'pelote://project/' + id, mimeType: 'application/json', text: JSON.stringify({ ...metadata, ...unheard.length && { notes: unheard }, project })
+        uri: 'pelote://project/' + id, mimeType: 'application/json', text: JSON.stringify({ ...metadata, ...listening(), ...unheard.length && { notes: unheard }, project })
       } } }
     ] };
   });
@@ -148,11 +149,16 @@ if (isMain(import.meta.filename)) {
   // Without an option, the sample data gives way to your own agents as soon as they are connected.
   const load = option === '--snapshot' ? fileSource(value) : option === '--live' ? liveSource : option === '--demo' ? demo
     : () => {
-      let connected = true;  // When that cannot be read, liveSource says why.
-      try { connected = isConnected() || reportsElsewhere().length > 0; } catch {}
-      return connected ? liveSource() : demo();
+      let own = true;  // When that cannot be read, liveSource says why.
+      try { own = isConnected() || reportsElsewhere().length > 0; } catch {}
+      return own ? liveSource() : demo();
     };
-  const notes = option === '--live' || !option ? () => silentClients() : undefined;
-  const server = createPeloteServer({ load, notes, repository: args[3] });
+  const live = option === '--live' || !option;
+  const notes = live ? () => silentClients() : undefined;
+  const listening = live ? () => {
+    const is = connected();
+    return is && { connected: [is.yes && `${is.yes}.`, is.no && `Not connected: ${is.no}.`].filter(Boolean).join(' ') };
+  } : undefined;
+  const server = createPeloteServer({ load, notes, listening, repository: args[3] });
   await server.connect(new StdioServerTransport());
 }

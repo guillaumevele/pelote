@@ -877,3 +877,49 @@ test('the hooks never depend on a folder that fnm makes for one terminal', t => 
   w.run('connect', '--yes');
   assert.doesNotMatch(readFileSync(join(w.state, 'hook.sh'), 'utf8'), /fnm_multishells/);
 });
+
+test('the command shown for lost hooks repairs them, from any terminal', t => {
+  const w = world(t, { codex: null });
+  const pro = join(w.root, "it's pro"), usual = w.env.CLAUDE_CONFIG_DIR;
+  for (const [folder, state, options] of [[usual, join(w.root, '.pelote'), []], [pro, join(w.root, '.pelote'), ['--show-questions']], [join(w.root, 'third'), join(w.root, 'other pelote'), []]]) {
+    Object.assign(w.env, { CLAUDE_CONFIG_DIR: folder, PELOTE_HOME: state });
+    w.run('connect', '--yes', ...options);
+    w.fire('claude', 'Stop');
+    writeFileSync(w.file('claude'), '{}');
+    w.env.CLAUDE_CONFIG_DIR = join(w.root, 'nowhere');  // Another terminal.
+    if (state.endsWith('.pelote')) delete w.env.PELOTE_HOME;
+    const said = w.run('waiting').stdout;
+    assert.match(said, /no longer has the Pelote hooks/);
+    const command = said.match(/Run: (.* connect.*)$/m)[1];
+    assert.equal(command.includes('PELOTE_HOME='), !state.endsWith('.pelote'));
+    assert.equal(command.includes('--show-questions'), options.length > 0);
+    if (state.endsWith('.pelote')) delete w.env.PELOTE_HOME;
+    const env = { ...w.env };
+    delete env.PELOTE_HOME;  // The command alone is enough.
+    assert.equal(spawnSync('/bin/sh', ['-c', command.replace(/(^| )node /, `$1'${process.execPath}' `) + ' --yes'], { env, encoding: 'utf8' }).status, 0);
+    assert.doesNotMatch(w.run('waiting').stdout, /no longer has/);
+  }
+});
+
+test('after the Pelote folder was lost, a profile not connected again does not pass for heard', t => {
+  const w = world(t, { codex: null });
+  const usual = w.env.CLAUDE_CONFIG_DIR, pro = join(w.root, 'pro');
+  const use = folder => { w.env.CLAUDE_CONFIG_DIR = folder; };
+  for (const folder of [usual, pro]) { use(folder); w.run('connect', '--yes'); }
+  renameSync(w.state, w.state + ' lost');
+  use(usual);
+  assert.equal(w.run('connect', '--yes').status, 0);
+  w.fire('claude', 'Stop');
+  use(pro);  // Its hooks are still in its settings, and nobody reads them.
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'x' } });
+  for (const folder of [pro, usual]) {
+    use(folder);
+    const said = w.run('waiting').stdout;
+    assert.doesNotMatch(said, /Needs an approval/);
+    assert.match(said, /^Connected: Claude Code \(~\/claude\)\. Not connected: Codex\./m);
+  }
+  use(pro);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'x' } });
+  assert.match(w.run('waiting').stdout, /Needs an approval[^]*^Connected: Claude Code \(~\/claude, ~\/pro\)\./m);
+});

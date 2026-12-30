@@ -22,7 +22,7 @@ node pelote.mjs waiting      # what needs you now, --watch to keep it open
 node pelote.mjs disconnect   # puts the settings back, in every connected folder
 ```
 
-These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. `waiting` and the MCP server say when the settings in use were never connected, `waiting --short` does not: it speaks of connected settings only. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. The last line of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install the second tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -35,7 +35,7 @@ If you move this folder, run the first line again. If your system refuses a glob
 
 `pelote waiting --watch --bell` rings the bell of your terminal for a new wait (once if several arrive together), and shows the count in its title. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 
-`pelote waiting --short` prints one line, such as `2 answers, 1 approval`. It has no project name. `1 to check` counts the lines under "No news", `Codex not heard` means that Pelote cannot be sure, and `Codex reports elsewhere` that its settings belong to another Pelote folder. It is empty only when nothing waits and every connected tool was heard. In `~/.tmux.conf`:
+`pelote waiting --short` prints one line, such as `2 answers, 1 approval`. It has no project name. `1 to check` counts the lines under "No news", `Codex not heard` means that Pelote cannot be sure, and `Codex reports elsewhere` that its settings belong to another Pelote folder. It is empty only when nothing waits and every connected tool was heard. For a script, `pelote waiting --json` prints the snapshot, and what it cannot hear on standard error. In `~/.tmux.conf`:
 
 ```
 set -g status-right '#(pelote waiting --short || echo "Pelote: error")'
@@ -97,7 +97,7 @@ If you added `pelote-issues`, remove it the same way. If you ran `npm install -g
 
 ## Add it to a client
 
-The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, or `demo.json` while nothing is connected. `--live` and `--demo` choose one for good. A snapshot replaces your live sessions, the two are not merged. To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
+The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, or `demo.json` while nothing is connected. `--live` and `--demo` choose one for good: to see your own agents, take `--demo` out. A snapshot replaces your live sessions, the two are not merged. To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
 
 ```json
 {
@@ -122,7 +122,7 @@ Then ask your agent: "Which project is waiting for my decision, and what should 
 | `pelote_usage` | `{"id":"video","provider":"Mistral"}` | Input, output and total tokens over 24 hours |
 | `pelote_limits` | `{"provider":"Mistral"}` | Share of each plan used, with its reset time |
 
-To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing.
+To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it listens to, with the number of settings folders.
 
 Every snapshot result repeats the schema, the source and the snapshot date. An unknown identifier returns an error. An empty usage list means "absent or unknown" and gives `total: null`. Only an explicit measurement can be zero.
 

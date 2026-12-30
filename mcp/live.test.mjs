@@ -544,10 +544,10 @@ test('Pelote says when it can no longer hear a client', t => {
   w.run('connect', '--yes');
   w.fire('claude', 'Stop');
   w.fire('codex', 'Stop');
-  assert.equal(w.run('waiting').stdout, 'Nothing reported. Last heard: Claude Code just now, Codex just now.\n');
+  assert.equal(w.run('waiting').stdout, 'Nothing reported. Last heard: Claude Code just now, Codex just now.\n\nConnected: Claude Code (~/claude), Codex (~/codex).\n');
   const kept = readFileSync(w.file('claude'), 'utf8');
-  for (const [text, said] of [
-    ['{"model":"opus"}', /Claude Code no longer has the Pelote hooks[\s\S]*connect again/],
+  for (const [text, said, script = said] of [
+    ['{"model":"opus"}', /Claude Code no longer has the Pelote hooks[^\n]* Run: [^\n]* connect$/m, /no longer has the Pelote hooks[^\n]* Run connect again\./],
     [JSON.stringify({ ...JSON.parse(kept), disableAllHooks: true }), /Hooks are turned off in the settings of Claude Code/],
     ['{', /settings of Claude Code cannot be read/],
     [null, /settings of Claude Code moved since connect/]
@@ -555,7 +555,7 @@ test('Pelote says when it can no longer hear a client', t => {
     if (text === null) renameSync(w.file('claude'), w.file('claude') + '.away');
     else writeFileSync(w.file('claude'), text);
     assert.match(w.run('waiting').stdout, said);
-    assert.match(w.run('waiting', '--json').stderr, said);
+    assert.match(w.run('waiting', '--json').stderr, script);
   }
   writeFileSync(w.file('claude'), kept);
   // New hooks have to be trusted again: what was heard before says nothing about them.
@@ -887,28 +887,32 @@ test('an approved patch leaves the list, however the model wrapped it', t => {
   }
 });
 
-test('settings in use that were never connected are said, beside others that are', async t => {
+test('what is connected is always said, with its folders, and what is not', async t => {
   const w = world(t);
+  const codex = join(w.root, 'bin', 'codex');
+  renameSync(codex, codex + '.later');  // Codex is installed after connect.
   w.run('connect', '--yes');
-  for (const client of ['claude', 'codex']) w.fire(client, 'Stop');
-  assert.doesNotMatch(w.run('waiting').stdout, /not to the ones/);
-  const pro = join(w.root, 'pro');
-  w.env.CODEX_HOME = pro;
-  assert.doesNotMatch(w.run('waiting').stdout, /not to the ones/);  // Codex never ran there.
-  mkdirSync(pro);
-  const line = /Pelote listens to other settings of Codex, not to the ones in use here: /;
-  assert.match(w.run('waiting').stdout, line);
-  assert.match(w.run('waiting').stdout, /pro\. Run: node .* connect/);
-  assert.doesNotMatch(w.run('waiting').stdout, /Claude Code, not to the ones/);
+  w.fire('claude', 'Stop');
+  const last = () => w.run('waiting').stdout.trim().split('\n').at(-1);
+  assert.match(last(), /^Connected: Claude Code \(~\/claude\)\. Not connected: Codex\. If you use it, run: node .* connect$/);
   assert.equal(w.run('waiting', '--short').stdout, '');  // It speaks of connected settings only.
-  const client = new Client({ name: 'test-profile', version: '1.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs')], env: w.env }));
-  try {
-    const { notes } = (await client.callTool({ name: 'pelote_list_projects', arguments: {} })).structuredContent;
-    assert.equal(notes.length, 1);
-    assert.match(notes[0], /other settings of Codex, not to the ones in use here/);
-    assert.equal(notes[0].includes(w.root), false);
-  } finally { await client.close(); }
-  assert.equal(w.run('connect', '--yes').status, 0);
-  assert.doesNotMatch(w.run('waiting').stdout, /not to the ones/);
+  renameSync(codex + '.later', codex);
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'pro');
+  assert.match(last(), /\(~\/claude\)/);
+  w.run('connect', '--yes');
+  assert.equal(last(), 'Connected: Claude Code (~/claude, ~/pro), Codex (~/codex).');
+  w.fire('claude', 'Stop');
+  w.fire('codex', 'Stop');
+  // Whatever the server knows of the settings in use, it says the same. No address for an agent.
+  delete w.env.CLAUDE_CONFIG_DIR;
+  delete w.env.CODEX_HOME;
+  const ask = async (...args) => {
+    const client = new Client({ name: 'test-connected', version: '1.0.0' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs'), ...args], env: w.env }));
+    try { return (await client.callTool({ name: 'pelote_list_projects', arguments: {} })).structuredContent; } finally { await client.close(); }
+  };
+  const real = await ask();
+  assert.equal(real.connected, 'Claude Code (2 settings folders), Codex (1 settings folder).');
+  assert.equal(real.notes, undefined);
+  assert.equal((await ask('--demo')).connected, undefined);
 });
