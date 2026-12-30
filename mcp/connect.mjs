@@ -324,7 +324,7 @@ export function installReceiver(home = peloteHome()) {
   save(join(home, 'receive.mjs'), readFileSync(new URL('./receive.mjs', import.meta.url)), 0o600);
   save(hookFile(home), `#!/bin/sh
 # Written by "pelote connect". Usage: hook.sh claude|codex|vibe|opencode open|close settings-folder [text], with the event on standard input.
-# It never blocks the client: no output, always exit 0, and the work goes on in the background.
+# It never stops the client: no output, always exit 0, and the work goes on in the background.
 # "close" does nothing while no wait is open and none has been left for a day. The marker file keeps the time and the order of the events.
 LC_ALL=C; export LC_ALL  # Bytes: much quicker on a large event.
 trap 'exit 0' EXIT  # Where sh is dash, a failure would end with 2, and 2 blocks the client.
@@ -354,11 +354,14 @@ session=\${session#*'"session_id"'}
 session=\${session#*'"'}
 printf '%s' "\${session%%'"'*}" >"$marker"
 above=$(/bin/ps -o ppid= -p "$PPID" 2>/dev/null)
-(
+note() {
   trap '' HUP INT
-  printf '%s' "$input" | "$node" "$receiver" "$home" "$1" "$2" "$marker" "\${4:-quiet}" "$3" "$PPID" $above || rm -f "$home/heard-$1-$3"
+  printf '%s' "$input" | "$node" "$receiver" "$home" "$client" "$mode" "$marker" "$texts" "$folder" "$PPID" $above || rm -f "$home/heard-$client-$folder"
   rm -f "$marker"
-) </dev/null >/dev/null 2>&1 &
+}
+client=$1 mode=$2 folder=$3 texts=\${4:-quiet}
+# Vibe kills what a hook leaves in the background, so there the hook ends with the work: a blink, and only while a wait is open.
+if [ "$client" = vibe ]; then note </dev/null >/dev/null 2>&1; else ( note ) </dev/null >/dev/null 2>&1 & fi
 exit 0
 `, 0o700);
 }

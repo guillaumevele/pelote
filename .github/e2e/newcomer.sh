@@ -21,6 +21,13 @@ quiet() {  # The end of a wait takes a moment to arrive.
   pelote waiting; return 1
 }
 export -f shows pelote
+failed=
+fail() { echo "FAILED: $*"; failed=1; }  # Goes on, to tell about every tool.
+pick() { case $1 in vibe) name='Mistral Vibe' start=(vibe) ;; opencode) name=OpenCode start=(opencode --prompt) ;; esac; }
+ask() {  # tool, what happens, text on its screen, key to answer, text after that, line of Pelote meanwhile
+  pick "$1"; say "$name $2"
+  { drive "[[\"$3\", [\"$4\"], 2, \"shows \\\"$6 $name.\\\"\"], [\"$5\", [], 1, \"\"]]" "${start[@]}" GOPELOTE && quiet; } || fail "$name $2"
+}
 serve() {
   [ -z "$model" ] || kill "$model"
   rm -f "$HOME/port"; node "$here/fake-model.mjs" "$HOME/port" "$1" & model=$!
@@ -70,25 +77,17 @@ export ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_AUTH_TOKEN=local CL
 drive '[["Blueorgreen", ["\r"], 2, "shows \"website  Answer a question in Claude Code.\""], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
 quiet
 
-export VIBE_TOKEN_STORE=memory PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring OPENCODE_DISABLE_MODELS_FETCH=1
-for tool in vibe opencode; do
-  [ $tool = vibe ] && name='Mistral Vibe' start=(vibe) || name=OpenCode start=(opencode --prompt)
-  say "$name asks a question"
-  LIMIT=180 drive '[["Blueorgreen", ["\r"], 2, "shows \"website  Answer a question in '"$name"'.\""], ["Done", [], 1, ""]]' "${start[@]}" GOPELOTE
-  quiet
-done
+# The first start of OpenCode installs its own plugin package.
+export LIMIT=120 VIBE_TOKEN_STORE=memory PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring OPENCODE_DISABLE_MODELS_FETCH=1
+for tool in vibe opencode; do ask $tool 'asks a question' Blueorgreen '\r' Done 'website  Answer a question in'; done
 
 serve command
 for tool in vibe opencode; do
-  [ $tool = vibe ] && name='Mistral Vibe' start=(vibe) || name=OpenCode start=(opencode --prompt)
-  say "$name asks to run a command"
-  drive '[["Allowonce", ["\r"], 2, "shows \"website  Approve or refuse an action in '"$name"'.\""], ["Done", [], 1, ""]]' "${start[@]}" GOPELOTE
-  [ -f "$HOME/website/made-by-test.txt" ] && quiet
-  rm "$HOME/website/made-by-test.txt"
-  say "$name is refused"
-  drive '[["Allowonce", ["\u001b"], 2, "shows \"in '"$name"'.\""], ["Done|reject|denied|interrupt", [], 1, ""]]' "${start[@]}" GOPELOTE
-  quiet
-  [ ! -f "$HOME/website/made-by-test.txt" ]
+  ask $tool 'asks to run a command' Allowonce '\r' Done 'website  Approve or refuse an action in'
+  [ -f "$HOME/website/made-by-test.txt" ] || fail 'the command did not run'
+  rm -f "$HOME/website/made-by-test.txt"
+  ask $tool 'is refused' Allowonce '\u001b' 'Done|reject|denied|interrupt' 'website  Approve or refuse an action in'
+  [ ! -f "$HOME/website/made-by-test.txt" ] || fail 'the command ran'
 done
 
 say 'Claude Code asks to run a command'
@@ -116,20 +115,17 @@ pelote waiting
 
 serve pelote
 for tool in vibe opencode; do
-  [ $tool = vibe ] && name='Mistral Vibe' start=(vibe) || name=OpenCode start=(opencode --prompt)
-  say "$name asks to call Pelote itself: the answer leaves that request out"
-  drive '[["Allowonce", ["\r"], 2, "shows \"in '"$name"'.\""], ["Done", [], 1, ""]]' "${start[@]}" GOPELOTE
-  grep -q 'pelote.v1' "$HOME/port.answer"
-  if grep 'Approve or refuse' "$HOME/port.answer"; then exit 1; fi
-  rm "$HOME/port.answer"; quiet
+  ask $tool 'asks to call Pelote itself: the answer leaves that request out' Allowonce '\r' Done 'website  Approve or refuse an action in'
+  if ! grep -q pelote.v1 "$HOME/port.answer"; then fail 'Pelote did not answer'
+  elif grep 'Approve or refuse' "$HOME/port.answer"; then fail 'its own request is listed'; fi
+  rm -f "$HOME/port.answer"
 done
 
 serve command
 for tool in vibe opencode; do
-  [ $tool = vibe ] && name='Mistral Vibe' start=(vibe) || name=OpenCode start=(opencode --prompt)
-  say "$name is killed while it asks"
-  CRASH=1 drive '[["Allowonce", [], 2, "shows \"in '"$name"'.\""]]' "${start[@]}" GOPELOTE
-  sleep 1; shows "Check $name: it stopped"
+  pick $tool; say "$name is killed while it asks"
+  CRASH=1 drive '[["Allowonce", [], 2, "shows \"in '"$name"'.\""]]' "${start[@]}" GOPELOTE || fail 'no wait'
+  sleep 1; shows "Check $name: it stopped" || fail 'the crash was not seen'
 done
 
 say disconnect
@@ -139,4 +135,5 @@ cmp "$HOME/before/hooks.json" "$HOME/.codex/hooks.json"
 cmp "$HOME/before/hooks.toml" "$HOME/.vibe/hooks.toml"
 [ ! -e "$HOME/.config/opencode/plugins/pelote.js" ]
 [ ! -e "$HOME/.pelote" ]
+[ -z "$failed" ]
 say 'All good: every wait opened and closed, and the settings are back byte for byte.'

@@ -15,7 +15,7 @@ const put = (file, data) => { mkdirSync(dirname(file), { recursive: true }); wri
 const notes = w => readdirSync(join(w.state, 'waits')).map(name => text(join(w.state, 'waits', name))).join('\n');
 
 // Runs the entries of hooks.toml like Vibe does.
-function vibe(w, type, extra = {}, wait = true) {
+function vibe(w, type, extra = {}) {
   let ran = 0;
   for (const entry of text(w.file('vibe')).split('[[hooks]]').slice(1)) {
     const get = key => { const value = entry.match(new RegExp(`^${key} = (".*")$`, 'm'))?.[1]; return value && JSON.parse(value); };
@@ -27,7 +27,8 @@ function vibe(w, type, extra = {}, wait = true) {
       input: JSON.stringify({ session_id: 'v1', transcript_path: '/tmp/x', cwd: join(w.project, 'src'), parent_session_id: null, hook_event_name: type, ...extra }) });
     assert.deepEqual([out.status, out.stdout, out.stderr], [0, '', '']);
   }
-  if (wait) w.settle();
+  // Vibe kills what a hook left running: everything is written by now.
+  assert.deepEqual(readdirSync(join(w.state, 'waits')).filter(name => !name.endsWith('.json')), []);
   return ran;
 }
 const approval = tool_name => ({ notification_type: 'approval_requested', message: 'secret words', tool_name });
