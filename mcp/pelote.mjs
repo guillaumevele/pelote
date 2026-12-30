@@ -159,6 +159,8 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
     failed: 'nothing was changed, because this file is not plain JSON. Look for a comment, a repeated key, a number of more than 15 digits or a missing end, then run disconnect again'
   }[state] + `.\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (state === 'lost' ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
     (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
+  const clients = results.map(({ name }) => name);
+  if (new Set(clients).size < clients.length) console.log('\nPelote left several settings folders. To listen again, run connect once for each, with CLAUDE_CONFIG_DIR or CODEX_HOME set to it.');
   console.log('\nIf you added the Pelote MCP server to a client, remove it there too: see "Taking it out" in mcp/README.md.');
   if (results.some(r => r.left || ['failed', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {

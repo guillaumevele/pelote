@@ -241,6 +241,37 @@ test('a project waits since its oldest open wait, not since the question that ca
   assert.equal(w.live().projects[0].phase, before);
 });
 
+test('an event that could not be noted does not pass for silence', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const calm = () => w.run('waiting', '--short').stdout;
+  w.fire('claude', 'UserPromptSubmit');
+  assert.equal(calm(), '');
+  const mktemp = join(w.root, 'bin', 'mktemp');  // What a full disk does.
+  writeFileSync(mktemp, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  w.fire('claude', 'PermissionRequest', command);
+  assert.match(calm(), /Claude Code not heard/);
+  unlinkSync(mktemp);
+  w.fire('claude', 'UserPromptSubmit');
+  assert.equal(calm(), '');
+  const receiver = join(w.state, 'receive.mjs'), good = readFileSync(receiver);
+  writeFileSync(receiver, 'throw 1');
+  w.fire('claude', 'PermissionRequest', command);
+  assert.match(calm(), /Claude Code not heard/);
+  writeFileSync(receiver, good);
+  w.fire('claude', 'PermissionRequest', command);
+  assert.equal(calm().trim(), '1 approval');
+});
+
+test('a long question is never cut in the middle of an emoji', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'a'.repeat(198) + '\u{1F9F6}'.repeat(9) }] } });
+  const { next } = w.live().projects[0];
+  assert.ok(next.isWellFormed());
+  assert.ok(next.endsWith('a\u{1F9F6}…'));
+});
+
 test('two reads of the same file are two waits', t => {
   const w = world(t);
   w.run('connect', '--yes');

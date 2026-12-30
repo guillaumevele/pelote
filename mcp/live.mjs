@@ -62,7 +62,7 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
   const name = clientNames[id];
   const place = paths ? ` in ${home}` : '';  // An agent does not need the address.
   if (damaged) return `Pelote cannot read its note about ${name}${place}, so it does not know what is waiting there. Run connect again.`;
-  const moved = `The settings of ${name} moved since connect, so its silence proves nothing. Run disconnect, then connect.`;
+  const moved = `The settings of ${name} moved since connect, so its silence proves nothing. Run disconnect, then connect again in each settings folder.`;
   if (strayed({ file, asked })) return moved;
   let text, data;
   try { text = readFileSync(file, 'utf8'); data = JSON.parse(text); } catch (error) {

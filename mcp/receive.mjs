@@ -57,7 +57,8 @@ function questionText({ tool_input: input }) {
   const [first, ...more] = [].concat(input?.questions ?? []);
   if (typeof first?.question !== 'string' || !first.question.trim()) return undefined;
   const text = first.question.trim().replace(/\s+/g, ' ');
-  return (text.length > 200 ? text.slice(0, 199) + '…' : text) + (more.length ? ` (+${more.length} more)` : '');
+  const letters = [...text];  // Never half an emoji.
+  return (letters.length > 200 ? letters.slice(0, 199).join('') + '…' : text) + (more.length ? ` (+${more.length} more)` : '');
 }
 
 // What connect noted for these settings, or nothing once they are disconnected.

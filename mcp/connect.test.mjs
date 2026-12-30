@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -400,6 +400,25 @@ test('the terminal answers a request for help, and gives a command that works fr
   const { stdout } = w.run('connect', '--yes');
   assert.ok(stdout.includes(`node '${join(import.meta.dirname, 'pelote.mjs')}' waiting`));
   assert.match(stdout, /full copy of the current settings, with any key/);
+});
+
+test('leaving several settings folders says that each needs its own connect', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  assert.doesNotMatch(w.run('disconnect').stdout, /once for each/);
+  w.run('connect', '--yes');
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'work');
+  w.run('connect', '--yes');
+  assert.match(w.run('disconnect').stdout, /left several settings folders[^\n]*connect once for each/);
+});
+
+test('three connects at the same instant leave Pelote connected', async t => {
+  const w = world(t);
+  await Promise.all([1, 2, 3].map(() => new Promise(done => spawn(process.execPath,
+    [join(import.meta.dirname, 'pelote.mjs'), 'connect', '--yes'], { env: w.env, stdio: 'ignore' }).on('close', done))));
+  assert.doesNotMatch(w.run('waiting').stdout, /not connected|cannot|missing/);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.ok(!existsSync(w.file('claude')) && !existsSync(w.state));
 });
 
 test('settings that moved are given back at their new address, never to another profile', t => {

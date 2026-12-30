@@ -175,7 +175,7 @@ function plan(id, home, showQuestions) {
     // Pelote does not guess which settings are which once an address changed. Disconnect takes everything out first.
     if (record && (!step.before || strayed(record)) ||
         known.some(row => row !== record && (row.asked === step.file || text.includes(` ${row.folder}`)))) {
-      return { ...step, state: 'refused', why: 'these settings moved since connect. Run disconnect, then connect' };
+      return { ...step, state: 'refused', why: 'these settings moved since connect. Run disconnect, then connect again in each settings folder' };
     }
     const wanted = withPelote(clean, home, id, step.folder, showQuestions);
     const same = isDeepStrictEqual(data, wanted);
@@ -246,7 +246,7 @@ if [ "$2" = close ]; then
   for wait in "$1"-*.json "$1"-open.*; do [ -e "$wait" ] && break; done
   [ -e "$wait" ] || exit 0
 fi
-marker=$(mktemp "$1-$2.XXXXXX" 2>/dev/null) || exit 0
+marker=$(mktemp "$1-$2.XXXXXX" 2>/dev/null) || { rm -f "$home/heard-$1-$3"; exit 0; }  # A full disk: do not pass for heard.
 session=$(printf '%.2000s' "$input")
 session=\${session#*'"session_id"'}
 session=\${session#*'"'}
@@ -254,7 +254,7 @@ printf '%s' "\${session%%'"'*}" >"$marker"
 above=$(/bin/ps -o ppid= -p "$PPID" 2>/dev/null)
 (
   trap '' HUP INT
-  printf '%s' "$input" | "$node" "$receiver" "$home" "$1" "$2" "$marker" "\${4:-quiet}" "$3" "$PPID" $above
+  printf '%s' "$input" | "$node" "$receiver" "$home" "$1" "$2" "$marker" "\${4:-quiet}" "$3" "$PPID" $above || rm -f "$home/heard-$1-$3"
   rm -f "$marker"
 ) </dev/null >/dev/null 2>&1 &
 exit 0
@@ -290,6 +290,8 @@ export function apply(step, { home = peloteHome(), showQuestions = false } = {})
   save(file, JSON.stringify({ id: step.id, file: step.target, asked: step.file, made, texts: showQuestions, hooks: countHooks(JSON.parse(step.after), home, step.id, step.folder),
     original: step.original?.toString('base64') ?? null, written: digest(step.after) }), 0o600);
   try { save(step.target, step.after, mode, step.before); } catch (error) {
+    // Another connect wrote the very same settings meanwhile: its note must stay.
+    if (error instanceof Changed && read(step.target)?.equals(step.after)) return showQuestions || dropTexts(home, step.id, step.folder);
     if (earlier) save(file, earlier, 0o600);
     else remove(file);
     if (earlier && !showQuestions) mute({ id: step.id, mute: [step.folder] }, home);
