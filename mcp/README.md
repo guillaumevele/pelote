@@ -55,7 +55,7 @@ In Claude Code, call it from the script of your own [status line](https://code.c
 | Claude Code is killed before an answer, or you interrupt while a helper is asking | `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
 
-**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number, and fingerprints that tell two sessions apart. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of either tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
+**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number and start time of the tool, and fingerprints of the session, the request, the project folder and the settings folder. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of either tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
 
 Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
@@ -186,7 +186,7 @@ Copy the structure of [demo.json](demo.json) into a file outside this repository
 - Task status: `todo`, `active`, `blocked`, `done`, `review`, `waiting`, `interrupted`, `stopped`, `answered`, `researching`.
 - Use `null` for an unknown phase, next step, agent task or CPU/GPU value. CPU and GPU go from 0 to 100.
 
-If a file is refused, `node check.mjs /path/to/snapshot.json` names the first field to fix. It does not name a repeated key.
+If a file is refused, `node check.mjs /path/to/snapshot.json` names the first field to fix. It names no field for a repeated key, a file that is too large, a symbolic link or a text that is not UTF-8.
 
 Validation checks structure. It cannot detect a secret written in a title, so read a snapshot before sharing it.
 

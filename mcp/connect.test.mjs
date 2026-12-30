@@ -135,7 +135,7 @@ test('settings that disappeared leave a copy that Pelote never deletes', t => {
   // Nothing is written in the place of the lost settings.
   const again = w.run('connect', '--yes');
   assert.equal(again.status, 1);
-  assert.match(again.stdout, /moved since connect. Run disconnect, then connect/);
+  assert.match(again.stdout, /moved since connect[^\n]*Run disconnect, then connect/);
   assert.ok(!existsSync(w.env.CLAUDE_CONFIG_DIR));
   const { status, stdout } = w.run('disconnect');
   assert.equal(status, 1);
@@ -813,4 +813,47 @@ test('a link to the Pelote folder is the same folder', t => {
   assert.equal(w.run('waiting', '--short').stdout.trim(), '');
   assert.match(w.run('connect', '--yes').stdout, /already connected/);
   assert.equal(w.run('disconnect').status, 0);
+});
+
+test('a link used as the Pelote folder still leads somewhere after disconnect', t => {
+  const w = world(t);
+  const target = join(w.root, 'notes');
+  mkdirSync(target);
+  w.env.PELOTE_HOME = join(w.root, 'link');
+  symlinkSync(target, w.env.PELOTE_HOME);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(w.run('connect', '--yes').status, 0);
+    assert.equal(w.run('disconnect').status, 0);
+    assert.deepEqual(readdirSync(target), []);
+  }
+});
+
+test('a file in the place of the Pelote folder is named, and nothing changes', t => {
+  const w = world(t);
+  w.env.PELOTE_HOME = join(w.root, 'file');
+  writeFileSync(w.env.PELOTE_HOME, 'mine');
+  for (const args of [['connect', '--yes'], ['disconnect'], ['waiting'], ['waiting', '--short']]) {
+    const { status, stdout, stderr } = w.run(...args);
+    assert.equal(status, 1);
+    assert.match(stderr, /^This is not a folder[^\n]*file\nCorrect PELOTE_HOME, then try again\.\n$/);
+    assert.equal(stdout, args.includes('--short') ? 'Pelote: cannot read\n' : '');
+  }
+  assert.equal(readFileSync(w.env.PELOTE_HOME, 'utf8'), 'mine');
+  assert.ok(!existsSync(w.file('claude')));
+});
+
+test('following the advice for a copy of connected settings connects both', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const [first, copy] = [w.env.CLAUDE_CONFIG_DIR, join(w.root, 'copy')];
+  mkdirSync(copy);
+  writeFileSync(join(copy, 'settings.json'), readFileSync(w.file('claude')));
+  w.env.CLAUDE_CONFIG_DIR = copy;
+  assert.match(w.run('connect', '--yes').stdout, /are a copy of connected ones\. Keep CLAUDE_CONFIG_DIR and CODEX_HOME as they are now/);
+  assert.equal(w.run('disconnect').status, 0);
+  for (const folder of [copy, first]) {
+    w.env.CLAUDE_CONFIG_DIR = folder;
+    assert.equal(w.run('connect', '--yes').status, 0);
+  }
+  assert.match(w.run('waiting').stdout, /^Nothing reported/);
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pelote connect | disconnect | waiting. Needs Node.js only, no package.
 import './needs-node.mjs';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, strangers, tidy } from './connect.mjs';
@@ -153,6 +153,10 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = 2;
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
+  process.exitCode = 1;
+} else if (statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
+  console.error(`This is not a folder, so Pelote cannot keep its notes there: ${peloteHome()}\nCorrect ${process.env.PELOTE_HOME ? 'PELOTE_HOME' : 'it'}, then try again.`);
+  if (rest.includes('--short')) console.log('Pelote: cannot read');  // An empty status bar would look calm.
   process.exitCode = 1;
 } else if (command === 'connect') {
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions') });

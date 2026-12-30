@@ -5,7 +5,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
-import { canonical, clientNames, connections, countHooks, damaged, elsewhere, hookFile, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
+import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, hookFile, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
 const clients = {
@@ -163,7 +163,7 @@ function plan(id, home, showQuestions) {
     // Pelote does not guess which settings are which once an address changed. Disconnect takes everything out first.
     if (record && (!step.before || strayed(record)) ||
         known.some(row => row !== record && (row.asked === step.file || text.includes(` ${row.folder}`)))) {
-      return { ...step, state: 'refused', why: 'these settings moved since connect. Run disconnect, then connect again in each settings folder' };
+      return { ...step, state: 'refused', why: 'these settings moved since connect, or are a copy of connected ones. Keep CLAUDE_CONFIG_DIR and CODEX_HOME as they are now. Run disconnect, then connect again in each settings folder' };
     }
     const wanted = withPelote(clean, home, id, step.folder, showQuestions);
     const same = isDeepStrictEqual(data, wanted);
@@ -361,7 +361,8 @@ export function tidy(home = peloteHome()) {
   const foreign = strangers(home);
   for (const name of Object.keys(written)) if (!foreign.includes(join(home, name))) remove(join(home, name));
   for (const name of readdirSync(home)) if (/^heard-(claude|codex)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
-  removeEmpty(home);
+  // The folder behind a link was chosen by the user, and the link would lead nowhere without it.
+  if (!lstatSync(askedHome(), { throwIfNoEntry: false })?.isSymbolicLink()) removeEmpty(home);
 }
 
 const names = (file, folder) => { try { return read(file)?.toString('utf8').includes(` ${folder}`) ?? false; } catch { return false; } };

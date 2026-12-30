@@ -11,7 +11,8 @@ export function canonical(path) {
 }
 
 // One address, so that a link to this folder is not taken for another one.
-export const peloteHome = () => canonical(resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote')));
+export const askedHome = () => resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote'));
+export const peloteHome = () => canonical(askedHome());
 export const clientNames = { claude: 'Claude Code', codex: 'Codex' };
 // The settings each client opens from this terminal.
 export const settingsFile = id => id === 'claude' ? join(resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')), 'settings.json')
