@@ -34,7 +34,7 @@ cd pelote/mcp
 node pelote.mjs connect
 ```
 
-`connect` changes the settings of your agents, so it first shows which files it will change and what it adds. Nothing is written before your yes. `node pelote.mjs disconnect` puts them back as they were if nobody edited them since. Otherwise, it takes out its own part and keeps your changes. If it cannot do that safely, it leaves the file alone and tells you what to correct: [the exact limits](mcp/README.md#taking-it-out).
+`connect` changes the settings of your agents, so it first shows which files it will change and what it adds. Nothing is written before your yes. Undoing it also erases the lists and reports you gave to Pelote: `node pelote.mjs disconnect` puts your settings back as they were if nobody edited them since. Otherwise, it takes out its own part and keeps your changes. If it cannot do that safely, it leaves the file alone and tells you what to correct: [the exact limits](mcp/README.md#taking-it-out).
 
 It works with Claude Code (2.1.335 or later), Codex (0.180.0 or later), Mistral Vibe (3.2.9 or later) and OpenCode (1.16.2 or later). All four were tried on macOS and Linux.
 
@@ -50,7 +50,7 @@ Leave this open in a corner:
 node pelote.mjs waiting --watch --bell
 ```
 
-To see a first wait, tell Claude Code: "Ask me a question before you continue." The bell rings when a new wait lasts more than five seconds, except for Codex approvals.
+To see a first wait, tell Claude Code: "Ask me a question before you continue." The bell rings when a new wait of an agent lasts more than five seconds, except for Codex approvals.
 
 For the short form, `pelote waiting`, from any folder, run this once in a second terminal, in the same `pelote/mcp` folder:
 
@@ -68,29 +68,46 @@ If your system refuses (`EACCES`), keep `node pelote.mjs`: it does the same.
 - It does not listen to Grok or Gemini. Any script or agent can still add its own line with [`pelote report`](mcp/README.md#from-a-script-or-another-agent).
 - It does not see everything. A question written as plain text is missed, and so are cloud sessions. With its default settings, Codex asks questions that Pelote can see only in Plan mode, and in T3 Code it asks for approvals, not questions. Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - An approval you gave may stay listed until the command ends. Codex may also review a request itself, so its approvals are listed without the bell.
-- GitHub issues are a copy, with the time of the import on each line. Nothing refreshes by itself: `pelote refresh` reads them again.
+- In the list, GitHub issues are a copy, with the time of the import on each line. Nothing refreshes by itself: `pelote refresh` reads them again.
 - An empty list means that nothing was reported, not that every agent is done.
 
-**What it keeps, on your computer:** the tool, the folder name, the time and the kind of wait, a few technical identifiers, the titles of the issues you import, and a copy of your settings until `disconnect`. It keeps the text of a question only if you connect with `--show-questions`. Never share the `~/.pelote` folder: your settings may hold a key. Pelote sends nothing itself. [How it works, and all its limits](mcp/README.md#connect-your-tools).
+**What it keeps, on your computer:** the tool, the folder name, the time and the kind of wait, a few technical identifiers, the titles of the issues you import, and a copy of your settings until `disconnect` (or longer, if it cannot put them back safely: it then tells you where the copy is). For the waits it hears from your agents, it keeps the text of a question only if you connect with `--show-questions`. What you or a script write with `pelote report` is always stored, in plain text, and the agents that use the MCP server can read it. Never share the `~/.pelote` folder: your settings may hold a key. Pelote sends nothing itself. [How it works, and all its limits](mcp/README.md#connect-your-tools).
 
 If you only use Claude Code, its own `claude agents` view may be enough.
 
 ## Ask from any agent
 
-This part is optional. The `mcp` folder also holds a small MCP server. It can only read: it never starts work and never approves anything. The agent you add it to, and its model provider, will see the lines of your list.
+This part is optional. The `mcp` folder of your copy also holds a small MCP server. It can only read: it never starts work and never approves anything. The agent you add it to can read your list, and may send it to its model provider. From `pelote/mcp`:
 
 ```sh
 npm ci --ignore-scripts
-node check.mjs  # tries the server on the sample data
+node check.mjs
 ```
 
-Then add it to your client, from the same folder:
+The second line tries the server on the sample data.
+
+Then add it to your client, from the same folder. Claude Code:
 
 ```sh
-claude mcp add --scope user pelote -- node "$(pwd)/server.mjs"  # Claude Code
-codex mcp add pelote -- node "$(pwd)/server.mjs"  # Codex
-grok mcp add pelote -- node "$(pwd)/server.mjs"  # Grok Build
-vibe mcp add pelote --transport stdio --command node --arg "$(pwd)/server.mjs"  # Mistral Vibe
+claude mcp add --scope user pelote -- node "$(pwd)/server.mjs"
+```
+
+Codex:
+
+```sh
+codex mcp add pelote -- node "$(pwd)/server.mjs"
+```
+
+Grok Build:
+
+```sh
+grok mcp add pelote -- node "$(pwd)/server.mjs"
+```
+
+Mistral Vibe:
+
+```sh
+vibe mcp add pelote --transport stdio --command node --arg "$(pwd)/server.mjs"
 ```
 
 For another client, use the [JSON configuration in the guide](mcp/README.md#add-it-to-a-client).
@@ -107,13 +124,13 @@ Ask your agent: "Which of my AI plans has room left?" The `pelote_limits` tool f
 | Grok | Grok Build | Week or month |
 | Mistral | Vibe | Month |
 
-It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. Pelote itself reads no token and sends no prompt to a model. To answer, each client contacts its own provider. It needs Python 3. The tests run on Linux and macOS, but real accounts have only been read on macOS so far.
+It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. If a client is too slow, you get its last figure, with its date, for up to six hours. Pelote itself reads no token and sends no prompt to a model. To answer, a client may contact its own provider. It needs Python 3. The tests run on Linux and macOS, but real accounts have only been read on macOS so far.
 
 ### Which project is waiting for me?
 
-Ask: "Which project is waiting for my decision, and what should I look at?" Once one of your tools is connected, the answer comes from your own sessions, on this computer. Before that, it comes from the sample data. Two other sources can join your sessions in the same list, or be used alone:
+Ask: "Which project is waiting for my decision, and what should I look at?" The answer comes from this computer: the sessions of the tools you connected, what `pelote report` wrote, and the lists you added. On a fresh setup, before you first connect a tool, send a report or add a list, it comes from the sample data. After that, your list may be empty, for example once you have closed your only report. Two other sources can join your sessions in the same list, or be used alone:
 
-- **From GitHub issues.** One command imports the issues of a repository. Label an open issue `needs-decision`, then import it, or run `pelote refresh` if you already did. [Next to your sessions](mcp/README.md#your-other-decisions-in-the-same-list), or [alone](mcp/README.md#import-github-issues).
+- **From GitHub issues.** One command imports the issues of a repository. Label an open issue `needs-decision`, then import it. [Next to your sessions](mcp/README.md#your-other-decisions-in-the-same-list), `pelote refresh` reads it again. [Alone](mcp/README.md#import-github-issues), in its own file, you import again yourself.
 - **From your own tools.** A snapshot is a plain JSON file, described in [Write your own snapshot](mcp/README.md#write-your-own-snapshot). Any script can produce one.
 
 The [guide for agents](AGENTS.md) covers the reading rules and how to add a source.
@@ -200,7 +217,7 @@ To keep a copy, clone the repository and open `docs/index.html`.
 
 ## License
 
-The MCP server, everything in [`mcp`](mcp), is open source under the [Apache License 2.0](mcp/LICENSE). Use it, change it, ship it.
+The terminal tool and the MCP server, everything in [`mcp`](mcp), are open source under the [Apache License 2.0](mcp/LICENSE). Use it, change it, ship it.
 
 The demo, the film, the interface design, the cat and the Pelote name are © 2026 Guillaume Velé, all rights reserved. You can look, share the link and borrow the ideas. Ask before reusing the files. Parts by other authors keep their own licenses, listed in [CREDITS.md](CREDITS.md).
 

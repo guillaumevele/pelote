@@ -11964,7 +11964,9 @@ const irisTaches=(()=>{
 const liensPelote=(()=>{
   const local=/*PELOTE_DIAGNOSTIC*/null;
   const noms={codex:'Codex',claude:'Claude Code',vibe:'Mistral Vibe',gemini:'Gemini CLI'};
-  const logos={codex:'gpt',claude:'claude',vibe:'mistral',gemini:'gemini'};
+  const logos={codex:'gpt',claude:'claude',vibe:'mistral',opencode:'opencode',gemini:'gemini'};
+  // Le diagnostic local ne connaît que les quatre clients ci-dessus. La démo montre aussi OpenCode, que connect sait relier.
+  const nomsDemo={codex:'Codex',claude:'Claude Code',vibe:'Mistral Vibe',opencode:'OpenCode',gemini:'Gemini CLI'};
   const texte={direct:'Prévient tout seul',mcp:'Par le serveur MCP',missing:'Client introuvable',unknown:'À vérifier',unconfigured:'À connecter',configured:'Déclaré · à tester',different:'Autre configuration',disabled:'Désactivé'};
   const recu=local?.rapport;
   function verifie(d){
@@ -11981,7 +11983,7 @@ const liensPelote=(()=>{
     const titre=!dispo?'Branche tes IA':!frais?'Diagnostic à actualiser':ok?'Le serveur répond':'Serveur à vérifier';
     const date=dispo?new Date(recu.at).toLocaleString(document.documentElement.lang,{dateStyle:'short',timeStyle:'short',hourCycle:'h23'}):'';
     const etat=id=>frais?recu.clients.find(c=>c.id===id).state:dispo?'unknown':id==='gemini'?'mcp':'direct';
-    const listes=Object.entries(noms).map(([id,nom])=>{
+    const listes=Object.entries(dispo?noms:nomsDemo).map(([id,nom])=>{
       const s=etat(id);
       return `<details data-client="${id}"><summary>${window.marquePixel(logos[id])}<b translate="no">${nom}</b><span>${texte[s]}</span>${ic('dr')}</summary>
         <div class="pont-aide">${conseil(id,s,ok)}</div></details>`;
