@@ -476,7 +476,7 @@ test('Pelote says when it can no longer hear a client', t => {
     ['{"model":"opus"}', /Claude Code no longer has the Pelote hooks[\s\S]*connect again/],
     [JSON.stringify({ ...JSON.parse(kept), disableAllHooks: true }), /Hooks are turned off in the settings of Claude Code/],
     ['{', /settings of Claude Code cannot be read/],
-    [null, /settings of Claude Code cannot be read/]
+    [null, /settings of Claude Code moved since connect/]
   ]) {
     if (text === null) renameSync(w.file('claude'), w.file('claude') + '.away');
     else writeFileSync(w.file('claude'), text);

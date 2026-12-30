@@ -149,15 +149,15 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 } else if (command === 'disconnect') {
   const results = disconnect();
   if (!results.length) console.log('Pelote was not connected.');
-  for (const { name, file, state, copy, left, note } of results) console.log(`${name}: ` + {
+  for (const { name, file, state, copy, left } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
-    lost: 'file not found. If it moved, run disconnect with its new folder. If you deleted it, delete this note of Pelote too: ' + note,
+    lost: 'file not found, so Pelote forgot it. If it moved, run disconnect again with CLAUDE_CONFIG_DIR or CODEX_HOME set to its new folder',
     changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
     linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
     locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, then run disconnect again',
     damaged: 'this note of Pelote cannot be read, so it was left there. It may hold your settings from before connect',
     failed: 'nothing was changed, because this file is not plain JSON. Look for a comment, a repeated key, a number of more than 15 digits or a missing end, then run disconnect again'
-  }[state] + `.\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` : '') +
+  }[state] + `.\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (state === 'lost' ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
     (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
   console.log('\nIf you added the Pelote MCP server to a client, remove it there too: see "Taking it out" in mcp/README.md.');
   if (results.some(r => r.left || ['failed', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;

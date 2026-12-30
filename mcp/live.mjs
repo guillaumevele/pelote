@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 // The same address whether the file exists or not, even through a linked folder.
 export function canonical(path) {
-  try { return realpathSync(path); } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
+  try { return realpathSync.native(path); } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
   return join(canonical(dirname(path)), basename(path));
 }
 
@@ -37,6 +37,9 @@ function records(home) {
   });
 }
 
+// The settings the client opens now are not the ones that connect changed: a folder was renamed, a link was replaced.
+export const strayed = ({ file, asked = file }) => { try { return canonical(asked) !== file; } catch { return false; } };
+
 export const connections = (home = peloteHome()) => records(home).filter(row => !row.damaged);
 export const damaged = (home = peloteHome()) => records(home).filter(row => row.damaged);
 // After disconnect, a damaged record may stay on disk without its receiver: it no longer counts.
@@ -55,16 +58,20 @@ export function countHooks(data, home, id, folder) {
     .filter(hook => typeof hook?.command === 'string' && hook.command.includes(start) && hook.command.includes(` ${folder}`)).length;
 }
 
-function deaf(home, { id, folder, file, hooks, damaged }, paths) {
+function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
   const name = clientNames[id];
   const place = paths ? ` in ${home}` : '';  // An agent does not need the address.
   if (damaged) return `Pelote cannot read its note about ${name}${place}, so it does not know what is waiting there. Run connect again.`;
+  const moved = `The settings of ${name} moved since connect, so its silence proves nothing. Run disconnect, then connect.`;
+  if (strayed({ file, asked })) return moved;
   let text, data;
-  try { text = readFileSync(file, 'utf8'); data = JSON.parse(text); } catch {
+  try { text = readFileSync(file, 'utf8'); data = JSON.parse(text); } catch (error) {
+    if (error.code === 'ENOENT') return moved;
     return `The settings of ${name} cannot be read, so its silence proves nothing.`;
   }
-  let found = 0;
-  try { found = countHooks(data, home, id, folder); } catch { /* hooks of a shape nobody knows */ }
+  let found = 0, any = 0;
+  try { found = countHooks(data, home, id, folder); any = countHooks(data, home, id, ''); } catch { /* hooks of a shape nobody knows */ }
+  if (!found && any) return moved;  // Written for another settings folder.
   if (!found) return mentions(text) ? `${name} now reports to another Pelote folder${paths ? ` than ${home}` : ''}, so its silence here proves nothing.`
     : `${name} no longer has the Pelote hooks in its settings. Run connect again.`;
   if (found < hooks) return `Some Pelote hooks are missing from the settings of ${name}, so its silence proves nothing. Run connect again.`;

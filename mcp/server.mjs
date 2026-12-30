@@ -122,12 +122,13 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
     const { projects, ...metadata } = await readSnapshot();
     const project = projects.find(p => p.id === id);
     if (!project) throw new Error('Project not found.');
+    const unheard = notes();
     return { messages: [
       { role: 'user', content: { type: 'text', text:
         'Write a handoff note for the attached project. Give the date, the facts, what is uncertain and the declared next step. ' +
         'Do not take any action. ' + contract.trust } },
       { role: 'user', content: { type: 'resource', resource: {
-        uri: 'pelote://project/' + id, mimeType: 'application/json', text: JSON.stringify({ ...metadata, project })
+        uri: 'pelote://project/' + id, mimeType: 'application/json', text: JSON.stringify({ ...metadata, ...unheard.length && { notes: unheard }, project })
       } } }
     ] };
   });

@@ -55,7 +55,7 @@ In Claude Code, call it from the script of your own [status line](https://code.c
 | Claude Code is killed before an answer, or you interrupt while a helper is asking | `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
 
-**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number, and fingerprints that tell two sessions apart. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day, until the next event of a connected tool. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
+**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number, and fingerprints that tell two sessions apart. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, a later event of the same tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
 
 When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
@@ -76,7 +76,9 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 
 ### Taking it out
 
-Run `disconnect` before you go back to an older Claude Code. If the settings have not changed since `connect`, `disconnect` restores the same bytes. If they have, it removes only its own lines and keeps your changes. It also finds its lines when `~/.pelote` was deleted, or when your settings moved behind a link. Without `~/.pelote`, it only looks in the settings folders it follows at that moment: run it once for each. If you copy a settings folder to make another profile, run `connect` there too. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
+Run `disconnect` before you go back to an older Claude Code. If the settings have not changed since `connect`, `disconnect` restores the same bytes. If they have, it removes only its own lines and keeps your changes. It also finds its lines when `~/.pelote` was deleted, or when the settings it follows at that moment have moved. Without `~/.pelote`, it only looks in the settings folders it follows at that moment: run it once for each.
+
+When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, then `connect`. If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it. If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
 
 When Pelote cannot rewrite a settings file without a loss (a comment, a repeated key, a number of more than 15 digits, a missing end), it changes nothing. It prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
 
@@ -182,7 +184,7 @@ Copy the structure of [demo.json](demo.json) into a file outside this repository
 - Task status: `todo`, `active`, `blocked`, `done`, `review`, `waiting`, `interrupted`, `stopped`, `answered`, `researching`.
 - Use `null` for an unknown phase, next step, agent task or CPU/GPU value. CPU and GPU go from 0 to 100.
 
-If a file is refused, `node check.mjs /path/to/snapshot.json` names the first field to fix.
+If a file is refused, `node check.mjs /path/to/snapshot.json` names the first field to fix. It does not name a repeated key.
 
 Validation checks structure. It cannot detect a secret written in a title, so read a snapshot before sharing it.
 

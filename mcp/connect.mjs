@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
-import { canonical, clientNames, connections, countHooks, damaged, mentions, peloteHome, quote } from './live.mjs';
+import { canonical, clientNames, connections, countHooks, damaged, mentions, peloteHome, quote, strayed } from './live.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
 const clients = {
@@ -31,6 +31,8 @@ const hookFile = home => join(home, 'hook.sh');
 const folderOf = file => digest(file).slice(0, 12);
 const recordFile = (home, id, folder) => join(home, `settings-${id}-${folder}.json`);
 const copyFile = (home, id, folder) => join(home, `before-${id}-${folder}.json`);
+// What disconnect could not put back. Pelote never deletes it.
+const keptFile = (home, id, data) => join(home, `kept-${id}-${folderOf(data)}.json`);
 const heardFile = (home, id, folder) => join(home, `heard-${id}-${folder}`);
 // Without the test, a deleted folder would give exit code 2 where sh is dash, and 2 blocks the client.
 const command = (home, ...words) => `[ ! -f ${quote(hookFile(home))} ] || /bin/sh ${quote(hookFile(home))} ${words.join(' ')}`;
@@ -43,8 +45,6 @@ const elsewhere = (hook, home) => {
 };
 const otherHome = (data, home) => Object.values(data.hooks ?? {}).flat().flatMap(group => Array.isArray(group?.hooks) ? group.hooks : [])
   .map(hook => elsewhere(hook, home)).find(Boolean);
-
-const at = (file, target) => { try { return canonical(file) === target; } catch { return false; } };
 
 class Changed extends Error {
   constructor() { super('this file changed meanwhile. That change was kept'); }
@@ -161,8 +161,7 @@ function plan(id, home, showQuestions) {
     let entry = null;
     try { entry = lstatSync(step.file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     if (entry?.isSymbolicLink() && !existsSync(step.file)) return { ...step, state: 'refused', why: 'this is a link to a file that does not exist' };
-    if (entry) step.target = realpathSync(step.file);  // Follow a link to a dotfiles folder, never replace it.
-    else step.target = canonical(step.file);
+    step.target = canonical(step.file);  // Follow a link to a dotfiles folder, never replace it.
     step.before = read(step.target);
     if (step.before && statSync(step.target).nlink > 1) return { ...step, state: 'refused', why: 'this file has a second name (a hard link) that would stop following it' };
     const text = step.before?.toString('utf8') ?? '{}';
@@ -171,25 +170,24 @@ function plan(id, home, showQuestions) {
     if (other) return { ...step, state: 'refused', why: `it already reports to another Pelote folder, ${other}. Run disconnect there first` };
     const clean = withoutPelote(data, home);
     const known = connections(home).filter(row => row.id === id);
-    // Settings that moved, also behind a link, keep their record: its name is in the hooks and in the open waits.
-    const record = known.find(row => at(row.file, step.target)) ?? known.find(row => !existsSync(row.file) && text.includes(` ${row.folder}`));
-    const moved = record && record.file !== step.target;
-    const linked = moved && existsSync(record.file);
-    const usual = folderOf(step.target);
-    step.folder = record?.folder ?? (known.some(row => row.folder === usual) ? folderOf(step.target + '\n' + Date.now()) : usual);
+    step.folder = folderOf(step.target);
+    const record = known.find(row => row.folder === step.folder);
+    // Pelote does not guess which settings are which once an address changed. Disconnect takes everything out first.
+    if (record && (!step.before || strayed(record)) ||
+        known.some(row => row !== record && (row.asked === step.file || text.includes(` ${row.folder}`)))) {
+      return { ...step, state: 'refused', why: 'these settings moved since connect. Run disconnect, then connect' };
+    }
     const wanted = withPelote(clean, home, id, step.folder, showQuestions);
     const same = isDeepStrictEqual(data, wanted);
     const kept = record ? record.texts === true : mentions(text) ? /[0-9a-f]{12} text"/.test(text) : showQuestions;
     step.switched = kept !== showQuestions;
-    if (same && record && !moved && !step.switched) return { ...step, state: 'already' };
+    if (same && record && !step.switched) return { ...step, state: 'already' };
     step.after = Buffer.from(format(wanted, text));
     // Entries left by a lost Pelote folder are not part of the original.
     // What an earlier connect kept is the original, as long as nobody changed the file since.
-    step.made = !linked && (record?.made ?? false);
-    // A file that disappeared meanwhile keeps its copy too.
-    if (record && (!step.before || digest(step.before) === record.written)) {
-      step.original = record.original !== null ? Buffer.from(record.original, 'base64')
-        : linked ? Buffer.from('{}\n') : null;  // A link leads here now: leave it a file.
+    step.made = record?.made ?? false;
+    if (record?.original !== undefined && digest(step.before) === record.written) {
+      step.original = record.original === null ? null : Buffer.from(record.original, 'base64');
     } else step.original = isDeepStrictEqual(data, clean) ? step.before : Buffer.from(format(clean, text));
     step.off = data.disableAllHooks === true;
     return { ...step, state: 'add' };
@@ -203,7 +201,9 @@ export const planAll = ({ home = peloteHome(), showQuestions = false } = {}) => 
   if (showQuestions || !['missing', 'refused'].includes(step.state)) return step;
   // These settings cannot be changed now, but Pelote can still stop keeping the texts.
   try {
-    step.mute = connections(home).find(row => row.id === id && row.texts === true && at(row.file, canonical(step.file)))?.folder;
+    const target = canonical(step.file), text = read(target)?.toString('utf8') ?? '';
+    const rows = connections(home).filter(row => row.id === id && row.texts === true && (row.file === target || row.asked === step.file || text.includes(` ${row.folder}`)));
+    if (rows.length) step.mute = rows.map(row => row.folder);
   } catch { /* the address cannot be read */ }
   return step;
 });
@@ -221,7 +221,7 @@ export const strangers = (home = peloteHome()) => Object.keys(written).map(name 
 export function installReceiver(home = peloteHome()) {
   mkdirSync(join(home, 'waits'), { recursive: true, mode: 0o700 });
   // Prefer the name on PATH: the real file moves at each Node.js update.
-  const onpath = onPath('node');
+  const found = onPath('node'), onpath = found && resolve(found);
   const node = onpath && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
   // A copy, so that Pelote's own folder can move.
   save(join(home, 'receive.mjs'), readFileSync(new URL('./receive.mjs', import.meta.url)), 0o600);
@@ -287,12 +287,12 @@ export function apply(step, { home = peloteHome(), showQuestions = false } = {})
   const file = recordFile(home, step.id, step.folder);
   const earlier = read(file);
   // The original is safe on disk before the settings change.
-  save(file, JSON.stringify({ id: step.id, file: step.target, made, texts: showQuestions, hooks: countHooks(JSON.parse(step.after), home, step.id, step.folder),
+  save(file, JSON.stringify({ id: step.id, file: step.target, asked: step.file, made, texts: showQuestions, hooks: countHooks(JSON.parse(step.after), home, step.id, step.folder),
     original: step.original?.toString('base64') ?? null, written: digest(step.after) }), 0o600);
   try { save(step.target, step.after, mode, step.before); } catch (error) {
     if (earlier) save(file, earlier, 0o600);
     else remove(file);
-    if (earlier && !showQuestions) mute({ id: step.id, mute: step.folder }, home);
+    if (earlier && !showQuestions) mute({ id: step.id, mute: [step.folder] }, home);
     throw error;
   }
   remove(heardFile(home, step.id, step.folder));  // Said by earlier hooks. The new ones may have to be trusted again.
@@ -317,10 +317,12 @@ export function dropTexts(home, id, folder) {
 }
 
 // The receiver reads this record at each event, so the settings do not have to change.
-export function mute({ id, mute: folder }, home = peloteHome()) {
-  const file = recordFile(home, id, folder);
-  save(file, JSON.stringify({ ...JSON.parse(read(file)), texts: false }), 0o600);
-  return dropTexts(home, id, folder);
+export function mute({ id, mute: folders }, home = peloteHome()) {
+  return folders.map(folder => {
+    const file = recordFile(home, id, folder);
+    save(file, JSON.stringify({ ...JSON.parse(read(file)), texts: false }), 0o600);
+    return dropTexts(home, id, folder);
+  }).every(Boolean);
 }
 
 // Takes Pelote out of one file. "record" is what connect noted, when it is still there.
@@ -334,7 +336,7 @@ function clean(file, record, home) {
     if (back?.equals(now)) return 'untouched';
     if (statSync(file).nlink > 1 && mentions(now.toString('utf8'))) return 'linked';
     const mode = statSync(file).mode & 0o777;
-    if (record && digest(now) === record.written && (back || file === record.file)) {
+    if (record && digest(now) === record.written && (back || record.original === null && file === record.file)) {
       if (back) save(file, back, mode, now);
       else { unchanged(file, now); remove(file); if (record.made) removeEmpty(dirname(file)); }
       return 'restored';
@@ -358,7 +360,7 @@ function clean(file, record, home) {
 // Removes the receiver once no settings are recorded any more.
 export function tidy(home = peloteHome()) {
   if (!existsSync(home) || connections(home).length) return;
-  for (const name of readdirSync(home)) if (/^(settings|before|hook|receive)[-.\w]*\.pelote-\d+$/.test(name)) sweep(join(home, name.replace(/\.pelote-\d+$/, '')));
+  for (const name of readdirSync(home)) if (/^(settings|before|kept|hook|receive)[-.\w]*\.pelote-\d+$/.test(name)) sweep(join(home, name.replace(/\.pelote-\d+$/, '')));
   const waits = join(home, 'waits');
   for (const name of existsSync(waits) ? readdirSync(waits) : []) if (waitName.test(name)) remove(join(waits, name));
   removeEmpty(waits);
@@ -382,13 +384,20 @@ export function disconnect(home = peloteHome()) {
     let file = follow(record.file);
     // Settings that moved still name the folder they came from. Any others belong to another profile.
     if (!existsSync(file) && !done.has(current[id]) && names(current[id], folder)) done.add(file = current[id]);
-    const result = { name: clientNames[id], file, note: recordFile(home, id, folder), state: clean(file, record, home) };
-    if (['restored', 'cleaned', 'untouched'].includes(result.state)) {
-      try { forgetRecord(home, id, folder); } catch { result.left = true; }
+    const result = { name: clientNames[id], file, state: clean(file, record, home) };
+    if (['restored', 'cleaned', 'untouched', 'lost'].includes(result.state)) {
+      try {
+        if (result.state === 'lost' && record.original) {
+          const original = Buffer.from(record.original, 'base64');
+          save(keptFile(home, id, original), original, 0o600);
+          result.copy = keptFile(home, id, original);
+        }
+        forgetRecord(home, id, folder);
+      } catch { result.left = true; }
     }
     else try {
       // Pelote stays in this file for now, but it keeps no text any more.
-      if (record.texts) mute({ id, mute: folder }, home);
+      if (record.texts) mute({ id, mute: [folder] }, home);
       if (record.original) {
         save(copyFile(home, id, folder), Buffer.from(record.original, 'base64'), 0o600);
         result.copy = copyFile(home, id, folder);
