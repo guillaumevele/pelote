@@ -299,16 +299,17 @@ export function fit(text, rows, columns, waiting = 0) {
   return [...top, '… more below' + (waiting ? ` (${waiting} waiting)` : '')].join('\n');
 }
 
-// Which waits deserve a sound: new, seen on two looks in a row, and surely for a person.
+// Which waits deserve a sound: new, still open after five seconds, and surely for a person.
 // An approval of Codex may be handled by its own reviewer, so it stays silent.
-export function newCalls(rows, before) {
+export function newCalls(rows, before, now = Date.now()) {
   const seen = new Map();
   let calls = 0;
   for (const { key, quiet, kind, client } of rows) {
     if (quiet || kind === 'approval' && client === 'codex') continue;
-    const looks = before ? (before.get(key) ?? 0) + 1 : 3;
-    if (looks === 2) calls++;
-    seen.set(key, looks);
+    // The time of the first look, or null once it rang or was there from the start.
+    let since = before ? before.has(key) ? before.get(key) : now : null;
+    if (since !== null && now - since >= 5000) { calls++; since = null; }
+    seen.set(key, since);
   }
   return { calls, seen };
 }

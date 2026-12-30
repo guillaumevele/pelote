@@ -754,13 +754,17 @@ test('installed as a command, Pelote names itself that way', t => {
 
 test('the bell rings once, for a new wait that lasts and needs a person', () => {
   const row = (key, extra) => ({ key, client: 'claude', kind: 'question', quiet: false, ...extra });
-  const looks = list => { let seen; return list.map(rows => { const next = newCalls(rows, seen); seen = next.seen; return next.calls; }); };
+  const every = seconds => list => { let seen; return list.map((rows, i) => { const next = newCalls(rows, seen, i * seconds * 1000); seen = next.seen; return next.calls; }); };
+  const looks = every(5);
   const [a, b] = [row('a'), row('b', { kind: 'approval' })];
   assert.deepEqual(looks([[a], [a], [a]]), [0, 0, 0]);                 // there before the start
   assert.deepEqual(looks([[], [a], [a], [a]]), [0, 0, 1, 0]);
   assert.deepEqual(looks([[], [b], []]), [0, 0, 0]);                   // refused at once
   assert.deepEqual(looks([[], [a, b], [a, b]]), [0, 0, 2]);
   assert.deepEqual(looks([[], [a], [a], [], [a], [a]]), [0, 0, 1, 0, 0, 1]);
+  // Five seconds, however often it is looked at. An answer before that keeps it silent.
+  assert.deepEqual(every(1)([[], ...Array(7).fill([a])]), [0, 0, 0, 0, 0, 0, 1, 0]);
+  assert.deepEqual(every(1)([[], [a], [a], [a], [a], [], []]), [0, 0, 0, 0, 0, 0, 0]);
   const codex = row('c', { client: 'codex', kind: 'approval' });
   assert.deepEqual(looks([[], [codex], [codex]]), [0, 0, 0]);
   assert.deepEqual(looks([[], [row('d', { quiet: true })], [row('d', { quiet: true })]]), [0, 0, 0]);
@@ -957,4 +961,18 @@ test('a live project without a wait is not "not found", and a silent client is s
     assert.equal(isError, true);
     assert.match(content[0].text, /^No open wait for this project now\. Codex has not reported since connect/);
   } finally { await client.close(); }
+});
+
+test('demo shows made-up waits, and neither reads nor writes anything', t => {
+  const w = world(t);
+  const { status, stdout, stderr } = w.run('demo');
+  assert.deepEqual([status, stderr], [0, '']);
+  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Needs an approval\n[^]*No news\n/);
+  assert.match(stdout, /github\.com\/guillaumevele\/pelote#connect-your-own-agents/);
+  assert.ok(!existsSync(w.state));
+  // Real waits stay out of it.
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+  assert.equal(w.run('demo').stdout, stdout);
+  assert.equal(w.run('demo', '--watch').status, 2);
 });

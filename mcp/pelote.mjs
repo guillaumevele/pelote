@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pelote connect | disconnect | waiting | report. Needs Node.js only, no package.
+// pelote connect | disconnect | waiting | report | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { existsSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -31,11 +31,13 @@ const usage = `Usage: ${me} <command>
     ${Object.keys(clientNames).map(id => '--' + id).join(' | ')}
                                        Only this one.
   waiting                              What needs you now.
-    --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait,
-                                       except an approval of Codex: its own reviewer may handle it.
+    --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait
+                                       that lasts five seconds, except an approval of Codex:
+                                       its own reviewer may handle it.
     --short                            One line for a status bar. Empty only when nothing waits
                                        and every connected tool was heard.
     --json                             For a script. Doubts go to standard error.
+  demo                                 What it looks like, with made-up projects.
   report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
                                        For a script, or an agent that Pelote does not hear.
                                        Prints an identifier.
@@ -59,13 +61,10 @@ function view() {
   }
 }
 
-function screen(rows) {
-  if (!isUsed()) {
-    const there = reportsElsewhere().map(away);
-    return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
-  }
-  const color = process.stdout.isTTY && !process.env.NO_COLOR;
-  const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
+const color = process.stdout.isTTY && !process.env.NO_COLOR;
+const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
+
+function listOf(rows) {
   const width = Math.max(0, ...rows.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
@@ -79,6 +78,15 @@ function screen(rows) {
     for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r))}  ${paint('90', ago(r.at))}`);
     lines.push('');
   }
+  return lines;
+}
+
+function screen(rows) {
+  if (!isUsed()) {
+    const there = reportsElsewhere().map(away);
+    return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
+  }
+  const lines = listOf(rows);
   // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
   const doubts = [...silentClients({ command: again }).map(line => paint('90', line)), ...reportsElsewhere().map(away)];
   if (!rows.length) {
@@ -91,6 +99,15 @@ function screen(rows) {
   if (lines.at(-1)) lines.push('');
   lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))));
   return lines.join('\n').trimEnd();
+}
+
+// Shown before anything is connected. Reads and writes nothing.
+function demo() {
+  const row = (title, client, kind, minutes, more) => ({ title, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
+  return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf([
+    row('website', 'claude', 'question', 4), row('podcast', 'opencode', 'question', 1, { text: 'Which intro, calm or lively?' }),
+    row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true })
+  ]), 'To see your own: https://github.com/guillaumevele/pelote#connect-your-own-agents'].join('\n');
 }
 
 async function connect(options) {
@@ -173,7 +190,7 @@ async function connect(options) {
 
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
-const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], report: report && rest }[command];
+const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], report: report && rest }[command];
 if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
@@ -189,7 +206,8 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 } else if (command === 'connect') {
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
     only: ids.filter(id => rest.includes('--' + id)) });
-} else if (command === 'report') {
+} else if (command === 'demo') console.log(demo());
+else if (command === 'report') {
   try {
     if (report.done === undefined) console.log(openReport(report, peloteHome()));
     else if (!closeReport(report.done, peloteHome())) {

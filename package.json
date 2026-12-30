@@ -1,0 +1,11 @@
+{
+  "name": "pelote",
+  "version": "1.2.0",
+  "description": "See which of your AI tools is waiting for you",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "bin": { "pelote": "mcp/pelote.mjs" },
+  "files": ["mcp/*.mjs", "!mcp/*.test.mjs", "!mcp/*.fixture.mjs"],
+  "engines": { "node": ">=20.19" }
+}

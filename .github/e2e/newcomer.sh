@@ -22,7 +22,15 @@ quiet() {  # The end of a wait takes a moment to arrive.
 }
 export -f shows pelote
 failed=
-fail() { echo "FAILED: $*"; failed=1; }  # Goes on, to tell about every tool.
+fail() {  # Goes on, to tell about every tool. Everything here is made up, so it can all be shown.
+  echo "FAILED: $*"; failed=1
+  pelote waiting || true
+  echo '-- notes of Pelote'; ls -la "$HOME/.pelote" "$HOME/.pelote/waits" || true
+  for file in "$HOME"/.pelote/waits/* "$HOME/.vibe/hooks.toml" "$HOME/.config/opencode/plugins/pelote.js"; do
+    [ -f "$file" ] && { echo "-- $file"; cat "$file"; echo; }
+  done
+  echo '-- processes'; ps -axo pid,ppid,comm | grep -iE 'vibe|opencode|python|hook|node' || true
+}
 pick() { case $1 in vibe) name='Mistral Vibe' start=(vibe) ;; opencode) name=OpenCode start=(opencode --prompt) ;; esac; }
 ask() {  # tool, what happens, text on its screen, key to answer, text after that, line of Pelote meanwhile
   pick "$1"; say "$name $2"
@@ -65,6 +73,10 @@ printf '{ "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}
 printf '# mine\n[[hooks]]\nname = "mine"\ntype = "post_agent"\ncommand = "true"' > "$HOME/.vibe/hooks.toml"
 printf 'trusted = ["%s"]\nuntrusted = []\n' "$HOME/website" > "$HOME/.vibe/trusted_folders.toml"
 cp "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json" "$HOME/.vibe/hooks.toml" "$HOME/before/"
+
+say 'one command, nothing connected'
+(cd "$HOME" && npx -y "git+file://$(cd "$here/../.." && pwd)" demo) | grep -A3 '^Made-up projects'
+[ ! -e "$HOME/.pelote" ]
 
 say connect
 (cd "$MCP" && python3 "$here/drive.py" '[["Goahead", ["y\r"], 0, ""], ["Youragentscan", [], 1, ""]]' node pelote.mjs connect)

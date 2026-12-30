@@ -77,6 +77,12 @@ Answer a question, compare the two covers, hand off a note. The interface comes 
 
 To keep a copy, clone the repository and open `docs/index.html`.
 
+To see the terminal command with made-up projects, on macOS or Linux with Node.js 20.19 or later. It connects nothing:
+
+```sh
+npx -y github:guillaumevele/pelote demo
+```
+
 ## Connect your own agents
 
 You need Node.js 20.19 or later, on macOS or Linux. Nothing else to install.
@@ -96,7 +102,7 @@ node pelote.mjs connect
 From then on they say by themselves when they need you:
 
 ```sh
-node pelote.mjs waiting   # add --watch to keep it open, and --bell to hear new ones (not the approvals of Codex)
+node pelote.mjs waiting   # add --watch to keep it open, and --bell to hear one that lasts (not the approvals of Codex)
 ```
 
 ```
