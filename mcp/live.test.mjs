@@ -646,7 +646,7 @@ test('the wait of a killed client goes away at a later event, also without a new
   assert.deepEqual(readdirSync(waits), []);
 });
 
-test('what a killed client left goes away when only the other client works', t => {
+test('what a killed client left goes away when only the other client works', async t => {
   const w = world(t);
   w.run('connect', '--yes', '--show-questions');
   const waits = join(w.state, 'waits'), old = new Date(Date.now() - 90_000_000);
@@ -659,9 +659,11 @@ test('what a killed client left goes away when only the other client works', t =
   change(dead, { pid: 1, started: 'x' });
   // A process whose name holds "claude", like the client that still waits for an answer.
   const program = join(w.root, 'claude-alive');
-  symlinkSync('/bin/sleep', program);
-  const client = spawn(program, ['60']);
+  // Not sleep: on Ubuntu 26.04 it stops at once under another name. This one says that it runs, then waits.
+  symlinkSync('/bin/bash', program);
+  const client = spawn(program, ['-c', 'echo ready; read -r']);
   t.after(() => client.kill());
+  await new Promise(done => client.stdout.once('data', done));
   change(live, { pid: client.pid });
   // Within the day, both stay.
   w.fire('codex', 'Stop');
