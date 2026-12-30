@@ -266,3 +266,33 @@ test('with lists alone here, a script is told that the tools report to another P
   load(w, [issue(3, 'Pick a cover', needs)]);
   assert.match(w.run('waiting', '--json').stderr, /The settings of Claude Code in use here report to another Pelote folder/);
 });
+
+test('a file added through a link follows it each time, also when the link moves', t => {
+  const w = world(t), link = join(w.root, 'current');
+  for (const [day, next] of [['monday', 'Which music?'], ['tuesday', 'Which cover?']]) {
+    mkdirSync(join(w.root, day));
+    writeFileSync(join(w.root, day, 'actual.json'), snapshot([project('Film', { next })]));
+    symlinkSync('actual.json', join(w.root, day, 'plan.json'));
+  }
+  symlinkSync('monday', link);
+  const added = join(link, 'plan.json');
+  assert.match(w.run('add', added).stdout, /^Added: plan\.json/);
+  assert.match(w.run('waiting').stdout, /Which music\?/);
+  unlinkSync(link);
+  symlinkSync('tuesday', link);
+  const moved = w.run('waiting').stdout;
+  assert.match(moved, /Which cover\?/);
+  assert.doesNotMatch(moved, /Which music\?/);
+  // Another plan.json has the same name: none is removed for the other.
+  mkdirSync(join(w.root, 'other'));
+  const other = join(w.root, 'other', 'plan.json');
+  writeFileSync(other, snapshot([project('Site', { next: 'Which font?' })]));
+  w.run('add', other);
+  const vague = w.run('remove', 'plan.json');
+  assert.equal(vague.status, 1);
+  for (const file of [added, other]) assert.ok(vague.stderr.includes(quote(file)), vague.stderr);
+  assert.equal(w.run('remove', added).status, 0);
+  const left = w.run('waiting').stdout;
+  assert.match(left, /Which font\?/);
+  assert.doesNotMatch(left, /Which cover\?/);
+});

@@ -67,8 +67,9 @@ function keep(home, about, note) {
 }
 
 // Reads the file first: nothing is added when it cannot be used.
+// The address is kept as given: a link may lead to another file tomorrow.
 export function addFile(path, home) {
-  const file = realpathSync(path), { rows } = decisions(readFile(file)), name = basename(file);
+  const file = resolve(path), { rows } = decisions(readFile(file)), name = basename(file);
   keep(home, 'file\n' + file, { name, file });
   return { name, file, count: rows.length };
 }
