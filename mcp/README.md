@@ -134,8 +134,8 @@ Until `--done`, and for an hour at most, the line is under "Needs your answer", 
 - `--project` is a name of your choice. Without it, or with the name of the folder you are in, the report joins the project of that folder, under the name of that project, next to the waits of your tools.
 - `--choice` is optional and may be repeated.
 - The command prints 12 characters, the identifier for `--done`. It fails with status 1 when the note cannot be written or nothing is open under that identifier, and with status 2 when an option is wrong.
-- A report that nobody closes goes to "No news" after an hour. A day later, the next `report` removes it. In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
-- The text is kept because you wrote it in the command, whatever you chose with `--show-questions`. It is a small file in `~/.pelote/reports`, readable by you only: project, fingerprint of the folder, date, text. `disconnect` erases them all.
+- A report that nobody closes goes to "No news" after an hour. The next `report --waiting` removes report files last modified more than 24 hours ago. In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
+- The text is kept because you wrote it in the command, whatever you chose with `--show-questions`. It is a small file in `~/.pelote/reports`, readable by you only: project, fingerprint of the folder or of the project name, date, text. `disconnect` erases them all.
 - An agent that runs in a sandbox needs the right to write in `~/.pelote`.
 
 To have an agent do it, add this to its instructions: "Before you wait for me, run `pelote report --waiting` with your question in a few words. When I have answered, run `pelote report --done` with the identifier it printed." Whether it does depends on the agent.
@@ -203,7 +203,7 @@ If you added `pelote-issues`, remove it the same way. If you ran `npm install -g
 
 ## Add it to a client
 
-The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, reports and lists, or `demo.json` on a fresh setup, before you first connect a tool, send a report or add a list. After that, the list stays yours, even when it is empty, for example once your only report is closed with `--done`. `--live` and `--demo` choose one for good: to see your own agents, take `--demo` out. A snapshot given this way replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list). To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
+The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, reports and lists, or `demo.json` on a fresh setup, before you first connect a tool, send a report or add a list. Closing the last report with `--done` leaves an empty local list. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder. Use `--live` to always read local data. `--live` and `--demo` choose one for good: to see your own agents, take `--demo` out. A snapshot given this way replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list). To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
 
 ```json
 {
