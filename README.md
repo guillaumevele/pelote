@@ -6,15 +6,17 @@ You give work to several coding agents, then you do something else. In the eveni
 
 Pelote keeps one list, in your terminal: which project is waiting for you, and since when.
 
-<p align="center"><img src="assets/liste.png" width="560" alt="Pelote in a terminal. Needs your answer: garden-fest, a question in Claude Code, 9 hours ago; choir-app, a question in Mistral Vibe, just now. From your lists: studio/site, issue 12, Which cover for the launch?, imported 2 hours ago."></p>
+<p align="center"><img src="assets/liste.png" width="720" alt="What pelote waiting prints, with made-up projects. Needs your answer: garden-fest, a question in Claude Code, 9 hours ago; choir-app, a question in Mistral Vibe, just now. From your lists: studio/site, issue 12, Which cover?, imported 2 hours ago."></p>
 
 It listens to Claude Code, Codex, Mistral Vibe and OpenCode. Below them, it can list the GitHub issues you labeled `needs-decision`.
 
 **Pelote shows, you answer.** It does not reply for you, and it does not open the right tab: it names the project, and you go there.
 
-I run my agents in [T3 Code](https://github.com/pingdotgg/t3code), and I'm keeping it. Pelote doesn't replace it: it also sees Claude Code and Codex when T3 Code runs them (tried on Linux).
+I run my agents in [T3 Code](https://github.com/pingdotgg/t3code), and I'm keeping it. Pelote works next to it: when T3 Code runs Claude Code or Codex, their waits show up in the list too. I tried this on Linux only.
 
 ## Try it
+
+You need git and Node.js 20.19 or later, on macOS or Linux.
 
 First, with made-up projects. This connects nothing and does not touch your settings:
 
@@ -24,7 +26,7 @@ npx -y github:guillaumevele/pelote demo
 
 ### Connect your own agents
 
-The command is in the `mcp` folder, next to an [optional MCP server](#ask-from-any-agent) that `connect` does not install. You need Node.js 20.19 or later, on macOS or Linux:
+The command is in the `mcp` folder, next to an [optional MCP server](#ask-from-any-agent) that `connect` does not install:
 
 ```sh
 git clone https://github.com/guillaumevele/pelote.git
@@ -36,19 +38,27 @@ node pelote.mjs connect
 
 It works with Claude Code (2.1.335 or later), Codex (0.180.0 or later), Mistral Vibe (3.2.9 or later) and OpenCode (1.16.2 or later). All four were tried on macOS and Linux.
 
-Restart your open sessions. Codex asks you to review the new hooks, and `/hooks` shows them again: until you trust them, it reports nothing. T3 Code does not show you that request, so if you run Codex there, open Codex once in a terminal and accept the hooks. With its default settings, Codex asks for approvals in T3 Code, not questions.
+Then:
 
-Then leave this open in a corner:
+1. Restart your open sessions.
+2. If you use Codex, open it once in a terminal and accept the new hooks. Until then, it reports nothing. `/hooks` shows them again.
+3. If you run Codex in T3 Code, do step 2 first: T3 Code does not show you that request.
+
+Leave this open in a corner:
 
 ```sh
 node pelote.mjs waiting --watch --bell
 ```
 
-To see a first wait, tell Claude Code: "Ask me a question before you continue." The bell rings when a new wait lasts more than a few seconds. For the short form, `pelote waiting`, from any folder, run this once here:
+To see a first wait, tell Claude Code: "Ask me a question before you continue." The bell rings when a new wait lasts more than five seconds, except for Codex approvals.
+
+For the short form, `pelote waiting`, from any folder, run this once in a second terminal, in the same `pelote/mcp` folder:
 
 ```sh
 npm install -g .
 ```
+
+If your system refuses (`EACCES`), keep `node pelote.mjs`: it does the same.
 
 `pelote waiting --short` gives [one line for tmux or the status line of Claude Code](mcp/README.md#from-any-folder). To add your GitHub issues below your agents, follow [the guide](mcp/README.md#your-other-decisions-in-the-same-list).
 
@@ -56,12 +66,12 @@ npm install -g .
 
 - It never answers an agent, and never approves anything.
 - It does not listen to Grok or Gemini. Any script or agent can still add its own line with [`pelote report`](mcp/README.md#from-a-script-or-another-agent).
-- It does not see everything. A question written as plain text is missed, and so are cloud sessions. With its default settings, Codex asks questions that Pelote can see only in Plan mode. Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
+- It does not see everything. A question written as plain text is missed, and so are cloud sessions. With its default settings, Codex asks questions that Pelote can see only in Plan mode, and in T3 Code it asks for approvals, not questions. Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
 - An approval you gave may stay listed until the command ends. Codex may also review a request itself, so its approvals are listed without the bell.
 - GitHub issues are a copy, with the time of the import on each line. Nothing refreshes by itself: `pelote refresh` reads them again.
 - An empty list means that nothing was reported, not that every agent is done.
 
-**What it keeps, on your computer:** the tool, the folder name, the time and the kind of wait, a few technical identifiers, the titles of the issues you import, and a copy of your settings until `disconnect` (never share that folder: they may hold a key). The text of a question only if you connect with `--show-questions`. Pelote sends nothing itself. [How it works, and all its limits](mcp/README.md#connect-your-tools).
+**What it keeps, on your computer:** the tool, the folder name, the time and the kind of wait, a few technical identifiers, the titles of the issues you import, and a copy of your settings until `disconnect`. It keeps the text of a question only if you connect with `--show-questions`. Never share the `~/.pelote` folder: your settings may hold a key. Pelote sends nothing itself. [How it works, and all its limits](mcp/README.md#connect-your-tools).
 
 If you only use Claude Code, its own `claude agents` view may be enough.
 
@@ -71,7 +81,7 @@ This part is optional. The `mcp` folder also holds a small MCP server. It can on
 
 ```sh
 npm ci --ignore-scripts
-node check.mjs
+node check.mjs  # tries the server on the sample data
 ```
 
 Then add it to your client, from the same folder:
@@ -97,13 +107,13 @@ Ask your agent: "Which of my AI plans has room left?" The `pelote_limits` tool f
 | Grok | Grok Build | Week or month |
 | Mistral | Vibe | Month |
 
-It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. Pelote itself reads no token and sends no prompt to a model. It needs Python 3. The tests run on Linux and macOS, but real accounts have only been read on macOS so far.
+It adapts to your setup. A client you don't have is `missing`, one that can't answer is `sign_in` or `unknown`, and a number is never guessed. Pelote itself reads no token and sends no prompt to a model. To answer, each client contacts its own provider. It needs Python 3. The tests run on Linux and macOS, but real accounts have only been read on macOS so far.
 
 ### Which project is waiting for me?
 
-Ask: "Which project is waiting for my decision, and what should I look at?" Once one of your tools is connected, the answer comes from your own sessions, on this computer. Before that, it comes from the sample data. The phone app is private: here, you only have [its demo](https://guillaumevele.github.io/pelote/). Two other sources can join your sessions in the same list, or be used alone:
+Ask: "Which project is waiting for my decision, and what should I look at?" Once one of your tools is connected, the answer comes from your own sessions, on this computer. Before that, it comes from the sample data. Two other sources can join your sessions in the same list, or be used alone:
 
-- **From GitHub issues.** One command imports the issues of a repository. Label an issue `needs-decision` and your agent will find it. [Next to your sessions](mcp/README.md#your-other-decisions-in-the-same-list), or [alone](mcp/README.md#import-github-issues).
+- **From GitHub issues.** One command imports the issues of a repository. Label an open issue `needs-decision`, then import it, or run `pelote refresh` if you already did. [Next to your sessions](mcp/README.md#your-other-decisions-in-the-same-list), or [alone](mcp/README.md#import-github-issues).
 - **From your own tools.** A snapshot is a plain JSON file, described in [Write your own snapshot](mcp/README.md#write-your-own-snapshot). Any script can produce one.
 
 The [guide for agents](AGENTS.md) covers the reading rules and how to add a source.
@@ -122,7 +132,7 @@ One main orchestrator reports to me on all of it, and it kept spamming me. With 
 
 So I made the screen I was missing. I open it on my phone, I see what needs me, I answer, and I close it.
 
-<p align="center"><a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4"><img src="assets/film.jpg" width="86%" alt="The film: All your AIs. One thread."></a><br><sub><a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4">The film</a>, 39 seconds, with sound</sub></p>
+<p align="center"><a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4"><img src="assets/film.jpg" width="86%" alt="The film: All your AIs. One thread."></a><br><sub><a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4">The film</a>, 39 seconds, with sound. It shows the private phone app, not the terminal tool.</sub></p>
 
 ### A view, not another cockpit
 
@@ -145,7 +155,7 @@ Six ideas hold the whole thing together. You can take them without taking the co
 A chat log tells you everything that was said. What you need first is the one question that is blocking the work.
 
 **2. Show the result.**
-You can't approve an image from a sentence about it. Pelote puts the image, the page or the video in front of you, next to the question.
+You can't approve an image from a sentence about it. The phone app puts the image, the page or the video in front of you, next to the question.
 
 **3. One view, whichever AI is behind it.**
 A project often moves from one model to another. You follow the project, and the provider is a detail on the line.
