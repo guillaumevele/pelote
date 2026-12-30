@@ -40,7 +40,7 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
 function asksPelote({ tool_name: tool, tool_input: input }) {
   // Vibe and OpenCode give the name of the tool, and not what it is called with.
   if (['vibe', 'opencode'].includes(client)) {
-    const [, name] = /_(pelote_(?:list_projects|get_project|list_tasks|usage|limits))$/.exec(tool) ?? [];
+    const [, name] = /[._](pelote_(?:list_projects|get_project|list_tasks|usage|limits))$/.exec(tool) ?? [];
     return name && { pelote: short(name) };
   }
   const [, name] = /^mcp__.+__(pelote_[a-z_]+)$/.exec(tool) ?? [];

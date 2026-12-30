@@ -31,7 +31,7 @@ These commands need no package: skip `npm ci` if this is all you want. `connect`
 | Mistral Vibe | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
 | OpenCode | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
 
-If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. The last line of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may take up to a minute to start: it downloads its own plugin package. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. The end of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -51,6 +51,34 @@ set -g status-right '#(pelote waiting --short || echo "Pelote: error")'
 ```
 
 In Claude Code, call it from the script of your own [status line](https://code.claude.com/docs/en/statusline).
+
+### Your other decisions, in the same list
+
+An agent is not the only one that waits for you. `waiting` and the MCP server can also show the open GitHub issues that carry the label `needs-decision`, and the decisions of a file of your own:
+
+```sh
+# One repository. gh asks GitHub, Pelote only reads what it prints. It needs the packages: npm ci --ignore-scripts
+REPO=OWNER/REPO
+gh issue list --repo "$REPO" --state all --limit 100 \
+  --json number,title,state,stateReason,labels |
+  node from-issues.mjs owner-repo "$REPO" active --add
+
+node pelote.mjs add /path/to/plan.json   # a pelote.v1 file, see "Write your own snapshot"
+node pelote.mjs remove OWNER/REPO        # or plan.json: takes that list out
+```
+
+```
+Needs your answer
+  website      Answer a question in Claude Code.  4 min ago
+  studio/site  Decide: #12 Which cover for the launch?  imported 2 h ago
+```
+
+- One rule for the order: what waits right now comes first, oldest first. Then what was imported, oldest first.
+- An import is a photograph. Its line gives the time of the import, and stays until you import again: Pelote never contacts GitHub, and stores no token. The same repository again replaces its earlier import.
+- A file is read again each time, and never changed. Its line gives the date written in the file. Projects with the status `decision` are shown: each task that is `waiting`, or the next step when there is none.
+- A list that cannot be read is named, and hides nothing else. The last line of `waiting` names every list, even one without a decision. `--short` counts them apart, as `2 answers, 1 imported`, and they never ring the bell.
+- `disconnect` forgets every list. Your own files stay. The titles of imported issues are kept in `~/.pelote`, readable by you only.
+- Through MCP, the agent and its model provider see them too.
 
 ### From a script, or another agent
 
@@ -85,7 +113,9 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 | Any of them asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
 | You answer, refuse, interrupt or close the session | The line goes away |
 | A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done` |
-| Claude Code, Mistral Vibe or OpenCode is killed before an answer, OpenCode is closed before an answer, or you interrupt Claude Code while a helper is asking | `idle`, "No news since" |
+| You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at", until the next import or change of the file |
+| Claude Code or OpenCode is killed before an answer, OpenCode is closed before an answer, or you interrupt Claude Code while a helper is asking | `idle`, "No news since" |
+| Mistral Vibe is killed before an answer | The line goes away: a part of Vibe that is still running reports the end. If that part is killed too, `idle`, "No news since" |
 | Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
 
 **What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number and start time of the tool, and fingerprints of the session, the request, the project folder and the settings folder. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of any tool removes it. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
@@ -111,7 +141,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Gemini CLI, Grok Build and Cursor can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).
 - Usage, tasks and machines are empty: hooks do not report them.
 - Cloud sessions do not run the hooks of your computer.
-- Real sessions have been tried on macOS, and on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358 and Codex 0.180.0: a question and an approval in each, a refusal in Claude Code, and Claude Code killed before an answer. Other Linux systems are only covered by the tests with made-up clients.
+- Real sessions have been tried on macOS and on Ubuntu 24.04, there under WSL 2, with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.9 and OpenCode 1.16.2. In all four, an approval. In Claude Code, Vibe and OpenCode, also a question, a refusal, and the tool killed before an answer. In Codex, also a question. The tests on GitHub run them again, with a small local script as the model. Other Linux systems are only covered by the tests with made-up clients.
 
 ### Taking it out
 
@@ -134,7 +164,7 @@ If you added `pelote-issues`, remove it the same way. If you ran `npm install -g
 
 ## Add it to a client
 
-The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, or `demo.json` while nothing is connected. `--live` and `--demo` choose one for good: to see your own agents, take `--demo` out. A snapshot replaces your live sessions, the two are not merged. To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
+The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, or `demo.json` while nothing is connected. `--live` and `--demo` choose one for good: to see your own agents, take `--demo` out. A snapshot given this way replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list). To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
 
 ```json
 {
@@ -211,7 +241,7 @@ claude mcp add --scope user pelote-issues -- node "$(pwd)/server.mjs" --snapshot
 
 The name `pelote-issues` keeps it apart from `pelote`, which reads your live sessions. Another client takes the same options after `server.mjs`. With `--repo`, the server refuses a file that names another repository. It compares names only: an export carries no proof of where it came from.
 
-The import never overwrites a file. To refresh, rename the old one, for example `pelote-import-old.json`, and import again. The next question reads the new file. Git ignores both names here, because the titles may be private.
+The import never overwrites a file. To refresh, rename the old one, for example `pelote-import-old.json`, and import again. The next question reads the new file. Git ignores both names here, because the titles may be private. To have these decisions next to your live sessions instead, use [`--add`](#your-other-decisions-in-the-same-list).
 
 ## Write your own snapshot
 

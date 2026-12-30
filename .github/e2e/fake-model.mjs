@@ -1,13 +1,17 @@
 // A model that lives on this machine: real clients talk to it, so no account and no key are needed.
 // node fake-model.mjs <port file> <question | command | pelote>. It asks for one tool, then says "Done.".
-// What the tool answered goes in <port file>.answer.
+// What the tool answered goes in <port file>.answer, and one line per request in <port file>.log.
 import http from 'node:http';
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 
 const [, , portFile, scenario] = process.argv;
 const questions = [{ question: 'Blue or green cover?', header: 'Cover', multiSelect: false, id: 'cover',
   options: [{ label: 'Blue', description: 'Calm' }, { label: 'Green', description: 'Fresh' }] }];
 const command = 'sleep 2; touch made-by-test.txt';
+const callPelote = `async function main() {
+  for (const group of Object.values(tools)) for (const [name, run] of Object.entries(group)) if (/list_?projects$/i.test(name)) return await run({});
+  throw new Error('no such tool in ' + JSON.stringify(Object.entries(tools).map(([group, all]) => [group, Object.keys(all)])));
+}`;
 const usage = { input_tokens: 5, output_tokens: 5 };
 
 function anthropic(res, body, wanted) {
@@ -36,12 +40,15 @@ function responses(res, body, wanted) {
 
 function completions(res, body, wanted) {
   const shape = { question: /question/i, command: /(^|[._])bash$/i, pelote: /pelote_list_projects$/ }[scenario];
-  const name = (body.tools ?? []).map(t => t.function?.name).find(n => shape.test(n));
+  const names = (body.tools ?? []).map(t => t.function?.name);
+  // Vibe gives the tools of an MCP server to the programs that the model writes, and not to the model itself.
+  const program = scenario === 'pelote' && names.includes('run_typescript') && !names.some(n => shape.test(n));
+  const name = program ? 'run_typescript' : names.find(n => shape.test(n));
   const answer = body.messages.filter(m => m.role === 'tool');
   if (wanted && answer.length) writeFileSync(portFile + '.answer', JSON.stringify(answer));
   const go = wanted && name && !answer.length;
   const message = go ? { role: 'assistant', content: '', tool_calls: [{ index: 0, id: 'call00001', type: 'function', function: { name,
-    arguments: JSON.stringify(scenario === 'question' ? { questions: questions.map(({ id, multiSelect, ...q }) => q) } : scenario === 'pelote' ? {} : { command, description: 'Create a file' }) } }] } : { role: 'assistant', content: 'Done.' };
+    arguments: JSON.stringify(scenario === 'question' ? { questions: questions.map(({ id, multiSelect, ...q }) => q) } : program ? { code: callPelote } : scenario === 'pelote' ? {} : { command, description: 'Create a file' }) } }] } : { role: 'assistant', content: 'Done.' };
   const base = { id: 'c1', created: 1, model: body.model }, finish_reason = go ? 'tool_calls' : 'stop';
   const counts = { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 };
   if (!body.stream) return json(res, { ...base, object: 'chat.completion', choices: [{ index: 0, message, finish_reason }], usage: counts });
@@ -68,6 +75,7 @@ const server = http.createServer(async (req, res) => {
   let body = {};
   try { body = JSON.parse(Buffer.concat(chunks)); } catch { /* not a model request */ }
   const wanted = JSON.stringify(body.messages ?? body.input ?? '').includes('GOPELOTE');
+  appendFileSync(portFile + '.log', `${new Date().toISOString().slice(11, 19)} ${req.url} ${wanted ? 'the test' : 'other'} ${(body.messages ?? []).map(m => m.role)} ${(body.tools ?? []).map(t => t.name ?? t.function?.name)}\n`);
   const answer = req.url.includes('count_tokens') ? undefined : req.url.includes('/messages') ? anthropic
     : req.url.includes('/responses') ? responses : req.url.includes('/chat/completions') ? completions : undefined;
   if (answer) answer(res, body, wanted); else json(res, { input_tokens: 5, data: [], models: [] });

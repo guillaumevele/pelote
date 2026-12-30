@@ -1,0 +1,85 @@
+// Decisions that come from imported issues or from a pelote.v1 file, shown after what waits right now.
+// Pelote reads the file each time and never changes it. Its own notes stay in the Pelote folder. No package needed.
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { parseJSON } from './json.mjs';
+
+const short = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
+export const listsFolder = home => join(home, 'lists');
+const own = /^[0-9a-f]{12}\.json(\.new)?$/;
+const words = value => typeof value === 'string' && /\S/.test(value);
+
+// Only what is shown is checked here. check.mjs looks at the whole file, and names the first field to fix.
+function decisions(raw) {
+  const data = parseJSON(raw);
+  if (data.schema !== 'pelote.v1' || data.source !== 'local' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(data.at) || !Number.isFinite(Date.parse(data.at)) || !Array.isArray(data.projects)) throw new Error();
+  const rows = data.projects.flatMap(({ name, status, next, tasks }) => {
+    if (!words(name) || !['decision', 'active', 'idle'].includes(status) || next !== null && !words(next) || !Array.isArray(tasks) || !tasks.every(task => words(task?.title))) throw new Error();
+    if (status !== 'decision') return [];
+    const asks = tasks.filter(task => task.status === 'waiting').map(task => task.title);
+    return (asks.length ? asks : [next ?? 'see this project']).map(text => ({ project: name, text }));
+  });
+  return { at: data.at, rows };
+}
+
+function readFile(file) {
+  const stat = statSync(file);
+  if (!stat.isFile() || stat.size > 2_000_000) throw new Error();
+  return new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
+}
+
+const names = folder => { try { return readdirSync(folder).filter(name => own.test(name)); } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };
+
+// Every list, each with its rows, or "lost" when it cannot be read.
+export function readLists(home) {
+  const folder = listsFolder(home);
+  return names(folder).filter(name => name.endsWith('.json')).map(key => {
+    let name = 'without a name', imported = false;
+    try {
+      const note = JSON.parse(readFile(join(folder, key)));
+      if (words(note.name)) name = note.name;
+      imported = note.file === undefined;
+      return { key, name, imported, ...decisions(imported ? JSON.stringify(note.snapshot) : readFile(note.file)) };
+    } catch { return { key, name, imported, rows: [], lost: true }; }
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function keep(home, about, note) {
+  const folder = listsFolder(home), file = join(folder, short(about) + '.json');
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  writeFileSync(file + '.new', JSON.stringify(note), { mode: 0o600 });
+  renameSync(file + '.new', file);
+}
+
+// Reads the file first: nothing is added when it cannot be used.
+export function addFile(path, home) {
+  const file = realpathSync(path), { rows } = decisions(readFile(file)), name = basename(file);
+  keep(home, 'file\n' + file, { name, file });
+  return { name, file, count: rows.length };
+}
+
+// The same repository again takes the place of the import before.
+export function addImport(name, snapshot, home) {
+  const { rows } = decisions(JSON.stringify(snapshot));
+  keep(home, 'import\n' + name.toLowerCase(), { name, snapshot });
+  return rows.length;
+}
+
+const removeEmpty = folder => { try { rmdirSync(folder); } catch (error) { if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error; } };
+
+// How many lists had this name. The file of the person stays.
+export function removeList(name, home) {
+  const gone = readLists(home).filter(list => list.name === name);
+  for (const { key } of gone) unlinkSync(join(listsFolder(home), key));
+  removeEmpty(listsFolder(home));
+  return gone.length;
+}
+
+// Forgets them all, for disconnect. False when there was none.
+export function clearLists(home) {
+  const all = names(listsFolder(home));
+  for (const name of all) unlinkSync(join(listsFolder(home), name));
+  removeEmpty(listsFolder(home));
+  return all.length > 0;
+}

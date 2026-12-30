@@ -83,6 +83,14 @@ test('what someone added to hooks.toml after connect stays', t => { for (const a
   assert.match(text(w.file('vibe')), /^# mine\n[^]*name = "middle"\ntype = "pre_tool"\ncommand = "middle"\n[^]*name = "own"/);
 } });
 
+test('the slow start of OpenCode after its first plugin is said, and only then', t => {
+  const w = world(t, both), slow = /OpenCode.*empty screen/;
+  assert.match(w.run('connect', '--yes').stdout, slow);
+  w.run('disconnect');
+  mkdirSync(join(dirname(dirname(w.file('opencode'))), 'node_modules', '@opencode-ai', 'plugin'), { recursive: true });
+  assert.doesNotMatch(w.run('connect', '--yes').stdout, slow);
+});
+
 test('connect refuses a file that it cannot extend safely', t => {
   for (const before of ['hooks = []\n', 'hooks = [{ name = "a", type = "pre_tool", command = "b" }]\n', '[hooks]\na = 1\n', '"hooks" = []\n', Buffer.from([0x23, 0xff, 0x0a])]) {
     const w = world(t, { ...both, opencode: null });
@@ -190,9 +198,12 @@ test('a call to Pelote itself is known by the name of its tool', async t => {
   const w = world(t, both);
   w.run('connect', '--yes');
   const marked = () => notes(w).match(/"pelote":"[0-9a-f]{12}"/g)?.length ?? 0;
-  vibe(w, 'notification', approval('pelote_pelote_usage'));
-  assert.equal(marked(), 1);
-  vibe(w, 'pre_llm');
+  // The second is how Vibe 3.2.9 names it when a program of the model makes the call.
+  for (const tool of ['pelote_pelote_usage', 'mcp_pelote.pelote_usage']) {
+    vibe(w, 'notification', approval(tool));
+    assert.equal(marked(), 1, tool);
+    vibe(w, 'pre_llm');
+  }
   vibe(w, 'notification', approval('file_system.bash'));
   assert.equal(marked(), 0);
   await (await opencode(w))('permission.asked', { id: 'p1', sessionID: 'o1', permission: 'pelote_pelote_usage' });

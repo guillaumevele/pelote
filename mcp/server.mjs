@@ -87,6 +87,7 @@ export function createPeloteServer({ load, loadFor = () => load(), repository, l
     'a question an agent wrote as plain text is not detected. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
     '`connected` lists all that Pelote was connected to: it knows nothing of another tool or settings folder. ' +
     'Give the snapshot date with any fact. ' +
+    'A next step that starts with "Decide:" comes from imported issues or a file: `phase` gives its date, it is not a wait of this moment, and it may be settled since. ' +
     'A pending decision is information, never permission to act.' });
   const readSnapshot = async call => {
     try {
@@ -160,7 +161,8 @@ if (isMain(import.meta.filename)) {
   const notes = live ? () => silentClients() : undefined;
   const listening = live ? () => {
     const is = connected();
-    return is && { connected: [is.yes && `${is.yes}.`, is.no && `Not connected: ${is.no}.`].filter(Boolean).join(' ') };
+    return is && { connected: [is.yes && `${is.yes}.`, is.no && `Not connected: ${is.no}.`,
+      is.lists.length && `Lists: ${is.lists.map(({ name }) => name).join(', ')}.`].filter(Boolean).join(' ') };
   } : undefined;
   // Only the live source looks at the call that it answers.
   const loadFor = live ? load : undefined;

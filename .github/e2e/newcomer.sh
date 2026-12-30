@@ -12,7 +12,7 @@ git -C "$HOME/website" init -q
 model=
 trap '[ -z "$model" ] || kill "$model" 2>/dev/null || true; pkill -f "^$HOME/.codex/packages/" || true' EXIT
 
-say() { printf '\n== %s\n' "$*"; }
+say() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
 drive() { (cd "$HOME/website" && python3 "$here/drive.py" "$@"); }
 pelote() { (cd "$MCP" && node pelote.mjs "$@"); }
 shows() { pelote waiting | grep -F "$1"; }
@@ -29,6 +29,8 @@ fail() {  # Goes on, to tell about every tool. Everything here is made up, so it
   for file in "$HOME"/.pelote/waits/* "$HOME/.vibe/hooks.toml" "$HOME/.config/opencode/plugins/pelote.js"; do
     [ -f "$file" ] && { echo "-- $file"; cat "$file"; echo; }
   done
+  echo '-- what the model was asked'; cat "$HOME/port.log" || true
+  for file in $(ls -t "$HOME"/.vibe/logs/*.log "$HOME"/.local/share/opencode/log/*.log 2>/dev/null | head -2); do echo "-- $file"; tail -25 "$file" | cut -c1-300; done
   echo '-- processes'; ps -axo pid,ppid,comm | grep -iE 'vibe|opencode|python|hook|node' || true
 }
 pick() { case $1 in vibe) name='Mistral Vibe' start=(vibe) ;; opencode) name=OpenCode start=(opencode --prompt) ;; esac; }
@@ -38,7 +40,7 @@ ask() {  # tool, what happens, text on its screen, key to answer, text after tha
 }
 serve() {
   [ -z "$model" ] || kill "$model"
-  rm -f "$HOME/port"; node "$here/fake-model.mjs" "$HOME/port" "$1" & model=$!
+  rm -f "$HOME/port" "$HOME/port.log"; node "$here/fake-model.mjs" "$HOME/port" "$1" & model=$!
   until [ -s "$HOME/port" ]; do sleep 0.1; done
   port=$(cat "$HOME/port")
   cat > "$HOME/.vibe/config.toml" <<T
@@ -78,19 +80,30 @@ say 'one command, nothing connected'
 (cd "$HOME" && npx -y "git+file://$(cd "$here/../.." && pwd)" demo) | grep -A3 '^Made-up projects'
 [ ! -e "$HOME/.pelote" ]
 
+say 'OpenCode opens once before Pelote: its first start installs a package of its own, and can take minutes'
+export VIBE_TOKEN_STORE=memory PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring OPENCODE_DISABLE_MODELS_FETCH=1
+serve question
+drive '[["Done", [], 1, "for _ in $(seq 400); do [ -f ~/.config/opencode/package-lock.json ] && exit; sleep 1; done; exit 1"]]' opencode --prompt hello
+[ -d "$HOME/.config/opencode/node_modules/@opencode-ai/plugin" ]
+
 say connect
 (cd "$MCP" && python3 "$here/drive.py" '[["Goahead", ["y\r"], 0, ""], ["Youragentscan", [], 1, ""]]' node pelote.mjs connect)
 if cmp -s "$HOME/before/settings.json" "$HOME/.claude/settings.json"; then echo 'connect changed nothing'; exit 1; fi
 
 say 'Claude Code asks a question'
-serve question
 printf '{"hasCompletedOnboarding":true,"theme":"dark","projects":{"%s":{"hasTrustDialogAccepted":true}}}' "$HOME/website" > "$HOME/.claude.json"
 export ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_AUTH_TOKEN=local CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1
-drive '[["Blueorgreen", ["\r"], 2, "shows \"website  Answer a question in Claude Code.\""], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
+# An issue that waits for a decision, as gh exports it, joins the same list.
+issue() { printf '[{"number":12,"title":"Which cover?","state":"%s","stateReason":"%s","labels":[{"name":"needs-decision"}]}]' "$1" "$2" | (cd "$MCP" && node from-issues.mjs studio-site studio/site active --add); }
+issue OPEN ''
+drive '[["Blueorgreen", ["\r"], 2, "shows \"website      Answer a question in Claude Code.\" && shows \"studio/site  Decide: #12 Which cover?\""], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
+for _ in $(seq 40); do pelote waiting | grep -q 'in Claude Code' || break; sleep 0.25; done
+if pelote waiting | grep 'in Claude Code'; then exit 1; fi
+shows '#12 Which cover?'
+issue CLOSED COMPLETED
 quiet
+(cd "$MCP" && node pelote.mjs remove studio/site)
 
-# The first start of OpenCode installs its own plugin package.
-export LIMIT=120 VIBE_TOKEN_STORE=memory PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring OPENCODE_DISABLE_MODELS_FETCH=1
 for tool in vibe opencode; do ask $tool 'asks a question' Blueorgreen '\r' Done 'website  Answer a question in'; done
 
 serve command
@@ -137,7 +150,8 @@ serve command
 for tool in vibe opencode; do
   pick $tool; say "$name is killed while it asks"
   CRASH=1 drive '[["Allowonce", [], 2, "shows \"in '"$name"'.\""]]' "${start[@]}" GOPELOTE || fail 'no wait'
-  sleep 1; shows "Check $name: it stopped" || fail 'the crash was not seen'
+  # A part of Vibe outlives it and reports the end. OpenCode says nothing more.
+  if [ $tool = vibe ]; then quiet || fail 'the end was not seen'; else sleep 1; shows "Check $name: it stopped" || fail 'the crash was not seen'; fi
 done
 
 say disconnect

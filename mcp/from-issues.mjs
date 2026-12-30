@@ -1,5 +1,7 @@
 // Reads a deliberately narrow gh export from standard input. No GitHub token or API access.
 import { isMain } from './main.mjs';
+import { addImport } from './lists.mjs';
+import { peloteHome } from './live.mjs';
 import { z } from 'zod';
 import { decodeSnapshot, limit, id, projectStatus, parseJSON, repositoryId } from './contract.mjs';
 import { writeFile } from 'node:fs/promises';
@@ -48,7 +50,8 @@ if (isMain(import.meta.filename)){
       process.exit(1);
     }
     const save=extra.length===1&&extra[0]==='--save';
-    if((extra.length&&!save)||!status)throw new Error();
+    const add=extra.length===1&&extra[0]==='--add';
+    if((extra.length&&!save&&!add)||!status)throw new Error();
     let size=0;
     const chunks=[];
     for await(const part of process.stdin){
@@ -61,12 +64,15 @@ if (isMain(import.meta.filename)){
     const result=JSON.stringify(data)+'\n';
     if(Buffer.byteLength(result)>limit)throw new RangeError();
     if(save)await writeFile('pelote-import.json',result,{flag:'wx',mode:0o600});
-    else process.stdout.write(result);
+    else if(add){
+      const count=addImport(name.trim(),data,peloteHome());
+      console.log(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". Import again to refresh it.`);
+    } else process.stdout.write(result);
   } catch (error) {
     console.error(error.code==='EEXIST'?'pelote-import.json already exists. Nothing was replaced.':
       error instanceof RangeError?'Import refused. The export is larger than 2 MB: lower --limit.':
       'Import refused. '+(error.issues?.[0]?`${error.issues[0].path.join('.')||'input'}: ${error.issues[0].message}`:
-        'Usage: node from-issues.mjs owner-repo OWNER/REPO decision|active|idle [--save], with the gh export on standard input.'));
+        'Usage: node from-issues.mjs owner-repo OWNER/REPO decision|active|idle [--save|--add], with the gh export on standard input.'));
     process.exitCode=1;
   }
 }

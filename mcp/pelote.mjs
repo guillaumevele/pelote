@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// pelote connect | disconnect | waiting | report | demo. Needs Node.js only, no package.
+// pelote connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { existsSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile } from './connect.mjs';
+import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
-import { clientNames, connected, connections, describe, fit, folderVariable, isUsed, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
+import { clientNames, connected, connections, describe, fit, folderVariable, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -15,8 +16,9 @@ const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
 const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
 
 // Connects one settings folder again, from any terminal and with the same choice about texts.
-const again = ({ id, asked, texts }) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') +
-  (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${me} connect --${id}${texts === true ? ' --show-questions' : ''}`;
+// A list that cannot be read is repaired by its owner, or taken out.
+const again = ({ id, asked, texts, list }) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') + (list !== undefined ? `${me} remove ${quote(list)}` :
+  (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${me} connect --${id}${texts === true ? ' --show-questions' : ''}`);
 
 const away = ({ name, other }) => `${name} reports to another Pelote folder. Run: ${inFolder(other, 'waiting')}`;
 
@@ -38,12 +40,15 @@ const usage = `Usage: ${me} <command>
                                        and every connected tool was heard.
     --json                             For a script. Doubts go to standard error.
   demo                                 What it looks like, with made-up projects.
+  add FILE                             Show the decisions of a pelote.v1 file in the same list.
+                                       For GitHub issues, see mcp/README.md.
+  remove NAME                          Take that list out. Your file stays.
   report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
                                        For a script, or an agent that Pelote does not hear.
                                        Prints an identifier.
   report --done IDENTIFIER             That wait is over.
   disconnect                           Put the settings back as they were, in every connected folder.
-                                       Erases the reports too.`;
+                                       Erases the reports and forgets the lists too.`;
 
 function ago(at) {
   const minutes = Math.floor((Date.now() - Date.parse(at)) / 60_000);
@@ -51,9 +56,6 @@ function ago(at) {
   if (minutes < 60) return `${minutes} min ago`;
   return minutes < 2880 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
 }
-
-// Project names and questions come from elsewhere: never let them drive the terminal.
-const plain = text => text.replace(/[\p{Cc}\p{Cf}]/gu, ' ');
 
 function view() {
   try { return screen(readWaits()); } catch (error) {
@@ -63,6 +65,9 @@ function view() {
 
 const color = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
+
+// Where an imported decision comes from, and how old that is.
+const from = ({ list, imported, project, at }) => imported ? `${list === project ? '' : list + ', '}imported ${ago(at)}` : `${list}, ${ago(at)}`;
 
 function listOf(rows) {
   const width = Math.max(0, ...rows.map(r => plain(r.title).length));
@@ -75,7 +80,7 @@ function listOf(rows) {
     const group = rows.filter(keep);
     if (!group.length) continue;
     lines.push(paint(code, title));
-    for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r))}  ${paint('90', ago(r.at))}`);
+    for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`);
     lines.push('');
   }
   return lines;
@@ -88,16 +93,17 @@ function screen(rows) {
   }
   const lines = listOf(rows);
   // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
-  const doubts = [...silentClients({ command: again }).map(line => paint('90', line)), ...reportsElsewhere().map(away)];
+  const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
   if (!rows.length) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
     const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
   }
   lines.push(...doubts);
-  const { yes, no } = connected(undefined, true);
+  const { yes, no, lists } = connected(undefined, true);
   if (lines.at(-1)) lines.push('');
   lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))));
+  if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, imported, at, lost }) => `${name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
 }
 
@@ -106,6 +112,7 @@ function demo() {
   const row = (title, client, kind, minutes, more) => ({ title, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
   return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf([
     row('website', 'claude', 'question', 4), row('podcast', 'opencode', 'question', 1, { text: 'Which intro, calm or lively?' }),
+    { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() },
     row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true })
   ]), 'To see your own: https://github.com/guillaumevele/pelote#connect-your-own-agents'].join('\n');
 }
@@ -182,6 +189,10 @@ async function connect(options) {
   if (done.includes('codex')) {
     console.log('\nOne step is yours: the next time you open Codex, it asks you to review the new hooks. Until you trust them, Codex reports nothing.');
   }
+  const slow = steps.find(step => step.id === 'opencode' && done.includes('opencode'));
+  if (slow && !existsSync(join(dirname(dirname(slow.file)), 'node_modules/@opencode-ai/plugin'))) {
+    console.log('\nThe next start of OpenCode may show an empty screen for a minute or two: with a first plugin, it downloads a package of its own.');
+  }
   console.log('\nSessions already open may need a restart. See what needs you, from any folder:' +
     `\n  ${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : ''}${me === 'pelote' ? me : `node ${quote(import.meta.filename)}`} waiting` +
     '\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
@@ -190,7 +201,7 @@ async function connect(options) {
 
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
-const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], report: report && rest }[command];
+const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
 if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
@@ -207,7 +218,20 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
     only: ids.filter(id => rest.includes('--' + id)) });
 } else if (command === 'demo') console.log(demo());
-else if (command === 'report') {
+else if (command === 'add') {
+  try {
+    const { name, file, count } = addFile(rest[0], peloteHome());
+    console.log(plain(`Added: ${name}, ${count === 1 ? '1 decision' : `${count} decisions`} now. Pelote reads this file each time and never changes it.`) + `\n  ${plain(file)}`);
+  } catch (error) {
+    console.error(`Nothing was added: ${error.code ? `this file cannot be read, or Pelote cannot write in ${peloteHome()} (${error.code})` : 'this is not a pelote.v1 file with "source": "local". To see why, run check.mjs on it'}.`);
+    process.exitCode = 1;
+  }
+} else if (command === 'remove') {
+  try { if (removeList(rest[0], peloteHome())) console.log(plain(`Removed: ${rest[0]}.`)); else { console.error('No list has this name. "waiting" shows the names.'); process.exitCode = 1; } } catch (error) {
+    console.error(`Pelote cannot write in ${peloteHome()} (${error.code ?? error.message}).`);
+    process.exitCode = 1;
+  }
+} else if (command === 'report') {
   try {
     if (report.done === undefined) console.log(openReport(report, peloteHome()));
     else if (!closeReport(report.done, peloteHome())) {
@@ -225,8 +249,14 @@ else if (command === 'report') {
     process.exitCode = 1;
     console.log(`Reports: some could not be erased from ${peloteHome()}. Correct its rights, then run disconnect again.`);
   }
+  let lists = false;
+  try { lists = clearLists(peloteHome()); if (lists) console.log('Lists: forgotten. Your own files stay.'); } catch {
+    lists = true;
+    process.exitCode = 1;
+    console.log(`Lists: some could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again.`);
+  }
   const results = disconnect();
-  if (!results.length && !reports) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
+  if (!results.length && !reports && !lists) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
     lost: `file not found, so Pelote forgot it. If it moved, run disconnect again with ${folderVariable[id]} set to its new folder`,
