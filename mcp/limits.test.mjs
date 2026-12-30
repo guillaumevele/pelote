@@ -107,10 +107,17 @@ def grok(line):
     g['os'].path.exists = lambda path: True
     return [l['used'] for l in m['grok']('grok')]
 print(grok('33%'), grok('73% left'))
+import json
+def google(*left):
+    g['run'] = lambda argv, timeout=30: json.dumps({'command': {'data': {'groups': [{'name': 'Gemini', 'buckets': [{'name': 'x', 'window': w, 'remaining_fraction': f} for w, f in left]}]}}})
+    g['shutil'].which = lambda *a, **k: '/x'
+    row = m['read_one']('google')
+    return row['state'], [l['used'] for l in row['limits']]
+print(google(('5h', .5), ('weekly', .9)), google(('5h', None), ('weekly', .9)))
 w = lambda zone: m['when']('Jan', 5, 2027, 5, 0, 'pm', zone)
 print(w('Europe/Paris'), w('America/New_York'), w('No/Where') == w(None))`;
   const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')], { encoding: 'utf8' });
-  assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []\n2027-01-05T16:00:00Z 2027-01-05T22:00:00Z True");
+  assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []\n('measured', [50, 10]) ('unknown', [])\n2027-01-05T16:00:00Z 2027-01-05T22:00:00Z True");
 });
 
 test('limits: a client too slow to answer keeps its last measure, with its own time', t => {

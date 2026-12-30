@@ -42,6 +42,8 @@ test('A wider export is rejected before the adapter emits any data',()=>{
   assert.equal(result.status,1);
   assert.equal(result.stdout,'');
   assert.ok(!result.stderr.includes('MARKER-NOT-FOR-EXPORT'));
+  const large=run({...issue,title:'x'.repeat(2_000_001)});
+  assert.match(large.stderr,/larger than 2 MB/);
   const good=run(issue);
   assert.equal(good.status,0);
   assert.equal(JSON.parse(good.stdout).projects[0].tasks[0].title,'#14 Review demo');
@@ -56,6 +58,9 @@ test('An open issue labelled needs-decision is what the project waits for',()=>{
   assert.equal(p.next,'#3 Pick a cover');
   assert.deepEqual(p.tasks.map(t=>t.status),['done','todo','waiting']);
   assert.ok(!JSON.stringify(snapshot).includes('MARKER'));
+  const asks=n=>fromIssues(Array.from({length:n},(_,i)=>({...issue,number:i+1,title:'T',labels:label('needs-decision')})),metadata).projects[0].next;
+  assert.equal(asks(2),'#1 T · #2 T');
+  assert.equal(asks(7),'#1 T · #2 T · #3 T · #4 T · #5 T · And 2 more.');
   assert.equal(fromIssues(rows.slice(0,2),{...metadata,status:'active'}).projects[0].status,'active');
 });
 test('An identifier the server would refuse is refused at once, with the right one',()=>{

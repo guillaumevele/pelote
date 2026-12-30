@@ -409,6 +409,13 @@ test('leaving several settings folders says that each needs its own connect', t 
   w.run('connect', '--yes');
   w.env.CLAUDE_CONFIG_DIR = join(w.root, 'work');
   w.run('connect', '--yes');
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'third');
+  assert.doesNotMatch(w.run('connect', '--yes').stdout, /still keeps the text/);
+  w.run('connect', '--yes', '--show-questions');
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'fourth');
+  assert.match(w.run('connect', '--yes').stdout, /Another connected settings folder still keeps the text/);
+  writeFileSync(w.file('claude'), readFileSync(w.file('claude'), 'utf8').replace('{', '{"disableAllHooks":true,'));
+  assert.match(w.run('connect', '--yes').stdout, /already connected\.\n {2}Hooks are turned off/);
   assert.match(w.run('disconnect').stdout, /left several settings folders[^\n]*connect once for each/);
 });
 
@@ -593,7 +600,9 @@ test('settings that report to another Pelote folder are said, with the command t
   assert.match(follow(waiting.match(/PELOTE_HOME=.*waiting/)[0]).stdout, /Needs an approval/);
   assert.equal(follow(stdout.match(/PELOTE_HOME=.*disconnect/)[0]).status, 0);
   assert.equal(hooks(w.file('claude')) + hooks(w.file('codex')), 0);
-  assert.equal(w.run('disconnect').stdout.split('\n')[0], 'Pelote was not connected.');
+  const last = w.run('disconnect').stdout;
+  assert.match(last, /^Pelote was not connected\. It looked here:/);
+  assert.ok(last.includes(w.file('claude')) && last.includes(w.file('codex')));
 });
 
 test('two Pelote folders keep two sets of settings apart', t => {

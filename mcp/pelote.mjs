@@ -4,8 +4,8 @@ import './needs-node.mjs';
 import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, reportsElsewhere, strangers, tidy } from './connect.mjs';
-import { describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, shortLine, silentClients } from './live.mjs';
+import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, placesOf, planAll, reportsElsewhere, strangers, tidy } from './connect.mjs';
+import { connections, describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
@@ -74,12 +74,13 @@ async function connect(options) {
     return 1;
   }
   const steps = planAll(options);
+  const off = step => step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : '';
   for (const step of steps) {
     if (step.state === 'missing') console.log(`${step.name}: no \`${step.id}\` command on your PATH.`);
-    if (step.state === 'already') console.log(`${step.name}: already connected.`);
+    if (step.state === 'already') console.log(`${step.name}: already connected.` + off(step));
     if (step.state === 'refused') console.log(`${step.name}: not connected, ${step.why}.\n  ${step.file}`);
     if (step.state === 'add') console.log(`${step.name}: will add ${eventsOf(step.id).length} hooks to ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
-      (step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : ''));
+      off(step));
   }
   const todo = steps.filter(step => step.state === 'add');
   const quiet = steps.filter(step => step.mute);
@@ -90,10 +91,11 @@ async function connect(options) {
     return 1;
   }
   if (todo.length || quiet.length) {
+    const others = connections().some(row => row.texts === true && !steps.some(step => step.folder === row.folder || step.mute?.includes(row.folder)));
     for (const step of [...quiet, ...todo.filter(step => step.switched)]) console.log(options.showQuestions ? `\n${step.name}: Pelote will now keep the text of its questions.`
       : `\n${step.name}: until now Pelote kept the text of its questions. It will stop, unless you add --show-questions.`);
     if (todo.length) console.log(`\nEach hook runs ${peloteHome()}/hook.sh, which notes the tool, the project folder name, the time and the kind of wait.` +
-      `\n${options.showQuestions ? 'It also keeps the text of a question until you answer it.' : 'It keeps no question, command or conversation.'} A question written as plain text is not detected.` +
+      `\n${options.showQuestions ? 'It also keeps the text of a question until you answer it.' : 'It keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')} A question written as plain text is not detected.` +
       '\nPelote sends nothing itself. If you added its MCP server to an agent, that agent and its model provider will see these lines, from every connected settings folder.' +
       `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${me} disconnect" puts them back. Do not share that folder.\n`);
     if (!options.yes) {
@@ -153,7 +155,7 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions') });
 } else if (command === 'disconnect') {
   const results = disconnect();
-  if (!results.length) console.log('Pelote was not connected.');
+  if (!results.length) console.log(`Pelote was not connected. It looked here:\n  ${[...placesOf(), peloteHome()].join('\n  ')}\nIf you set CLAUDE_CONFIG_DIR, CODEX_HOME or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
     lost: 'file not found, so Pelote forgot it. If it moved, run disconnect again with CLAUDE_CONFIG_DIR or CODEX_HOME set to its new folder',

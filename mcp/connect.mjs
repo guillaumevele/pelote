@@ -191,6 +191,7 @@ function plan(id, home, showQuestions) {
     const same = isDeepStrictEqual(data, wanted);
     const kept = record ? record.texts === true : mentions(text) ? /[0-9a-f]{12} text"/.test(text) : showQuestions;
     step.switched = kept !== showQuestions;
+    step.off = data.disableAllHooks === true;
     if (same && record && !step.switched) return { ...step, state: 'already' };
     step.after = Buffer.from(format(wanted, text));
     // Entries left by a lost Pelote folder are not part of the original.
@@ -199,7 +200,6 @@ function plan(id, home, showQuestions) {
     if (record?.original !== undefined && digest(step.before) === record.written) {
       step.original = record.original === null ? null : Buffer.from(record.original, 'base64');
     } else step.original = isDeepStrictEqual(data, clean) ? step.before : Buffer.from(format(clean, text));
-    step.off = data.disableAllHooks === true;
     return { ...step, state: 'add' };
   } catch {
     return { ...step, state: 'refused', why: 'this file is not plain JSON that Pelote can edit safely. Nothing was changed' };
@@ -217,6 +217,7 @@ export const planAll = ({ home = peloteHome(), showQuestions = false } = {}) => 
   } catch { /* the address cannot be read */ }
   return step;
 });
+export const placesOf = () => Object.values(clients).map(({ dir, file }) => join(resolve(dir()), file));
 export const eventsOf = id => Object.keys(clients[id].events);
 
 // Only what Pelote wrote is replaced or removed. The folder may hold other things.

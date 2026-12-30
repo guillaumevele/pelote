@@ -19,7 +19,7 @@ export function fromIssues(input, meta) {
     key:id,name:z.string().trim().min(1).max(100),status:projectStatus
   }).parse(meta);
   const seen=new Set();
-  let next=null;
+  const asks=[];
   const tasks=rows.parse(input).map(issue=>{
     if(seen.has(issue.number))throw new Error('Duplicate issue');
     seen.add(issue.number);
@@ -28,10 +28,12 @@ export function fromIssues(input, meta) {
     if(closed&&issue.stateReason==='REOPENED')throw new Error('Conflicting state');
     // A closed ticket with no reason is a review item, not evidence that work was delivered.
     const waiting=!closed&&issue.labels?.some(l=>l.name.trim().toLowerCase()===decision);
-    if(waiting)next??='#'+issue.number+' '+issue.title;
+    if(waiting)asks.push('#'+issue.number+' '+issue.title);
     const status=waiting?'waiting':!closed?'todo':issue.stateReason==='COMPLETED'?'done':issue.stateReason?'stopped':'review';
     return {title:'#'+issue.number+' '+issue.title,status};
   });
+  // Every decision counts: none may hide behind the first one.
+  const next=asks.length?asks.slice(0,5).join(' · ')+(asks.length>5?` · And ${asks.length-5} more.`:''):null;
   return decodeSnapshot({
     schema:'pelote.v1',source:'local',at:new Date().toISOString(),
     projects:[{id:key,name,status:next?'decision':status,phase:null,next,agents:[],tasks,usage:[],machines:[]}]
@@ -51,17 +53,18 @@ if (isMain(import.meta.filename)){
     const chunks=[];
     for await(const part of process.stdin){
       size+=part.length;
-      if(size>limit)throw new Error();
+      if(size>limit)throw new RangeError();
       chunks.push(part);
     }
     const input=parseJSON(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));
     const data=fromIssues(input,{key,name,status});
     const result=JSON.stringify(data)+'\n';
-    if(Buffer.byteLength(result)>limit)throw new Error();
+    if(Buffer.byteLength(result)>limit)throw new RangeError();
     if(save)await writeFile('pelote-import.json',result,{flag:'wx',mode:0o600});
     else process.stdout.write(result);
   } catch (error) {
     console.error(error.code==='EEXIST'?'pelote-import.json already exists. Nothing was replaced.':
+      error instanceof RangeError?'Import refused. The export is larger than 2 MB: lower --limit.':
       'Import refused. '+(error.issues?.[0]?`${error.issues[0].path.join('.')||'input'}: ${error.issues[0].message}`:
         'Usage: node from-issues.mjs owner-repo OWNER/REPO decision|active|idle [--save], with the gh export on standard input.'));
     process.exitCode=1;

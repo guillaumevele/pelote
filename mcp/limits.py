@@ -138,7 +138,8 @@ def codex(path):
     finally:
         p.kill(); p.wait()
     names = {300: "5 hours", 10080: "Week"}
-    rows = [w for w in (limits.get("primary"), limits.get("secondary")) if w and w.get("usedPercent") is not None]
+    # A window without its figure makes the whole answer unknown, as for Claude.
+    rows = [w for w in (limits.get("primary"), limits.get("secondary")) if w]
     return [limit(names.get(w.get("windowDurationMins"), "Limit"), w["usedPercent"], iso(w.get("resetsAt"))) for w in rows]
 
 
@@ -146,7 +147,7 @@ def gemini(path):
     groups = json.loads(run([path, "usage", "--json"]))["command"]["data"]["groups"]
     names = {"weekly": "Week", "5h": "5 hours"}
     return [limit(names.get(b.get("window"), b["name"]), 100 * (1 - b["remaining_fraction"]), b.get("reset_time"))
-            for g in groups if g["name"].startswith("Gemini") for b in g["buckets"] if b.get("remaining_fraction") is not None]
+            for g in groups if g["name"].startswith("Gemini") for b in g["buckets"]]
 
 
 def grok(path):

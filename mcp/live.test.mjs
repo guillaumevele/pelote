@@ -747,6 +747,7 @@ test('a client does not count as heard when its events cannot be noted', t => {
   for (const args of [[], ['--short']]) assert.match(w.run('waiting', ...args).stdout, /cannot note anything|Claude Code not heard, Codex not heard/);
   chmodSync(waits, 0o000);
   assert.match(w.run('waiting').stdout, /cannot read its notes/);
+  assert.match(w.run('waiting', '--json').stderr, /cannot read its notes[^\n]*node pelote.mjs waiting/);
   assert.equal(w.run('waiting', '--short').stdout, 'Pelote: cannot read\n');
   } finally { chmodSync(waits, 0o700); }
 });

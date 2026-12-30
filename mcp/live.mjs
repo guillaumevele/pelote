@@ -17,7 +17,7 @@ const hour = 3_600_000;
 
 // Said when an empty list would be mistaken for "nothing is waiting".
 export class NotConnected extends Error {
-  constructor() { super('Pelote is not connected yet. The user can run: node pelote.mjs connect'); }
+  constructor(message = 'Pelote is not connected yet. The user can run: node pelote.mjs connect') { super(message); }
 }
 
 function list(dir) {
@@ -237,6 +237,10 @@ export function liveSnapshot(home = peloteHome()) {
 }
 
 export function liveSource() {
-  if (!isConnected()) throw new NotConnected();
-  return liveSnapshot();
+  let snapshot;
+  try { snapshot = isConnected() && liveSnapshot(); } catch {
+    throw new NotConnected('Pelote cannot read its notes, so it does not know what is waiting. To see why, the user can run: node pelote.mjs waiting');
+  }
+  if (!snapshot) throw new NotConnected();
+  return snapshot;
 }
