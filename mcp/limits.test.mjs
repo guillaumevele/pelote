@@ -106,9 +106,11 @@ def grok(line):
     g['screen'] = lambda argv, command, pattern: re.search(pattern, 'Weekly limit │ ██░░ ' + line + ' │ Resets: December 30, 01:21', re.S)
     g['os'].path.exists = lambda path: True
     return [l['used'] for l in m['grok']('grok')]
-print(grok('33%'), grok('73% left'))`;
+print(grok('33%'), grok('73% left'))
+w = lambda zone: m['when']('Jan', 5, 2027, 5, 0, 'pm', zone)
+print(w('Europe/Paris'), w('America/New_York'), w('No/Where') == w(None))`;
   const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')], { encoding: 'utf8' });
-  assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []");
+  assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []\n2027-01-05T16:00:00Z 2027-01-05T22:00:00Z True");
 });
 
 test('limits: a client too slow to answer keeps its last measure, with its own time', t => {

@@ -22,7 +22,7 @@ node pelote.mjs waiting      # what needs you now, --watch to keep it open
 node pelote.mjs disconnect   # puts the settings back, in every connected folder
 ```
 
-These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings report to another one. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -155,9 +155,10 @@ Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote 
 [from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision` and that issue becomes its next step. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). It needs the packages (`npm ci --ignore-scripts`). With the GitHub CLI signed in:
 
 ```sh
-gh issue list --repo OWNER/REPO --state all --limit 100 \
+REPO=OWNER/REPO   # the repository to import, written once
+gh issue list --repo "$REPO" --state all --limit 100 \
   --json number,title,state,stateReason,labels |
-  node from-issues.mjs owner-repo OWNER/REPO active --save &&
+  node from-issues.mjs owner-repo "$REPO" active --save &&
 node check.mjs pelote-import.json
 ```
 
@@ -166,10 +167,10 @@ node check.mjs pelote-import.json
 Then point your client at the file. In Claude Code:
 
 ```sh
-claude mcp add --scope user pelote-issues -- node "$(pwd)/server.mjs" --snapshot "$(pwd)/pelote-import.json" --repo OWNER/REPO
+claude mcp add --scope user pelote-issues -- node "$(pwd)/server.mjs" --snapshot "$(pwd)/pelote-import.json" --repo "$REPO"
 ```
 
-The name `pelote-issues` keeps it apart from `pelote`, which reads your live sessions. Another client takes the same options after `server.mjs`. With `--repo`, the server refuses a file from another repository.
+The name `pelote-issues` keeps it apart from `pelote`, which reads your live sessions. Another client takes the same options after `server.mjs`. With `--repo`, the server refuses a file that names another repository. It compares names only: an export carries no proof of where it came from.
 
 The import never overwrites a file. To refresh, rename the old one, for example `pelote-import-old.json`, and import again. The next question reads the new file. Git ignores both names here, because the titles may be private.
 

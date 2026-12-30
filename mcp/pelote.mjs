@@ -4,12 +4,14 @@ import './needs-node.mjs';
 import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, strangers, tidy } from './connect.mjs';
+import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, reportsElsewhere, strangers, tidy } from './connect.mjs';
 import { describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, shortLine, silentClients } from './live.mjs';
 
 // The command that works from where the user is.
 const me = basename(process.argv[1]) === 'pelote' ? 'pelote'
   : existsSync('pelote.mjs') ? 'node pelote.mjs' : `node ${quote(import.meta.filename)}`;
+
+const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
 
 const usage = `Usage: ${me} <command>
 
@@ -38,7 +40,10 @@ function view() {
 }
 
 function screen(rows) {
-  if (!isConnected()) return `Pelote is not connected yet. Run: ${me} connect`;
+  if (!isConnected()) {
+    const [there] = reportsElsewhere();
+    return there ? `${there.name} reports to another Pelote folder. Run: ${inFolder(there.other, 'waiting')}` : `Pelote is not connected yet. Run: ${me} connect`;
+  }
   const color = process.stdout.isTTY && !process.env.NO_COLOR;
   const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
   const width = Math.max(0, ...rows.map(r => plain(r.project).length));
@@ -149,20 +154,21 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 } else if (command === 'disconnect') {
   const results = disconnect();
   if (!results.length) console.log('Pelote was not connected.');
-  for (const { name, file, state, copy, left } of results) console.log(`${name}: ` + {
+  for (const { name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
     lost: 'file not found, so Pelote forgot it. If it moved, run disconnect again with CLAUDE_CONFIG_DIR or CODEX_HOME set to its new folder',
     changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
     linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
     locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, then run disconnect again',
+    elsewhere: `these settings report to another Pelote folder, so they were left as they are. To disconnect them, run:\n  ${other && inFolder(other, 'disconnect')}`,
     damaged: 'this note of Pelote cannot be read, so it was left there. It may hold your settings from before connect',
     failed: 'nothing was changed, because this file is not plain JSON. Look for a comment, a repeated key, a number of more than 15 digits or a missing end, then run disconnect again'
-  }[state] + `.\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (state === 'lost' ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
+  }[state] + `${state === 'elsewhere' ? '' : '.'}\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (state === 'lost' ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
     (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
   const clients = results.map(({ name }) => name);
   if (new Set(clients).size < clients.length) console.log('\nPelote left several settings folders. To listen again, run connect once for each, with CLAUDE_CONFIG_DIR or CODEX_HOME set to it.');
   console.log('\nIf you added the Pelote MCP server to a client, remove it there too: see "Taking it out" in mcp/README.md.');
-  if (results.some(r => r.left || ['failed', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
+  if (results.some(r => r.left || ['elsewhere', 'failed', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {
   try {
     console.log(JSON.stringify(liveSource()));

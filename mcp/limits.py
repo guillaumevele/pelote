@@ -27,10 +27,12 @@ class Late(Exception):  # no answer in time, which says nothing about the accoun
     pass
 
 
-def when(month, day, year=None, hour=0, minute=0, half=None):
-    hour, now = int(hour), dt.datetime.now()
+def when(month, day, year=None, hour=0, minute=0, half=None, zone=None):
+    try: tz = __import__("zoneinfo").ZoneInfo(zone) if zone else None
+    except (ImportError, KeyError, ValueError): tz = None  # then the zone of this computer
+    hour, now = int(hour), dt.datetime.now(tz)
     if half: hour = hour % 12 + (12 if half == "pm" else 0)
-    d = dt.datetime(int(year or now.year), MONTHS[month[:3].lower()], int(day), hour, int(minute or 0))
+    d = dt.datetime(int(year or now.year), MONTHS[month[:3].lower()], int(day), hour, int(minute or 0), tzinfo=tz)
     if not year and d < now - dt.timedelta(days=1): d = d.replace(year=d.year + 1)
     return iso(d.timestamp())
 
@@ -108,7 +110,7 @@ def claude(path):
     text, out = run([path, "--safe-mode", "--no-session-persistence", "-p", "/usage"]), []
     names = {"session": "5 hours", "week (all models)": "Week"}
     for m in re.finditer(r"Current ([^:\n]+): (\d+(?:\.\d+)?)% used([^\n]*)", text):
-        t = re.search(r"resets (\w{3}) (\d+)(?:, (\d{4}))?(?: at|,)? (\d+)(?::(\d\d))?(am|pm)", m[3])
+        t = re.search(r"resets (\w{3}) (\d+)(?:, (\d{4}))?(?: at|,)? (\d+)(?::(\d\d))?(am|pm)(?: \(([\w/+-]+)\))?", m[3])
         out.append(limit(names.get(m[1], m[1][0].upper() + m[1][1:]), float(m[2]), when(*t.groups()) if t else None))
     # A line this script cannot read makes the whole answer unknown: a missing limit would look like free room.
     if len(out) != len(re.findall(r"(?m)^\s*Current [^:\n]+:", text)): raise ValueError("A line changed.")

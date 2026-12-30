@@ -46,6 +46,16 @@ const elsewhere = (hook, home) => {
 const otherHome = (data, home) => Object.values(data.hooks ?? {}).flat().flatMap(group => Array.isArray(group?.hooks) ? group.hooks : [])
   .map(hook => elsewhere(hook, home)).find(Boolean);
 
+// The settings in use may report to a Pelote folder that this terminal does not know: PELOTE_HOME differs.
+export function reportsElsewhere(home = peloteHome()) {
+  return Object.entries(clients).flatMap(([id, { dir, file }]) => {
+    try {
+      const path = join(resolve(dir()), file), other = otherHome(JSON.parse(read(path)), home);
+      return other ? [{ name: clientNames[id], file: path, state: 'elsewhere', other }] : [];
+    } catch { return []; }  // Not plain JSON, or not readable: said by the other checks.
+  });
+}
+
 class Changed extends Error {
   constructor() { super('this file changed meanwhile. That change was kept'); }
 }
@@ -412,6 +422,7 @@ export function disconnect(home = peloteHome()) {
     const state = clean(file, undefined, home);
     if (state !== 'untouched') results.push({ name: clientNames[id], file, state });
   }
+  results.push(...reportsElsewhere(home));
   // A record that cannot be read may hold the only copy of the earlier settings.
   for (const { id, name } of damaged(home)) results.push({ name: clientNames[id], file: join(home, name), state: 'damaged' });
   if (!results.some(result => result.left)) try { tidy(home); } catch { for (const result of results) result.left = true; }

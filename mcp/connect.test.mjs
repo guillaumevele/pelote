@@ -577,6 +577,25 @@ test('a missing hook is said, and connect puts it back', t => {
   assert.equal(w.run('waiting', '--short').stdout.trim(), '');
 });
 
+test('settings that report to another Pelote folder are said, with the command to use', t => {
+  const w = world(t);
+  w.env.PELOTE_HOME = join(w.root, "it's work");
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'x' } });
+  delete w.env.PELOTE_HOME;  // Another terminal.
+  const waiting = w.run('waiting').stdout;
+  assert.match(waiting, /Claude Code reports to another Pelote folder/);
+  const { status, stdout } = w.run('disconnect');
+  assert.equal(status, 1);
+  assert.doesNotMatch(stdout, /was not connected/);
+  assert.equal(hooks(w.file('claude')), 13);
+  const follow = line => spawnSync('/bin/sh', ['-c', line.replace(/ node /, ` '${process.execPath}' `)], { env: w.env, encoding: 'utf8' });
+  assert.match(follow(waiting.match(/PELOTE_HOME=.*waiting/)[0]).stdout, /Needs an approval/);
+  assert.equal(follow(stdout.match(/PELOTE_HOME=.*disconnect/)[0]).status, 0);
+  assert.equal(hooks(w.file('claude')) + hooks(w.file('codex')), 0);
+  assert.equal(w.run('disconnect').stdout.split('\n')[0], 'Pelote was not connected.');
+});
+
 test('two Pelote folders keep two sets of settings apart', t => {
   const w = world(t, { codex: null });
   w.run('connect', '--yes', '--show-questions');
