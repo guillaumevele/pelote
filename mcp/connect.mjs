@@ -264,6 +264,8 @@ function plan(id, home, asked) {
     const other = otherHome(file.view(data), home);
     if (other) return { ...step, state: 'refused', why: `it already reports to another Pelote folder, ${other}. Run disconnect there first` };
     const clean = file.without(data, home);
+    // A command of Pelote that was changed by hand would stay beside the new one, and run too.
+    if (id === 'vibe' && mentions(clean)) return { ...step, state: 'refused', why: 'an entry of Pelote in this file was changed by hand. Take out the entries whose name starts with "pelote-", then run connect again' };
     const known = connections(home).filter(row => row.id === id);
     step.folder = folderOf(step.target);
     const record = known.find(row => row.folder === step.folder);

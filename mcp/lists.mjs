@@ -2,8 +2,14 @@
 // Pelote reads the file each time and never changes it. Its own notes stay in the Pelote folder. No package needed.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { parseJSON } from './json.mjs';
+
+// The same address whether the file exists or not, even through a linked folder.
+export function canonical(path) {
+  try { return realpathSync.native(path); } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
+  return join(canonical(dirname(path)), basename(path));
+}
 
 const short = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
 export const listsFolder = home => join(home, 'lists');
@@ -82,8 +88,11 @@ const removeEmpty = folder => { try { rmdirSync(folder); } catch (error) { if (!
 
 // Gives the lists of this name or address. One is taken out only when it is alone. The file of the person stays.
 export function removeList(name, home) {
-  const all = readLists(home), exact = all.filter(list => name.includes('/') && list.address === resolve(name));
-  const found = exact.length ? exact : all.filter(list => list.name === name);
+  const all = readLists(home), at = name.includes('/') && resolve(name);
+  const follow = path => { try { return canonical(path); } catch { return path; } };
+  // The closest match first. An address may pass through a link, and GitHub ignores the case of a name.
+  const found = [list => list.address === at, list => at && follow(list.address) === follow(at), list => list.name === name,
+    list => list.imported && list.name.toLowerCase() === name.toLowerCase()].map(same => all.filter(same)).find(some => some.length) ?? [];
   if (found.length !== 1) return found;
   unlinkSync(join(listsFolder(home), found[0].key));
   removeEmpty(listsFolder(home));

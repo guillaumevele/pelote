@@ -1,16 +1,12 @@
 // Turns the open waits of this computer into a pelote.v1 snapshot. Only reads.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { listsFolder, readLists } from './lists.mjs';
+import { canonical, listsFolder, readLists } from './lists.mjs';
 
-// The same address whether the file exists or not, even through a linked folder.
-export function canonical(path) {
-  try { return realpathSync.native(path); } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
-  return join(canonical(dirname(path)), basename(path));
-}
+export { canonical };
 
 // One address, so that a link to this folder is not taken for another one.
 export const askedHome = () => resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote'));
@@ -325,7 +321,7 @@ export function fit(text, rows, columns, waiting = 0) {
     top.push(bare(line).filter(c => (room -= size(c)) >= 0).join('') + '…');
     break;
   }
-  return [...top, '… more below' + (waiting ? ` (${waiting} waiting)` : '')].join('\n');
+  return [...top, '… more below' + (waiting ? ` (${waiting} waiting in all)` : '')].join('\n');
 }
 
 // Which waits deserve a sound: new, still open after five seconds, and surely for a person.

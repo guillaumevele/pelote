@@ -71,8 +71,8 @@ const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
 // Where an imported decision comes from, and how old that is.
 const from = ({ list, imported, project, at }) => imported ? `${list === project ? '' : list + ', '}imported ${ago(at)}` : `${list}, ${ago(at)}`;
 
-function listOf(rows) {
-  const width = Math.max(0, ...rows.map(r => plain(r.title).length));
+function listOf(rows, all = rows) {
+  const width = Math.max(0, ...all.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
     ['Needs your answer', '1;35', r => !r.quiet && !['approval', 'list'].includes(r.kind)],
@@ -95,16 +95,18 @@ function screen(rows) {
     const there = reportsElsewhere().map(away);
     return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
   }
-  const lines = listOf(rows);
-  // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
+  const imported = rows.filter(row => row.kind === 'list'), live = rows.filter(row => row.kind !== 'list');
+  const lines = listOf(live, rows);
+  // A doubt comes before "Nothing reported", and both before the lists, so that a small window never shows only the calm part.
   const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
   // An imported decision says nothing of the tools: their silence is still told.
-  if (!rows.length || isConnected() && rows.every(row => row.kind === 'list')) {
+  if (!rows.length || isConnected() && !live.length) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
     const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
   }
-  lines.push(...doubts);
+  if (doubts.length) lines.push(...doubts, '');
+  lines.push(...listOf(imported, rows));
   const { yes, no, lists } = connected(undefined, true);
   if (lines.at(-1)) lines.push('');
   lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))));

@@ -330,3 +330,25 @@ test('the folder of OpenCode is named as it is, and goes away only when connect 
   w.run('disconnect');
   assert.deepEqual(readdirSync(folder), ['mine.json']);
 });
+
+test('a command line of Pelote changed by hand in hooks.toml is refused, never doubled', t => {
+  for (const change of [s => s.replace(/^(command = .*)$/m, '$1 # note'), s => s.replace(/^command = /m, 'command   = '), s => s.replace(/^command = /m, '# note\ncommand = ')]) {
+    const w = world(t, { ...both, opencode: null });
+    put(w.file('vibe'), '# mine\n');
+    w.run('connect', '--yes', '--vibe');
+    const changed = change(text(w.file('vibe')));
+    writeFileSync(w.file('vibe'), changed);
+    const again = w.run('connect', '--yes', '--vibe');
+    assert.equal(again.status, 1);
+    assert.match(again.stdout, /Mistral Vibe: not updated, an entry of Pelote[^]*changed by hand\. Take out the entries whose name starts with "pelote-"/);
+    assert.equal(text(w.file('vibe')), changed);
+    // What the message asks for is enough.
+    writeFileSync(w.file('vibe'), '# mine\n');
+    assert.equal(w.run('connect', '--yes', '--vibe').status, 0);
+    writeFileSync(w.file('vibe'), changed);
+    const left = w.run('disconnect');
+    assert.equal(left.status, 1);
+    assert.match(left.stdout, /nothing was changed[^]*Take out the entries whose name starts with "pelote-"/);
+    assert.equal(text(w.file('vibe')), changed);
+  }
+});

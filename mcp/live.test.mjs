@@ -955,8 +955,8 @@ test('in a small window, a long question is cut and its project stays', () => {
   assert.equal(seen.length, 3);
   assert.match(seen[1], /^  site  Answer in Claude Code: why .*…$/);
   assert.ok(seen[1].length <= 3 * 60);
-  assert.equal(seen[2], '… more below (3 waiting)');
-  assert.match(fit(text, 4, 40, 1), /^Needs your answer\n  site  Answer[^\n]*…\n… more below \(1 waiting\)$/);
+  assert.equal(seen[2], '… more below (3 waiting in all)');
+  assert.match(fit(text, 4, 40, 1), /^Needs your answer\n  site  Answer[^\n]*…\n… more below \(1 waiting in all\)$/);
 });
 
 test('a doubt comes before the calm part of an empty list', t => {

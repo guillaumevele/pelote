@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
@@ -24,8 +24,8 @@ test('agents, reports and imported issues share one list, and each goes when it 
   w.fire('claude', 'PermissionRequest', { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'x' }] } });
   const id = w.run('report', '--waiting', 'Which headline?', '--project', 'letter').stdout.trim();
   const shown = w.run('waiting').stdout;
-  // Those that wait right now come first, then what was imported, under its own title.
-  assert.match(shown, /^Needs your answer\n[^]*(Atlas[^\n]*Claude Code[^\n]*\n[^\n]*letter|letter[^\n]*\n[^\n]*Atlas)[^\n]*\n\nFrom your lists\n {2}studio\/site {2}Decide: #3 Pick a cover {2}imported just now\n/);
+  // Those that wait right now come first, then a tool that is not heard, then what was imported, under its own title.
+  assert.match(shown, /^Needs your answer\n[^]*(Atlas[^\n]*Claude Code[^\n]*\n[^\n]*letter|letter[^\n]*\n[^\n]*Atlas)[^\n]*\n\nCodex has not reported[^\n]*\n\nFrom your lists\n {2}studio\/site {2}Decide: #3 Pick a cover {2}imported just now\n/);
   assert.doesNotMatch(shown, /typo|Old one/);
   assert.match(shown, /Lists: studio\/site \(imported just now\)\./);
   assert.equal(w.run('waiting', '--short').stdout.trim().split(', ').slice(0, 2).join(), '2 answers,1 imported');
@@ -135,7 +135,7 @@ test('many imported decisions never push a live approval out of a small window',
   assert.match(stdout, /^Needs an approval\n {2}Atlas [^]*\n\nFrom your lists\n/);
   // A window of 24 lines keeps the approval, and counts only what waits right now.
   const small = fit(stdout, 24, 80, 1);
-  assert.match(small, /Atlas[^]*From your lists[^]*more below \(1 waiting\)$/);
+  assert.match(small, /Atlas[^]*From your lists[^]*more below \(1 waiting in all\)$/);
 });
 
 test('two lists of the same name are told apart, and a name alone never removes both', t => {
@@ -172,5 +172,35 @@ test('an imported decision does not hide that the tools reported nothing', t => 
   w.run('connect', '--yes', '--claude');
   w.fire('claude', 'Stop');
   load(w, [issue(3, 'Pick a cover', needs)]);
-  assert.match(w.run('waiting').stdout, /^From your lists\n[^]*^Nothing reported\. Last heard: Claude Code just now\./m);
+  assert.match(w.run('waiting').stdout, /^Nothing reported\. Last heard: Claude Code just now\.\n\nFrom your lists\n/);
+});
+
+test('many imported decisions never push the silence of a tool out of a small window', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--claude');
+  load(w, Array.from({ length: 22 }, (_, i) => issue(i + 1, 'Ticket', needs)));
+  writeFileSync(w.file('claude'), '{}');
+  const calm = w.run('waiting').stdout;
+  assert.match(calm, /^Claude Code no longer has the Pelote hooks[^\n]*\n\nNothing reported\.[^\n]*\n\nFrom your lists\n/);
+  assert.match(fit(calm, 24, 80), /^Claude Code no longer has/);
+  // Also beside a live request, which stays first.
+  w.run('report', '--waiting', 'Which headline?', '--project', 'letter');
+  assert.match(w.run('waiting').stdout, /^Needs your answer\n[^\n]*letter[^\n]*\n\nClaude Code no longer has the Pelote hooks[^\n]*\n\nFrom your lists\n/);
+});
+
+test('a list is removed by any address that leads to it, and a repository in any case', t => {
+  const w = world(t), link = join(w.root, 'link');
+  mkdirSync(join(w.root, 'real'));
+  symlinkSync(join(w.root, 'real'), link);
+  const file = join(link, 'plan.json');
+  for (const gone of [false, true]) {
+    writeFileSync(file, snapshot([project('Film', { next: 'Which music?' })]));
+    assert.equal(w.run('add', file).status, 0);
+    if (gone) unlinkSync(file);
+    assert.equal(w.run('remove', file).status, 0);
+    assert.ok(!existsSync(join(w.state, 'lists')));
+  }
+  load(w, [issue(3, 'Pick a cover', needs)]);
+  assert.equal(w.run('remove', 'Studio/Site').status, 0);
+  assert.ok(!existsSync(join(w.state, 'lists')));
 });
