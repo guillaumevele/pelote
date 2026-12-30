@@ -671,6 +671,23 @@ test('what a killed client left goes away when only the other client works', t =
   assert.deepEqual(readdirSync(waits), [live]);
 });
 
+test('two requests of an MCP server that differ by one argument are two waits', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const open = () => w.live().projects[0]?.agents.length ?? 0;
+  for (const client of ['claude', 'codex']) for (const other of [{}, { command: 'send' }]) {
+    // As a real Codex sends them: the same arguments at both ends.
+    const ticket = description => ({ tool_name: 'mcp__shop__create', tool_input: { title: 'Bug', ...other, description } });
+    w.fire(client, 'PermissionRequest', ticket('The PDF is empty'));
+    w.fire(client, 'PermissionRequest', ticket('The link is broken'));
+    assert.equal(open(), 2);
+    w.fire(client, 'PostToolUse', ticket('The PDF is empty'));
+    assert.equal(open(), 1);
+    w.fire(client, 'PostToolUse', ticket('The link is broken'));
+    assert.equal(open(), 0);
+  }
+});
+
 test('an event that ends nothing does not start Node', t => {
   const w = world(t);
   w.run('connect', '--yes');
