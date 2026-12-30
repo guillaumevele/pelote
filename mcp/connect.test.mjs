@@ -855,7 +855,7 @@ test('following the advice for a copy of connected settings connects both', t =>
     w.env.CLAUDE_CONFIG_DIR = folder;
     assert.equal(w.run('connect', '--yes').status, 0);
   }
-  assert.match(w.run('waiting').stdout, /^Nothing reported/);
+  assert.match(w.run('waiting').stdout, /^Nothing reported/m);
 });
 
 test('a connection that cannot be updated is not called missing', t => {
@@ -891,6 +891,7 @@ test('the command shown for lost hooks repairs them, from any terminal', t => {
     const said = w.run('waiting').stdout;
     assert.match(said, /no longer has the Pelote hooks/);
     const command = said.match(/Run: (.* connect.*)$/m)[1];
+    assert.match(command, / connect --claude/);
     assert.equal(command.includes('PELOTE_HOME='), !state.endsWith('.pelote'));
     assert.equal(command.includes('--show-questions'), options.length > 0);
     if (state.endsWith('.pelote')) delete w.env.PELOTE_HOME;
@@ -922,4 +923,18 @@ test('after the Pelote folder was lost, a profile not connected again does not p
   w.run('connect', '--yes');
   w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'x' } });
   assert.match(w.run('waiting').stdout, /Needs an approval[^]*^Connected: Claude Code \(~\/claude, ~\/pro\)\./m);
+});
+
+test('repairing one client leaves the settings and the texts of the other alone', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions', '--claude');
+  assert.equal(existsSync(w.file('codex')), false);
+  w.run('connect', '--yes', '--codex');
+  const codex = readFileSync(w.file('codex'), 'utf8');
+  assert.doesNotMatch(codex, / text"/);
+  writeFileSync(w.file('claude'), '{}');
+  const [, command] = w.run('waiting').stdout.match(/Run: .* connect (--claude --show-questions)$/m);
+  assert.equal(w.run('connect', '--yes', ...command.split(' ')).status, 0);
+  assert.equal(readFileSync(w.file('codex'), 'utf8'), codex);
+  assert.match(readFileSync(w.file('claude'), 'utf8'), / text"/);
 });

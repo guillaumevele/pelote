@@ -153,6 +153,8 @@ test('no leak, strict validation and recovery without a restart', async t => {
 
 test('stdio discovery, static contract, project filter and scoped handoff', async t => {
   const { client, read, save } = await session(t);
+  // Tried with Claude Code: a call that the person had to approve is still listed in its own answer.
+  assert.match(client.getInstructions(), /may be this very call, already approved/);
   const { resources } = await client.listResources();
   assert.deepEqual(resources.map(r => r.uri), ['pelote://contract']);
   const { prompts } = await client.listPrompts();

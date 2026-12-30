@@ -547,7 +547,7 @@ test('Pelote says when it can no longer hear a client', t => {
   assert.equal(w.run('waiting').stdout, 'Nothing reported. Last heard: Claude Code just now, Codex just now.\n\nConnected: Claude Code (~/claude), Codex (~/codex).\n');
   const kept = readFileSync(w.file('claude'), 'utf8');
   for (const [text, said, script = said] of [
-    ['{"model":"opus"}', /Claude Code no longer has the Pelote hooks[^\n]* Run: [^\n]* connect$/m, /no longer has the Pelote hooks[^\n]* Run connect again\./],
+    ['{"model":"opus"}', /Claude Code no longer has the Pelote hooks[^\n]* Run: [^\n]* connect --claude$/m, /no longer has the Pelote hooks[^\n]* Run connect again\./],
     [JSON.stringify({ ...JSON.parse(kept), disableAllHooks: true }), /Hooks are turned off in the settings of Claude Code/],
     ['{', /settings of Claude Code cannot be read/],
     [null, /settings of Claude Code moved since connect/]
@@ -928,4 +928,33 @@ test('a small window keeps what needs you, and says that more is hidden', () => 
   // A long line takes two rows, and a wide character two columns.
   assert.deepEqual(fit(text, 6, 30).split('\n'), [...lines.slice(0, 3), '… more below']);
   assert.deepEqual(fit(['件'.repeat(16), 'a', 'b', 'c'].join('\n'), 5, 30).split('\n'), ['件'.repeat(16), 'a', '… more below']);
+});
+
+test('in a small window, a long question is cut and its project stays', () => {
+  const text = ['Needs your answer', '  site  Answer in Claude Code: ' + 'why '.repeat(50), '', 'Connected: Claude Code.'].join('\n');
+  const seen = fit(text, 6, 60, 3).split('\n');
+  assert.equal(seen.length, 3);
+  assert.match(seen[1], /^  site  Answer in Claude Code: why .*…$/);
+  assert.ok(seen[1].length <= 3 * 60);
+  assert.equal(seen[2], '… more below (3 waiting)');
+  assert.match(fit(text, 4, 40, 1), /^Needs your answer\n  site  Answer[^\n]*…\n… more below \(1 waiting\)$/);
+});
+
+test('a doubt comes before the calm part of an empty list', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  assert.match(w.run('waiting').stdout, /^Claude Code has not reported since connect[^]*\n\nNothing reported\./);
+});
+
+test('a live project without a wait is not "not found", and a silent client is said', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'Stop');
+  const client = new Client({ name: 'test-missing', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs')], env: w.env }));
+  try {
+    const { isError, content } = await client.callTool({ name: 'pelote_get_project', arguments: { id: 'atlas' } });
+    assert.equal(isError, true);
+    assert.match(content[0].text, /^No open wait for this project now\. Codex has not reported since connect/);
+  } finally { await client.close(); }
 });

@@ -15,13 +15,14 @@ const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}
 
 // Connects one settings folder again, from any terminal and with the same choice about texts.
 const again = ({ id, asked, texts }) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') +
-  (asked === settingsFile(id) ? '' : `${id === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'}=${quote(dirname(asked))} `) + `${me} connect${texts === true ? ' --show-questions' : ''}`;
+  (asked === settingsFile(id) ? '' : `${id === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'}=${quote(dirname(asked))} `) + `${me} connect --${id}${texts === true ? ' --show-questions' : ''}`;
 
 const away = ({ name, other }) => `${name} reports to another Pelote folder. Run: ${inFolder(other, 'waiting')}`;
 
 const usage = `Usage: ${me} <command>
 
   connect [--yes] [--show-questions]   Listen to Claude Code and Codex. Shows the change and asks first.
+    --claude | --codex                 Only this one.
   waiting                              What needs you now.
     --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait,
                                        except an approval of Codex: its own reviewer may handle it.
@@ -66,12 +67,14 @@ function screen(rows) {
     for (const r of group) lines.push(`  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r))}  ${paint('90', ago(r.at))}`);
     lines.push('');
   }
+  // A doubt comes before "Nothing reported", so that a small window never shows only the calm part.
+  const doubts = [...silentClients({ command: again }).map(line => paint('90', line)), ...reportsElsewhere().map(away)];
   if (!rows.length) {
+    if (doubts.length) lines.push(...doubts.splice(0), '');
     const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
     lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
   }
-  for (const line of silentClients({ command: again })) lines.push(paint('90', line));
-  for (const row of reportsElsewhere()) lines.push(away(row));
+  lines.push(...doubts);
   const { yes, no } = connected(undefined, true);
   if (lines.at(-1)) lines.push('');
   lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use it, run: ${me} connect`].filter(Boolean).join(' '))));
@@ -154,7 +157,7 @@ async function connect(options) {
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const allowed = { connect: ['--yes', '--show-questions'], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [] }[command];
+const allowed = { connect: ['--yes', '--show-questions', '--claude', '--codex'], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [] }[command];
 if (['--help', '-h', 'help'].includes(command) || rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
@@ -168,7 +171,8 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   if (rest.includes('--short')) console.log('Pelote: cannot read');  // An empty status bar would look calm.
   process.exitCode = 1;
 } else if (command === 'connect') {
-  process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions') });
+  process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
+    only: ['claude', 'codex'].filter(id => rest.includes('--' + id)) });
 } else if (command === 'disconnect') {
   const results = disconnect();
   if (!results.length) console.log(`Pelote was not connected. It looked here:\n  ${[settingsFile('claude'), settingsFile('codex'), peloteHome()].join('\n  ')}\nIf you set CLAUDE_CONFIG_DIR, CODEX_HOME or PELOTE_HOME for connect, set them again, then run disconnect.`);
@@ -203,14 +207,16 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   let last, seen, count;
   process.stdout.on('error', () => process.exit(0));  // The reader closed the pipe.
   const draw = () => {
-    const mute = bell && connections().some(({ id }) => id === 'codex') ? '\nNo bell for an approval of Codex: its own reviewer may handle it.' : '';
-    const now = fit(view() + mute, process.stdout.rows, process.stdout.columns);
+    let rows, mute = '';
+    try {
+      rows = readWaits();
+      if (bell && connections().some(({ id }) => id === 'codex')) mute = '\nNo bell for an approval of Codex: its own reviewer may handle it.';
+    } catch { /* view() says why */ }
+    const open = rows?.filter(row => !row.quiet).length;
+    const now = fit(view() + mute, process.stdout.rows, process.stdout.columns, open);
     if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
     last = now;
-    if (!bell) return;
-    let rows;
-    try { rows = readWaits(); } catch { return; }
-    const open = rows.filter(row => !row.quiet).length;
+    if (!bell || !rows) return;
     if (open !== count) title(open ? `(${open}) Pelote` : 'Pelote');
     count = open;
     const next = newCalls(rows, seen);

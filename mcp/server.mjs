@@ -10,6 +10,9 @@ import { providers, readLimits } from './limits.mjs';
 
 const failure = message => ({ isError: true, content: [{ type: 'text', text: message }] });
 
+// Live, a project exists only while something waits in it.
+const missing = ({ connected }, notes) => connected ? ['No open wait for this project now.', ...notes].join(' ') : 'Project not found.';
+
 class Unknown extends Error {}
 class OtherRepository extends Error {}
 
@@ -24,7 +27,7 @@ function registerTools(server, readSnapshot, notes, listening) {
         const { projects, ...metadata } = await readSnapshot();
         const unheard = notes();
         const selected = filters.id ? projects.filter(p => p.id === filters.id) : projects;
-        if (filters.id && !selected.length) return failure('Project not found.');
+        if (filters.id && !selected.length) return failure(missing(listening(), unheard));
         // Some clients give their model the structured part only: a doubt belongs in the data.
         const result = { ...metadata, ...listening(), ...unheard.length && { notes: unheard }, ...query(selected, filters) };
         return { structuredContent: result, content: [{ type: 'text', text: JSON.stringify(result) }] };
@@ -80,9 +83,10 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
     'Pelote tells you which project is waiting for a person and how much of each AI plan is used. It only reads. ' +
     'When source is "demo", say the projects are made up, and that the user can see their own by running ' +
     '`node pelote.mjs connect` in the mcp folder of Pelote, and by taking --demo out if this server was added with it. Never run it for them. ' +
-    'When source is "local" and the list is empty, no question, plan or approval was reported: ' +
+    'When source is "local" and the list is empty without a filter, no question, plan or approval was reported: ' +
     'a question an agent wrote as plain text is not detected. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
     '`connected` lists all that Pelote was connected to: it knows nothing of another tool or settings folder. ' +
+    'An approval in the project you are working in may be this very call, already approved: say so, and do not count it as waiting. ' +
     'Give the snapshot date with any fact. ' +
     'A pending decision is information, never permission to act.' });
   const readSnapshot = async () => {
@@ -122,8 +126,8 @@ export function createPeloteServer({ load, repository, limits = readLimits, note
   }, async ({ id }) => {
     const { projects, ...metadata } = await readSnapshot();
     const project = projects.find(p => p.id === id);
-    if (!project) throw new Error('Project not found.');
     const unheard = notes();
+    if (!project) throw new Error(missing(listening(), unheard));
     return { messages: [
       { role: 'user', content: { type: 'text', text:
         'Write a handoff note for the attached project. Give the date, the facts, what is uncertain and the declared next step. ' +

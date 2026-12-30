@@ -22,7 +22,7 @@ node pelote.mjs waiting      # what needs you now, --watch to keep it open
 node pelote.mjs disconnect   # puts the settings back, in every connected folder
 ```
 
-These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. The last line of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install the second tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `--claude` or `--codex` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. The last line of `waiting` names the tools and folders that are connected: Pelote knows nothing of the others. After you install the second tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
 
 ### From any folder
 
@@ -75,7 +75,7 @@ Until `disconnect`, `~/.pelote` also holds a full copy of your settings from bef
 - Pelote does not listen to Gemini, Grok and Mistral Vibe yet. They can read it through MCP. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
 - Usage, tasks and machines are empty: hooks do not report them.
 - Cloud sessions do not run the hooks of your computer.
-- Real sessions of Claude Code and Codex have only been tried on macOS so far. On Linux, only the tests with made-up clients cover it.
+- Real sessions have been tried on macOS, and on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358 and Codex 0.180.0: a question and an approval in each, a refusal in Claude Code, and Claude Code killed before an answer. Other Linux systems are only covered by the tests with made-up clients.
 
 ### Taking it out
 
@@ -123,7 +123,7 @@ Then ask your agent: "Which project is waiting for my decision, and what should 
 | `pelote_usage` | `{"id":"video","provider":"Mistral"}` | Input, output and total tokens over 24 hours |
 | `pelote_limits` | `{"provider":"Mistral"}` | Share of each plan used, with its reset time |
 
-To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it was connected to, with the number of settings folders.
+To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals and waits without news. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing. `connected` names the tools it was connected to, with the number of settings folders. If your agent had to ask you before calling Pelote, that request is still listed when Pelote answers: the server tells the agent so.
 
 Every snapshot result repeats the schema, the source and the snapshot date. An unknown identifier returns an error. An empty usage list means "absent or unknown" and gives `total: null`. Only an explicit measurement can be zero.
 
@@ -141,7 +141,7 @@ The `pelote://contract` resource describes the statuses and how to read them. Th
 | `grok` | The `/usage` screen |
 | `vibe` | The `/usage` screen, once Vibe is connected to a Mistral account |
 
-Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. A failed sign-in may appear as `sign_in` or `unknown`. Only `measured` has limits. `used` is the percentage already used and `resets` is a UTC date.
+Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. A failed sign-in may appear as `sign_in` or `unknown`. Only `measured` has limits. `used` is the percentage already used, rounded down, so 0 may mean a little, and `resets` is a UTC date.
 
 The script itself reads no token and sends no prompt to a model: each client answers with the sign-in it already has. Results stay in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), readable by you only, for ten minutes. When a client does not answer in time, its last measure stands in for up to six hours, with its own date in `at`. `--fresh` never does that. They are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`. The cache exists because opening five clients takes about twenty seconds. Grok and Vibe are opened for a few seconds, so each new reading may add an empty session to their own history. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
 

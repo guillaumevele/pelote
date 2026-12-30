@@ -184,7 +184,7 @@ function plan(id, home, showQuestions) {
   }
 }
 
-export const planAll = ({ home = peloteHome(), showQuestions = false } = {}) => Object.keys(clients).map(id => {
+export const planAll = ({ home = peloteHome(), showQuestions = false, only = [] } = {}) => Object.keys(clients).filter(id => !only.length || only.includes(id)).map(id => {
   const step = plan(id, home, showQuestions);
   if (showQuestions || !['missing', 'refused'].includes(step.state)) return step;
   // These settings cannot be changed now, but Pelote can still stop keeping the texts.
@@ -225,6 +225,7 @@ export function installReceiver(home = peloteHome()) {
 # Written by "pelote connect". Usage: hook.sh claude|codex open|close settings-folder [text], with the event on standard input.
 # It never blocks the client: no output, always exit 0, and the work goes on in the background.
 # "close" does nothing while no wait is open and none has been left for a day. The marker file keeps the time and the order of the events.
+LC_ALL=C; export LC_ALL  # Bytes: much quicker on a large event.
 trap 'exit 0' EXIT  # Where sh is dash, a failure would end with 2, and 2 blocks the client.
 home=${quote(home)}
 receiver=$home/receive.mjs

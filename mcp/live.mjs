@@ -236,14 +236,23 @@ export function shortLine(home = peloteHome()) {
 
 // In a small window, keeps the top: what needs an answer comes first. The last row stays free for the cursor.
 const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]|\p{Emoji_Presentation}/u;
-export function fit(text, rows, columns) {
+export function fit(text, rows, columns, waiting = 0) {
   if (!rows || !columns) return text;
   const lines = text.split('\n');
-  const height = line => Math.max(1, Math.ceil([...line.replace(/\x1b\[[\d;]*m/g, '')].reduce((n, c) => n + (wide.test(c) ? 2 : 1), 0) / columns));
+  const bare = line => [...line.replace(/\x1b\[[\d;]*m/g, '')], size = c => wide.test(c) ? 2 : 1;
+  const height = line => Math.max(1, Math.ceil(bare(line).reduce((n, c) => n + size(c), 0) / columns));
   if (lines.reduce((n, line) => n + height(line), 0) < rows) return text;
   const top = [];
-  for (let used = 0; lines.length && used + height(lines[0]) <= rows - 2; top.push(lines.shift())) used += height(lines[0]);
-  return [...top, '… more below'].join('\n');
+  let left = rows - 2;
+  for (const line of lines) {
+    if (left < 1) break;
+    if (height(line) <= left) { top.push(line); left -= height(line); continue; }
+    // A long question is cut, so that its project is always seen.
+    let room = left * (columns - 1) - 1;
+    top.push(bare(line).filter(c => (room -= size(c)) >= 0).join('') + '…');
+    break;
+  }
+  return [...top, '… more below' + (waiting ? ` (${waiting} waiting)` : '')].join('\n');
 }
 
 // Which waits deserve a sound: new, seen on two looks in a row, and surely for a person.
