@@ -85,7 +85,7 @@ function listOf(rows, kinds = new Map()) {
     lines.push(paint(code, title));
     for (const r of group) {
       const hint = r.terminal ? ` [${r.terminal}]` : '';
-      const line = `  ${paint('1', plain(r.title).padEnd(width))}${hint}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}`;
+      const line = `  ${paint('1', plain(r.title).padEnd(width))}  ${plain(describe(r, true))}  ${paint('90', r.kind === 'list' ? plain(from(r)) : ago(r.at))}${hint}`;
       kinds.set(line, r.quiet ? 'to check' : r.kind === 'list' ? 'from your lists' : 'waiting');
       lines.push(line);
     }
