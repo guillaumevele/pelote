@@ -12,11 +12,88 @@ npm test
 node check.mjs
 ```
 
-The tests start a real server process with the official client and temporary made-up snapshots. `node check.mjs` opens a test client on the sample data.
+The tests start a real server process with the official client and temporary made-up snapshots. The connection is tested in a temporary home, never on your settings. `node check.mjs` opens a test client on the sample data.
+
+## Connect Claude Code and Codex
+
+```sh
+node pelote.mjs connect      # shows the change, asks, then connects
+node pelote.mjs waiting      # what needs you now, --watch to keep it open
+node pelote.mjs disconnect   # puts the settings back, in every connected folder
+```
+
+These commands need no package: skip `npm ci` if this is all you want. `connect` adds hooks to `settings.json` of Claude Code (2.1.335 or later) and `hooks.json` of Codex (0.180.0 or later), and follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. If you use several folders, run it once for each. `waiting`, the MCP server and `disconnect` then cover them all. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. Restart the sessions that were already open. To see a first wait, tell Claude Code: "Ask me a question before you continue."
+
+### From any folder
+
+```sh
+npm install -g .   # from this folder, only makes a link to it
+pelote waiting
+```
+
+If you move this folder, run the first line again. If your system refuses a global install, keep `node pelote.mjs`.
+
+`pelote waiting --watch --bell` rings the bell of your terminal once for each new wait, and shows the count in its title. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
+
+`pelote waiting --short` prints one line, such as `2 answers, 1 approval`. It has no project name. `1 to check` counts the lines under "No news", and `Codex not heard` means that Pelote cannot be sure. It is empty only when nothing waits and every connected tool was heard. In `~/.tmux.conf`:
+
+```
+set -g status-right '#(pelote waiting --short || echo "Pelote: error")'
+```
+
+In Claude Code, call it from the script of your own [status line](https://code.claude.com/docs/en/statusline).
+
+### What it does
+
+`connect` puts a copy of its receiver in `~/.pelote`, so you can move this folder. After an update of Pelote, run `connect` again. If you use the MCP server, [remove it](#taking-it-out) and add it again after a move.
+
+| In the tool | In Pelote |
+| --- | --- |
+| Claude Code asks a question, shows a plan or opens the form of an MCP server, Codex asks a question | `decision`: needs your answer |
+| Either one asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
+| You answer, refuse, interrupt or close the session | The line goes away |
+| Claude Code is killed before an answer, or you interrupt while a helper is asking | `idle`, "No news since" |
+| Codex is killed before an answer | The same, or the line stays: a Codex server shared by several terminals may still be running |
+
+**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process number, and fingerprints that tell two sessions apart. It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day, until the next event of a connected tool. `disconnect` removes it at once. Commands and conversations are never kept. The text of a question is kept until you answer only if you connect with `--show-questions`. Each run of `connect` sets that choice for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once. To change it, run `connect` again with or without the option: Pelote asks first. Pelote sends nothing itself. If you also use the MCP server, the client that calls it sees these lines, and so does its model provider.
+
+When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
+
+Until `disconnect`, `~/.pelote` also holds a full copy of your settings from before, with any key written in them. The copy is encoded, so you would not notice the key: never share that folder.
+
+**What it cannot see.**
+
+- Neither tool reports the moment you approve. A long command stays under "Needs an approval" until it ends, which is why the line says it may still be running.
+- A question an agent writes as plain text at the end of its turn is not detected. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.
+- Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
+- Codex does not report the choice of a plan, or a question it asks without waiting for the answer.
+- The network request of a sandboxed command shows up after about six seconds, and only while you are not typing. Claude Code does not say which command or helper it is for. So it stays until the whole group of commands ends, and it is not added while another wait of the same session is open.
+- Two identical requests open at the same time in one session count as one.
+- Pelote does not listen to Gemini, Grok and Mistral Vibe yet. They can read it through MCP. Grok and Cursor also run the hooks of Claude Code: Pelote ignores those, so that they are not taken for it.
+- Usage, tasks and machines are empty: hooks do not report them.
+- Cloud sessions do not run the hooks of your computer.
+- Real sessions of Claude Code and Codex have only been tried on macOS so far. On Linux, only the tests with made-up clients cover it.
+
+### Taking it out
+
+Run `disconnect` before you go back to an older Claude Code. If the settings have not changed since `connect`, `disconnect` restores the same bytes. If they have, it removes only its own lines and keeps your changes. It also finds its lines when `~/.pelote` was deleted, or when your settings moved behind a link. Without `~/.pelote`, it only looks in the settings folders it follows at that moment: run it once for each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
+
+When Pelote cannot rewrite a settings file without a loss (a comment, a repeated key, a number of more than 15 digits, a missing end), it changes nothing. It prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
+
+`disconnect` does not touch the MCP server, which you added yourself. Remove it with the command of your client:
+
+```sh
+claude mcp remove --scope user pelote  # Claude Code
+codex mcp remove pelote  # Codex
+grok mcp remove pelote  # Grok Build
+vibe mcp remove pelote  # Mistral Vibe
+```
+
+If you added `pelote-issues`, remove it the same way. If you ran `npm install -g .`, remove the command with `npm uninstall -g pelote-mcp`. The usage figures of `pelote_limits` are in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), which you can delete.
 
 ## Add it to a client
 
-The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads `demo.json`. To use another file, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
+The [main README](../README.md#connect-your-own-agents) has one command each for Claude Code, Codex, Grok Build and Mistral Vibe. For a client that reads an `mcpServers` JSON block, use the one below and replace the example path with your own. Without options, the server reads your connected agents, or `demo.json` while nothing is connected. `--live` and `--demo` choose one for good. A snapshot replaces your live sessions, the two are not merged. To use one, add `"--snapshot", "/path/to/snapshot.json"` after the script in `args`.
 
 ```json
 {
@@ -29,17 +106,19 @@ The [main README](../README.md#connect-your-own-agents) has one command each for
 }
 ```
 
-Then ask your agent: "Which project is waiting for my decision, and what should I look at?" With the sample data, the answer is the lighthouse shot at 00:01.
+Then ask your agent: "Which project is waiting for my decision, and what should I look at?" With `--demo`, the answer is the lighthouse shot at 00:01.
 
 ## Tools
 
 | Tool | Example | Returns |
 | --- | --- | --- |
-| `pelote_list_projects` | `{"status":"decision"}` | Identifier, name, status, phase and next step |
+| `pelote_list_projects` | `{}` | Identifier, name, status, phase and next step |
 | `pelote_get_project` | `{"id":"video"}` | One complete project |
 | `pelote_list_tasks` | `{"id":"podcast","status":"blocked"}` | Tasks grouped by project |
 | `pelote_usage` | `{"id":"video","provider":"Mistral"}` | Input, output and total tokens over 24 hours |
 | `pelote_limits` | `{"provider":"Mistral"}` | Share of each plan used, with its reset time |
+
+To find everything that waits for you, call `pelote_list_projects` without a status: `{"status":"decision"}` leaves out approvals. When Pelote cannot hear a connected client, the answer says so in `notes`: an empty list then proves nothing.
 
 Every snapshot result repeats the schema, the source and the snapshot date. An unknown identifier returns an error. An empty usage list means "absent or unknown" and gives `total: null`. Only an explicit measurement can be zero.
 
@@ -59,19 +138,19 @@ The `pelote://contract` resource describes the statuses and how to read them. Th
 
 Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. A failed sign-in may appear as `sign_in` or `unknown`. Only `measured` has limits. `used` is the percentage already used and `resets` is a UTC date.
 
-The script itself reads no token and sends no prompt to a model: each client answers with the sign-in it already has. Results stay in `~/.cache/pelote`, readable by you only, for ten minutes. They are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`. The cache exists because opening five clients takes about twenty seconds. Grok and Vibe are opened for a few seconds, so each new reading may add an empty session to their own history. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
+The script itself reads no token and sends no prompt to a model: each client answers with the sign-in it already has. Results stay in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), readable by you only, for ten minutes. When a client does not answer in time, its last measure stands in for up to six hours, with its own date in `at`. `--fresh` never does that. They are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`. The cache exists because opening five clients takes about twenty seconds. Grok and Vibe are opened for a few seconds, so each new reading may add an empty session to their own history. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
 
 Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote never answers for you. If Grok stays `unknown`, open it there once and accept:
 
 ```sh
-mkdir -p ~/.cache/pelote/empty && cd ~/.cache/pelote/empty && grok
+(d="${XDG_CACHE_HOME:-$HOME/.cache}/pelote/empty"; mkdir -p "$d" && cd "$d" && grok)
 ```
 
-[diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI.
+[diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI, because it reads their settings with a tool of macOS. Ask them directly: `claude mcp list` or `gemini mcp list`. It only looks for the name `pelote`, not `pelote-issues`.
 
 ## Import GitHub issues
 
-[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision` and that issue becomes its next step. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). With the GitHub CLI signed in:
+[from-issues.mjs](from-issues.mjs) turns an issue export into a snapshot. It imports one repository as a task list and keeps only the number, title, state and closing reason. Put the `needs-decision` label on an open issue that waits for you: the project moves to `decision` and that issue becomes its next step. `--limit 100` takes the 100 most recent issues: raise it if an older one waits for you. Without the label, the project keeps the status you type (`active` below). It needs the packages (`npm ci --ignore-scripts`). With the GitHub CLI signed in:
 
 ```sh
 gh issue list --repo OWNER/REPO --state all --limit 100 \
@@ -80,18 +159,17 @@ gh issue list --repo OWNER/REPO --state all --limit 100 \
 node check.mjs pelote-import.json
 ```
 
-`owner-repo` is the repository name in lower case, with a hyphen in place of any other sign: `Studio/Demo.App` becomes `studio-demo-app`.
+`owner-repo` is the repository name in lower case, with one hyphen in place of each group of other signs: `Studio/Demo.App` becomes `studio-demo-app`, and `studio/.github` becomes `studio-github`.
 
 Then point your client at the file. In Claude Code:
 
 ```sh
-claude mcp remove --scope user pelote
-claude mcp add --scope user pelote -- node "$(pwd)/server.mjs" --snapshot "$(pwd)/pelote-import.json" --repo OWNER/REPO
+claude mcp add --scope user pelote-issues -- node "$(pwd)/server.mjs" --snapshot "$(pwd)/pelote-import.json" --repo OWNER/REPO
 ```
 
-Skip the first line if you never added Pelote. Another client takes the same options after `server.mjs`. With `--repo`, the server refuses a file from another repository.
+The name `pelote-issues` keeps it apart from `pelote`, which reads your live sessions. Another client takes the same options after `server.mjs`. With `--repo`, the server refuses a file from another repository.
 
-The import never overwrites a file. To refresh, rename the old one and import again. The next question reads the new file.
+The import never overwrites a file. To refresh, rename the old one, for example `pelote-import-old.json`, and import again. The next question reads the new file. Git ignores both names here, because the titles may be private.
 
 ## Write your own snapshot
 
@@ -100,6 +178,7 @@ Copy the structure of [demo.json](demo.json) into a file outside this repository
 - A regular UTF-8 file of at most 2,000,000 bytes.
 - Every `pelote.v1` key is required. Extra or duplicate keys are refused. `source` is `demo` or `local`. The date is UTC with milliseconds, such as `2026-03-10T12:15:00.000Z`.
 - Project status: `decision`, `active`, `idle`. Agent status: `active`, `waiting`, `idle`.
+- Project identifiers are unique. Inside a project, the names of agents, providers and machines are unique too.
 - Task status: `todo`, `active`, `blocked`, `done`, `review`, `waiting`, `interrupted`, `stopped`, `answered`, `researching`.
 - Use `null` for an unknown phase, next step, agent task or CPU/GPU value. CPU and GPU go from 0 to 100.
 

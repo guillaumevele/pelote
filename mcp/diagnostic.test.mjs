@@ -19,6 +19,8 @@ test('the Codex list is filtered, a foreign command never becomes a connection',
     [[{ enabled: false, transport: launch }], 'disabled'],
     // The launch line given in the guide, then forms it never gives.
     [[{ transport: { command: 'node', args: [script, '--snapshot', marker, '--repo', marker] } }], 'configured'],
+    [[{ transport: { command: 'node', args: [script, '--live'] } }], 'configured'],
+    [[{ transport: { command: 'node', args: [script, '--live', '--demo'] } }], 'different'],
     [[{ transport: { command: 'node', args: [script, '--snapshot'] } }], 'different'],
     [[{ transport: { command: 'node', args: [script, '--snapshot', '--repo'] } }], 'different'],
     [[{ transport: { command: 'node', args: [script, '--other', marker] } }], 'different'],

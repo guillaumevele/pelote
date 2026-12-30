@@ -1,3 +1,4 @@
+import { decodeSnapshot } from './contract.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile, unlink, symlink } from 'node:fs/promises';
@@ -140,7 +141,7 @@ test('no leak, strict validation and recovery without a restart', async t => {
     const result = await call('pelote_get_project', { id: project.id });
     assert.equal(result.isError, true);
     assert.equal(result.structuredContent, undefined);
-    assert.deepEqual(result.content, [{ type: 'text', text: 'Snapshot unavailable or invalid.' }]);
+    assert.deepEqual(result.content, [{ type: 'text', text: 'Snapshot unavailable or invalid. To see why, the user can run: node check.mjs <file>' }]);
     assert.ok(!JSON.stringify(result).includes(secret));
   }
   await save({ ...sample, projects: [{ ...project, status: 'active' }] });
@@ -227,4 +228,10 @@ test('a symbolic link swapped in for the file is refused', async t => {
   await unlink(file);
   await symlink(target, file);
   assert.equal((await call('pelote_list_projects')).isError, true);
+});
+
+test('two rows with one name are named in the refusal', () => {
+  const twice = structuredClone(sample);
+  twice.projects[0].agents = [twice.projects[0].agents[0], twice.projects[0].agents[0]];
+  assert.throws(() => decodeSnapshot(twice), /projects\.0\.agents: two rows have the same name/);
 });

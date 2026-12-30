@@ -1,0 +1,652 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { world } from './world.fixture.mjs';
+
+test('disconnect gives back the same bytes, through a symlink and with its rights', t => {
+  const w = world(t);
+  mkdirSync(join(w.root, 'dotfiles'));
+  mkdirSync(join(w.root, 'claude'));
+  const real = join(w.root, 'dotfiles', 'settings.json');
+  const original = '{ "model":"opus",\n\t"hooks": {"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]},   "n": 1.0 }';
+  writeFileSync(real, original, { mode: 0o640 });
+  chmodSync(real, 0o640);
+  symlinkSync(real, w.file('claude'));
+  assert.equal(w.run('connect', '--yes').status, 0);
+  assert.equal(w.run('connect', '--yes', '--show-questions').status, 0);
+  assert.equal(JSON.parse(readFileSync(real, 'utf8')).hooks.Stop.length, 2);
+  assert.ok(existsSync(w.file('codex')));
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(readFileSync(real, 'utf8'), original);
+  assert.equal(lstatSync(real).mode & 0o777, 0o640);
+  assert.ok(lstatSync(w.file('claude')).isSymbolicLink());
+  assert.ok(!existsSync(join(w.root, 'codex')));
+  assert.ok(!existsSync(w.state));
+});
+
+test('connecting again finds the first copy: linked folder, new version of Pelote', t => {
+  const w = world(t);
+  mkdirSync(join(w.root, 'real'));
+  symlinkSync(join(w.root, 'real'), join(w.root, 'claude'));
+  const records = () => readdirSync(w.state).filter(name => name.startsWith('settings-'));
+  w.run('connect', '--yes');
+  assert.match(w.run('connect', '--yes').stdout, /Claude Code: already[\s\S]*Codex: already/);
+  assert.equal(records().length, 2);
+  w.run('disconnect');
+  assert.ok(!existsSync(w.file('claude')) && !existsSync(join(w.root, 'codex')));
+
+  const original = '{"model" : "opus"}';
+  writeFileSync(w.file('claude'), original);
+  w.run('connect', '--yes');
+  // An older Pelote had one hook less.
+  const older = JSON.parse(readFileSync(w.file('claude'), 'utf8'));
+  delete older.hooks.StopFailure;
+  writeFileSync(w.file('claude'), JSON.stringify(older));
+  const record = join(w.state, records().find(name => name.includes('claude')));
+  writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record)),
+    written: createHash('sha256').update(JSON.stringify(older)).digest('hex') }));
+  assert.match(w.run('connect', '--yes').stdout, /Claude Code: connected/);
+  w.run('disconnect');
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), original);
+});
+
+test('settings changed after connect keep the change and lose only Pelote', t => {
+  const w = world(t);
+  mkdirSync(join(w.root, 'claude'));
+  writeFileSync(w.file('claude'), '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}');
+  w.run('connect', '--yes');
+  const now = JSON.parse(readFileSync(w.file('claude'), 'utf8'));
+  writeFileSync(w.file('claude'), JSON.stringify({ ...now, model: 'opus' }));
+  assert.match(w.run('connect', '--yes').stdout, /already/i);
+  w.run('disconnect');
+  assert.deepEqual(JSON.parse(readFileSync(w.file('claude'), 'utf8')),
+    { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] }, model: 'opus' });
+});
+
+test('nothing is written without a yes, on settings it cannot read, or for an old client', t => {
+  const w = world(t, { codex: 'codex-cli 0.100.0' });
+  const silent = w.run('connect');
+  assert.notEqual(silent.status, 0);
+  assert.match(silent.stdout, /settings\.json/);
+  assert.ok(!existsSync(w.file('claude')));
+  mkdirSync(join(w.root, 'claude'));
+  for (const text of ['{ // note\n}', '[]', '{"a":1,"a":2}', '{"hooks":[]}', '{"hooks":{"Stop":{}}}']) {
+    writeFileSync(w.file('claude'), text);
+    const { status, stdout } = w.run('connect', '--yes');
+    assert.notEqual(status, 0, text);
+    assert.match(stdout, /too old|0\.180\.0/);
+    assert.equal(readFileSync(w.file('claude'), 'utf8'), text);
+  }
+  assert.ok(!existsSync(w.file('codex')));
+  assert.ok(!existsSync(w.state));
+});
+
+const hooks = file => existsSync(file) ? readFileSync(file, 'utf8').split(/hook\.sh' (?:claude|codex)/).length - 1 : 0;
+
+test('a hook left behind never blocks the client once Pelote is gone', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const commands = ['claude', 'codex'].flatMap(name => Object.values(JSON.parse(readFileSync(w.file(name), 'utf8')).hooks)
+    .flatMap(groups => groups.flatMap(group => group.hooks.map(hook => hook.command))));
+  renameSync(w.state, w.state + '-gone');
+  // On Debian and Ubuntu, sh is dash: a missing script gives 2 there, which means "block".
+  for (const shell of ['/bin/sh', '/bin/dash', '/bin/bash', '/bin/zsh'].filter(existsSync)) {
+    for (const command of commands) {
+      const { status, stdout, stderr } = spawnSync(shell, ['-c', command], { env: w.env, input: '{}', encoding: 'utf8' });
+      assert.deepEqual([status, stdout, stderr], [0, '', ''], shell);
+    }
+  }
+});
+
+test('settings moved to a dotfiles folder after connect are cleaned there', t => {
+  const w = world(t);
+  mkdirSync(join(w.root, 'claude'));
+  const original = '{"model" : "opus"}';
+  writeFileSync(w.file('claude'), original);
+  w.run('connect', '--yes');
+  mkdirSync(join(w.root, 'dot'));
+  const real = join(w.root, 'dot', 's.json');
+  renameSync(w.file('claude'), real);
+  symlinkSync(real, w.file('claude'));
+  w.run('disconnect');
+  assert.ok(lstatSync(w.file('claude')).isSymbolicLink());
+  assert.equal(readFileSync(real, 'utf8'), original);
+
+  // The dotfiles folder itself moves, and the link follows.
+  w.run('connect', '--yes');
+  renameSync(join(w.root, 'dot'), join(w.root, 'dot2'));
+  unlinkSync(w.file('claude'));
+  symlinkSync(join(w.root, 'dot2', 's.json'), w.file('claude'));
+  assert.match(w.run('disconnect').stdout, /Claude Code: settings back/);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), original);
+  assert.ok(!existsSync(w.state));
+});
+
+test('settings that cannot be found keep their copy', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(join(w.root, 'claude'));
+  writeFileSync(w.file('claude'), '{"model" : "opus"}');
+  w.run('connect', '--yes');
+  renameSync(join(w.root, 'claude'), join(w.root, 'away'));
+  const { status, stdout } = w.run('disconnect');
+  assert.notEqual(status, 0);
+  assert.match(stdout, /not found/);
+  renameSync(join(w.root, 'away'), join(w.root, 'claude'));
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model" : "opus"}');
+  assert.ok(!existsSync(w.state));
+});
+
+test('disconnect finds the hooks of a Pelote folder that was deleted or moved', t => {
+  const w = world(t);
+  mkdirSync(join(w.root, 'claude'));
+  writeFileSync(w.file('claude'), '{"model" : "opus"}');
+  const total = () => hooks(w.file('claude')) + hooks(w.file('codex'));
+  w.run('connect', '--yes');
+  const all = total();
+  assert.ok(all > 0);
+  renameSync(w.state, w.state + '-gone');
+  assert.match(w.run('disconnect').stdout, /Claude Code: Pelote removed/);
+  assert.equal(total(), 0);
+  assert.deepEqual(JSON.parse(readFileSync(w.file('claude'), 'utf8')), { model: 'opus' });
+  const last = w.run('disconnect').stdout;
+  assert.match(last, /not connected/);
+  assert.match(last, /MCP server/);
+
+  // Moved, then settings changed.
+  w.run('connect', '--yes');
+  renameSync(w.state, w.state + '2');
+  w.env.PELOTE_HOME += '2';
+  writeFileSync(w.file('claude'), JSON.stringify({ ...JSON.parse(readFileSync(w.file('claude'), 'utf8')), more: 1 }));
+  w.run('disconnect');
+  assert.equal(total(), 0);
+
+  // Moved, then connected again: once each, not twice.
+  w.run('connect', '--yes');
+  renameSync(w.env.PELOTE_HOME, w.env.PELOTE_HOME + '3');
+  w.env.PELOTE_HOME += '3';
+  w.run('connect', '--yes');
+  assert.equal(total(), all);
+  w.run('disconnect');
+  assert.equal(total(), 0);
+});
+
+test('settings that cannot be read are never emptied, and their copy stays readable', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(join(w.root, 'claude'));
+  const original = '{"model" : "opus"}';
+  writeFileSync(w.file('claude'), original);
+  w.run('connect', '--yes');
+  const connected = readFileSync(w.file('claude'), 'utf8');
+  const copy = () => readdirSync(w.state).find(name => name.startsWith('before-claude-'));
+  // Half written, emptied, or edited in a way Pelote cannot follow.
+  for (const text of ['{', '', '{ // mine\n' + connected.slice(1), '{"a":1,' + connected.slice(1).replace('{', '{"a":2,"a":3,')]) {
+    writeFileSync(w.file('claude'), text);
+    const { status, stdout } = w.run('disconnect');
+    assert.notEqual(status, 0);
+    assert.equal(readFileSync(w.file('claude'), 'utf8'), text);
+    assert.equal(readFileSync(join(w.state, copy()), 'utf8'), original);
+    assert.equal(lstatSync(join(w.state, copy())).mode & 0o077, 0);
+    assert.ok(stdout.includes(copy()));
+    assert.doesNotMatch(stdout, /remove the lines/i);
+  }
+  writeFileSync(w.file('claude'), connected);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), original);
+  assert.ok(!existsSync(w.state));
+});
+
+test('without a client or with an old Node.js, connect says what to do', t => {
+  const w = world(t, { claude: null, codex: null });
+  const { status, stdout } = w.run('connect', '--yes');
+  assert.equal(status, 1);
+  assert.match(stdout, /no `claude` command on your PATH[\s\S]*run connect again/);
+  const old = 'data:text/javascript,Object.defineProperty(process,"versions",{value:{...process.versions,node:"18.19.0"}})';
+  for (const file of ['pelote.mjs', 'server.mjs', 'check.mjs']) {
+    const out = spawnSync(process.execPath, ['--import', old, join(import.meta.dirname, file), 'waiting'], { env: w.env, encoding: 'utf8' });
+    assert.equal(out.status, 1, file);
+    assert.equal(out.stdout, '');
+    assert.equal(out.stderr, 'Pelote needs Node.js 20.19 or later. This is 18.19.0.\n');
+  }
+});
+
+test('keeping the text of questions never changes without a yes', t => {
+  const w = world(t);
+  const hook = () => readFileSync(w.file('claude'), 'utf8');
+  const ask = { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Blue or green?' }] } };
+  w.run('connect', '--yes');
+  const quiet = hook();
+  const refused = w.run('connect', '--show-questions');
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stdout, /keeps the text of a question[\s\S]*Nothing was changed/);
+  assert.equal(hook(), quiet);
+  // Nothing to change, nothing to ask.
+  assert.equal(w.run('connect').status, 0);
+  assert.equal(w.run('connect', '--show-questions', '--yes').status, 0);
+  const text = hook();
+  assert.notEqual(text, quiet);
+  w.fire('claude', 'PermissionRequest', ask);
+  assert.match(w.run('waiting').stdout, /Blue or green/);
+  assert.notEqual(w.run('connect').status, 0);
+  assert.equal(hook(), text);
+  const back = w.run('connect', '--yes');
+  assert.match(back.stdout, /--show-questions/);
+  assert.equal(hook(), quiet);
+  assert.match(w.run('waiting').stdout, /Answer a question in Claude Code/);
+  assert.ok(!readdirSync(join(w.state, 'waits')).some(name => readFileSync(join(w.state, 'waits', name), 'utf8').includes('Blue')));
+});
+
+test('a link to a file that does not exist is named as such', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(join(w.root, 'claude'));
+  symlinkSync(join(w.root, 'nowhere', 's.json'), w.file('claude'));
+  const { status, stdout } = w.run('connect', '--yes');
+  assert.equal(status, 1);
+  assert.match(stdout, /link to a file that does not exist/);
+  assert.ok(lstatSync(w.file('claude')).isSymbolicLink());
+});
+
+test('disconnect removes nothing that Pelote did not write', t => {
+  const w = world(t);
+  const mine = { 'hook.sh': '#!/bin/sh\necho mine', 'receive.mjs': 'mine', 'heard-claude': 'mine', 'waits/claude-notes.txt': 'mine', 'waits/claude-a.json': '{}' };
+  mkdirSync(join(w.state, 'waits'), { recursive: true });
+  for (const [name, text] of Object.entries(mine)) writeFileSync(join(w.state, name), text);
+  const intact = () => { for (const [name, text] of Object.entries(mine)) assert.equal(readFileSync(join(w.state, name), 'utf8'), text, name); };
+  w.run('disconnect');
+  intact();
+  // It does not take over someone else's files either.
+  const { status, stdout, stderr } = w.run('connect', '--yes');
+  assert.equal(status, 1);
+  assert.match(stdout, /not written by Pelote/);
+  assert.equal(stderr, '');
+  assert.ok(!existsSync(w.file('claude')));
+  intact();
+});
+
+test('a change saved by an editor at the same moment wins', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(join(w.root, 'claude'));
+  const original = '{"model":"before"}';
+  writeFileSync(w.file('claude'), original);
+  // The editor saves just after Pelote prepared its own version.
+  const editor = 'data:text/javascript,' + encodeURIComponent(`import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+    const write = fs.writeFileSync; fs.writeFileSync = (file, ...rest) => { write(file, ...rest);
+      if (String(file).includes('settings.json.pelote-')) write(process.env.CLAUDE_CONFIG_DIR + '/settings.json', '{"model":"after"}'); };
+    syncBuiltinESMExports();`);
+  const run = command => spawnSync(process.execPath, ['--import', editor, join(import.meta.dirname, 'pelote.mjs'), ...command], { env: w.env, encoding: 'utf8' });
+  const first = run(['connect', '--yes']);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model":"after"}');
+  assert.equal(first.status, 1);
+  assert.equal(first.stderr, '');
+  assert.match(first.stdout, /changed meanwhile/);
+  assert.match(w.run('waiting').stdout, /not connected yet/);
+  writeFileSync(w.file('claude'), original);
+  w.run('connect', '--yes');
+  const second = run(['disconnect']);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model":"after"}');
+  assert.equal(second.status, 1);
+  assert.match(second.stdout, /changed meanwhile/);
+  assert.ok(readdirSync(w.state).some(name => name.startsWith('settings-claude-')));
+  assert.deepEqual(readdirSync(join(w.root, 'claude')), ['settings.json']);
+});
+
+test('each settings folder has its own choice and its own first news', t => {
+  const w = world(t);
+  const ask = text => ({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: text }] } });
+  w.run('connect', '--yes');
+  w.fire('codex', 'Stop');
+  const first = { ...w.env };
+  w.env.CLAUDE_CONFIG_DIR += '-b';
+  w.env.CODEX_HOME += '-b';
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', { ...ask('Shown?'), session_id: 'b' });
+  assert.match(w.run('waiting').stdout, /Codex has not reported yet[^\n]*codex-b/);
+  assert.doesNotMatch(w.run('waiting').stdout, /not reported yet[^\n]*codex\/hooks/);
+  Object.assign(w.env, first);
+  w.fire('claude', 'PermissionRequest', ask('Private?'));
+  const { stdout } = w.run('waiting');
+  assert.match(stdout, /Shown\?/);
+  assert.doesNotMatch(stdout, /Private/);
+});
+
+test('settings that Pelote created, then moved, are not called clean', t => {
+  const w = world(t, { claude: null });
+  w.run('connect', '--yes');
+  renameSync(join(w.root, 'codex'), join(w.root, 'moved'));
+  const out = w.run('disconnect');
+  assert.equal(out.status, 1);
+  assert.match(out.stdout, /not found/);
+  // Connected again at the new address: one record, and nothing left behind.
+  w.env.CODEX_HOME = join(w.root, 'moved');
+  w.run('connect', '--yes');
+  assert.equal(readdirSync(w.state).filter(name => name.startsWith('settings-')).length, 1);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.ok(!existsSync(join(w.root, 'moved')));
+  assert.ok(!existsSync(w.state));
+});
+
+test('hooks written another way by an editor are still found', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(join(w.root, 'claude'));
+  writeFileSync(w.file('claude'), '{"model":"opus"}');
+  w.run('connect', '--yes');
+  const same = readFileSync(w.file('claude'), 'utf8').replaceAll("'", '\\u0027').replaceAll('/', '\\/');
+  assert.ok(JSON.stringify(JSON.parse(same)).includes("hook.sh'"));
+  writeFileSync(w.file('claude'), same);
+  const { status, stdout } = w.run('disconnect');
+  assert.equal(status, 0, stdout);
+  assert.deepEqual(JSON.parse(readFileSync(w.file('claude'), 'utf8')), { model: 'opus' });
+});
+
+test('a damaged record does not stop disconnect, and stays on disk', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const name = readdirSync(w.state).find(row => row.startsWith('settings-claude-'));
+  writeFileSync(join(w.state, name), '');
+  const { status, stdout } = w.run('disconnect');
+  assert.equal(status, 0, stdout);
+  for (const client of ['claude', 'codex']) if (existsSync(w.file(client))) assert.ok(!readFileSync(w.file(client), 'utf8').includes('hook.sh'));
+  assert.ok(existsSync(join(w.state, name)));
+  assert.ok(stdout.includes(name));
+});
+
+test('a setting added after the hooks does not ask to connect again', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(join(w.root, 'claude'));
+  writeFileSync(w.file('claude'), '{"theme":"dark"}');
+  w.run('connect', '--yes');
+  writeFileSync(w.file('claude'), JSON.stringify({ ...JSON.parse(readFileSync(w.file('claude'), 'utf8')), model: 'opus' }));
+  assert.match(w.run('connect', '--yes').stdout, /already connected/);
+});
+
+test('settings that cannot be written are named in plain words, and the other client is connected', t => {
+  const w = world(t);
+  mkdirSync(join(w.root, 'claude'));
+  chmodSync(join(w.root, 'claude'), 0o500);
+  const { status, stdout, stderr } = w.run('connect', '--yes');
+  chmodSync(join(w.root, 'claude'), 0o700);
+  assert.equal(status, 1);
+  assert.equal(stderr, '');
+  assert.match(stdout, /Claude Code: not connected, this file cannot be written/);
+  assert.match(stdout, /Codex: connected/);
+});
+
+test('the terminal answers a request for help, and gives a command that works from anywhere', t => {
+  const w = world(t);
+  for (const word of ['--help', '-h', 'help']) {
+    const { status, stdout } = w.run(word);
+    assert.deepEqual([status, stdout.startsWith('Usage:')], [0, true]);
+  }
+  assert.equal(w.run('waiting', '--watch', '--json').status, 2);
+  const { stdout } = w.run('connect', '--yes');
+  assert.ok(stdout.includes(`node '${join(import.meta.dirname, 'pelote.mjs')}' waiting`));
+  assert.match(stdout, /full copy of the current settings, with any key/);
+});
+
+test('earlier settings survive a file that moved or disappeared', t => {
+  const w = world(t, { codex: null });
+  const file = w.file('claude');
+  const original = '{ "model" : "opus" }';
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(file, original);
+  w.run('connect', '--yes');
+  // Gone, then connected again: the copy is still the one from before.
+  renameSync(file, file + '.away');
+  w.run('connect', '--yes');
+  w.run('disconnect');
+  assert.equal(readFileSync(file, 'utf8'), original);
+  // Moved, then disconnected from another profile: that profile is not the lost one.
+  w.run('connect', '--yes');
+  const first = w.env.CLAUDE_CONFIG_DIR;
+  renameSync(first, first + '-moved');
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'other');
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(w.file('claude'), '{}');
+  const out = w.run('disconnect');
+  assert.equal(out.status, 1);
+  assert.match(out.stdout, /file not found/);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{}');
+  w.env.CLAUDE_CONFIG_DIR = first + '-moved';
+  w.run('disconnect');
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), original);
+  assert.ok(!existsSync(w.state));
+});
+
+test('settings that a rewrite would change are refused, and leftovers with a key are removed', t => {
+  const w = world(t, { codex: null });
+  const file = w.file('claude');
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  for (const bytes of ['{"id":1234567890123456789}', '{"n":0.12345678901234567}', Buffer.from('{"a":"Café"}', 'latin1')]) {
+    writeFileSync(file, bytes);
+    assert.match(w.run('connect', '--yes').stdout, /not plain JSON/);
+    assert.deepEqual(readFileSync(file), Buffer.from(bytes));
+  }
+  writeFileSync(file, '{"id":"1234567890123456789","n":1.5}');
+  writeFileSync(file + '.pelote-99999999', '{"key":"secret"}');
+  assert.equal(w.run('connect', '--yes').status, 0);
+  assert.ok(!existsSync(file + '.pelote-99999999'));
+  // Bytes that are not UTF-8 are not rewritten either on the way out.
+  const bytes = Buffer.from(readFileSync(file, 'utf8').replace('1.5', '1.5,"t":"Café"'), 'latin1');
+  writeFileSync(file, bytes);
+  assert.equal(w.run('disconnect').status, 1);
+  assert.deepEqual(readFileSync(file), bytes);
+});
+
+test('an address that cannot be followed for Codex does not keep Claude Code connected', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  renameSync(w.env.CODEX_HOME, w.env.CODEX_HOME + '-old');
+  writeFileSync(w.env.CODEX_HOME, 'a file');
+  assert.match(w.run('disconnect').stdout, /Claude Code: settings back as they were/);
+  assert.ok(!existsSync(w.file('claude')));
+});
+
+test('a file with a second name is left alone', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(w.file('claude'), '{}');
+  linkSync(w.file('claude'), join(w.root, 'dotfile'));
+  assert.match(w.run('connect', '--yes').stdout, /hard link/);
+  assert.equal(readFileSync(join(w.root, 'dotfile'), 'utf8'), '{}');
+  assert.equal(lstatSync(w.file('claude')).nlink, 2);
+});
+
+test('texts stop being kept even when the settings cannot be edited or the client is gone', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  const ask = n => w.fire('codex', 'PreToolUse', { tool_name: 'request_user_input', tool_use_id: n, tool_input: { questions: [{ question: `Secret ${n}?` }] } });
+  ask('one');
+  assert.match(w.run('waiting').stdout, /Secret one/);
+  const settings = readFileSync(w.file('codex'), 'utf8');
+  writeFileSync(w.file('codex'), settings.replace('{', '{ // mine\n'));
+  assert.match(w.run('connect').stdout, /Codex: until now Pelote kept the text[^]*Nothing was changed/);
+  assert.match(w.run('waiting').stdout, /Secret one/);
+  assert.match(w.run('connect', '--yes').stdout, /Codex: the text of its questions is no longer kept/);
+  assert.doesNotMatch(w.run('waiting').stdout, /Secret/);
+  writeFileSync(w.file('codex'), settings);
+  ask('two');
+  assert.match(w.run('waiting').stdout, /Answer a question in Codex/);
+  for (const name of readdirSync(join(w.state, 'waits'))) assert.doesNotMatch(readFileSync(join(w.state, 'waits', name), 'utf8'), /Secret/);
+  // The client left the PATH.
+  w.run('connect', '--yes', '--show-questions');
+  unlinkSync(join(w.root, 'bin', 'claude'));
+  assert.match(w.run('connect', '--yes').stdout, /Claude Code: the text of its questions is no longer kept/);
+});
+
+test('a missing hook is said, and connect puts it back', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('codex', 'UserPromptSubmit');
+  w.fire('claude', 'UserPromptSubmit');
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '');
+  const data = JSON.parse(readFileSync(w.file('codex'), 'utf8'));
+  delete data.hooks.PreToolUse;
+  writeFileSync(w.file('codex'), JSON.stringify(data));
+  assert.match(w.run('waiting').stdout, /Some Pelote hooks are missing from the settings of Codex/);
+  assert.equal(w.run('waiting', '--short').stdout.trim(), 'Codex not heard');
+  w.run('connect', '--yes');
+  w.fire('codex', 'UserPromptSubmit');
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '');
+});
+
+test('two Pelote folders keep two sets of settings apart', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes', '--show-questions');
+  const personal = { ...w.env };
+  Object.assign(w.env, { CLAUDE_CONFIG_DIR: join(w.root, 'work'), PELOTE_HOME: join(w.root, 'work-state') });
+  w.run('connect', '--yes');
+  Object.assign(w.env, personal);
+  w.fire('claude', 'PermissionRequest', { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Private draft?' }] } });
+  assert.match(w.run('waiting').stdout, /Private draft/);
+  Object.assign(w.env, { CLAUDE_CONFIG_DIR: join(w.root, 'work'), PELOTE_HOME: join(w.root, 'work-state') });
+  assert.doesNotMatch(w.run('waiting').stdout, /Atlas|Private/);
+  assert.equal(w.run('disconnect').status, 0);
+  Object.assign(w.env, personal);
+  assert.match(w.run('waiting').stdout, /Private draft/);
+});
+
+const secretQuestion = n => ({ tool_name: 'AskUserQuestion', tool_use_id: n, tool_input: { questions: [{ question: `Secret ${n}?` }] } });
+
+test('texts stop being kept when the settings cannot be written, and when disconnect cannot finish', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', secretQuestion('one'));
+  chmodSync(w.env.CLAUDE_CONFIG_DIR, 0o500);
+  try {
+    const again = w.run('connect', '--yes');
+    assert.equal(again.status, 1);
+    assert.match(again.stdout, /cannot be written/);
+    assert.match(w.run('waiting').stdout, /Answer a question in Claude Code/);
+    const out = w.run('disconnect');
+    assert.equal(out.status, 1);
+    assert.match(out.stdout, /cannot be written/);
+  } finally { chmodSync(w.env.CLAUDE_CONFIG_DIR, 0o700); }
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', secretQuestion('two'));
+  assert.match(w.run('waiting').stdout, /Secret two/);
+  writeFileSync(w.file('claude'), readFileSync(w.file('claude'), 'utf8').replace('{', '{ // mine\n'));
+  assert.equal(w.run('disconnect').status, 1);
+  assert.doesNotMatch(w.run('waiting').stdout, /Secret/);
+});
+
+test('a record that cannot be read is said, and never looks calm', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('codex', 'UserPromptSubmit');
+  w.fire('claude', 'PermissionRequest', secretQuestion('one'));
+  const record = readdirSync(w.state).find(row => row.startsWith('settings-claude-'));
+  writeFileSync(join(w.state, record), '{"id":');
+  assert.match(w.run('waiting').stdout, /Pelote cannot read its note about Claude Code/);
+  assert.equal(w.run('waiting', '--short').stdout.trim(), 'Claude Code not heard');
+  assert.match(w.run('waiting', '--json').stderr, /cannot read its note/);
+  w.run('disconnect');
+  assert.match(w.run('waiting').stdout, /not connected yet/);
+});
+
+test('disconnect leaves a file with a second name alone, and leftovers of a failed write go', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  linkSync(w.file('claude'), join(w.root, 'second.json'));
+  const before = readFileSync(w.file('claude'), 'utf8');
+  const out = w.run('disconnect');
+  assert.equal(out.status, 1);
+  assert.match(out.stdout, /second name/);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), before);
+  unlinkSync(join(w.root, 'second.json'));
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  writeFileSync(join(w.state, `before-claude-0123456789ab.json.pelote-${gone}`), 'key');
+  assert.equal(w.run('disconnect').status, 0);
+  assert.ok(!existsSync(w.state));
+});
+
+test('a Pelote folder that cannot be written is said in one sentence', t => {
+  const w = world(t);
+  mkdirSync(w.state, { mode: 0o500 });
+  const { status, stdout, stderr } = w.run('connect', '--yes');
+  chmodSync(w.state, 0o700);
+  assert.deepEqual([status, stderr], [1, '']);
+  assert.match(stdout, /Pelote cannot write in/);
+});
+
+test('hooks replaced by another tool, moved to another Pelote folder or left without Node.js are said', t => {
+  const w = world(t, { codex: null });
+  const calm = () => w.run('waiting', '--short').stdout.trim();
+  w.run('connect', '--yes');
+  w.fire('claude', 'UserPromptSubmit');
+  assert.equal(calm(), '');
+  const settings = readFileSync(w.file('claude'), 'utf8'), data = JSON.parse(settings);
+  data.hooks.PermissionRequest = [{ hooks: [{ type: 'command', command: 'true' }] }];
+  writeFileSync(w.file('claude'), JSON.stringify(data));
+  assert.match(w.run('waiting').stdout, /Some Pelote hooks are missing/);
+  writeFileSync(w.file('claude'), settings);
+  const hook = join(w.state, 'hook.sh'), script = readFileSync(hook, 'utf8');
+  writeFileSync(hook, script.replace(/^node=.*$/m, "node='/gone/it'\\''s/node'"));
+  assert.match(w.run('waiting').stdout, /The Node.js that Pelote used is gone/);
+  writeFileSync(hook, script);
+  assert.equal(calm(), '');
+  writeFileSync(w.file('claude'), settings.replaceAll('/state/', '/other/'));
+  assert.match(w.run('waiting').stdout, /now reports to another Pelote folder/);
+  assert.equal(calm(), 'Claude Code not heard');
+});
+
+test('settings moved behind a link keep one record, and disconnect gives back the first bytes', t => {
+  const w = world(t, { codex: null });
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(w.file('claude'), '{"model" : "opus"}');
+  w.run('connect', '--yes');
+  renameSync(w.file('claude'), join(w.root, 'dot.json'));
+  symlinkSync(join(w.root, 'dot.json'), w.file('claude'));
+  w.run('connect', '--yes');
+  assert.equal(readdirSync(w.state).filter(name => name.startsWith('settings-')).length, 1);
+  assert.match(w.run('disconnect').stdout, /settings back as they were/);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model" : "opus"}');
+  assert.ok(lstatSync(w.file('claude')).isSymbolicLink());
+});
+
+test('a Pelote folder that became read-only does not keep the second client connected', t => {
+  const w = world(t);
+  for (const client of ['claude', 'codex']) { mkdirSync(w.env[client === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME']); writeFileSync(w.file(client), '{}'); }
+  w.run('connect', '--yes');
+  chmodSync(w.state, 0o500);
+  const out = w.run('disconnect');
+  chmodSync(w.state, 0o700);
+  assert.deepEqual([out.status, out.stderr], [1, '']);
+  assert.match(out.stdout, /could not be removed/);
+  for (const client of ['claude', 'codex']) assert.equal(readFileSync(w.file(client), 'utf8'), '{}');
+  assert.equal(w.run('disconnect').status, 0);
+  assert.ok(!existsSync(w.state));
+});
+
+test('settings already used by another Pelote folder are left to it', t => {
+  const w = world(t, { claude: null });
+  const shared = { ...w.env };
+  w.run('connect', '--yes');
+  const settings = readFileSync(w.file('codex'), 'utf8');
+  w.env.PELOTE_HOME = join(w.root, 'other');
+  const second = w.run('connect', '--yes');
+  assert.equal(second.status, 1);
+  assert.match(second.stdout, /already reports to another Pelote folder, .*state/);
+  w.run('disconnect');
+  assert.equal(readFileSync(w.file('codex'), 'utf8'), settings);
+  Object.assign(w.env, shared);
+  w.fire('codex', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '1 approval');
+});
+
+test('a text that cannot be erased is said, and the next connect tries again', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', secretQuestion('one'));
+  const waits = join(w.state, 'waits'), held = () => readdirSync(waits).some(name => readFileSync(join(waits, name), 'utf8').includes('Secret'));
+  chmodSync(waits, 0o500);
+  const first = w.run('connect', '--yes');
+  chmodSync(waits, 0o700);
+  assert.equal(first.status, 1);
+  assert.match(first.stdout, /could not be erased/);
+  assert.ok(held());
+  assert.equal(w.run('connect', '--yes').status, 0);
+  assert.ok(!held());
+});

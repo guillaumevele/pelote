@@ -1,4 +1,5 @@
 // End-to-end check of the snapshot tools. Only prints counts, never project text.
+import './needs-node.mjs';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import { decodeSnapshot } from './contract.mjs';
 const custom = process.argv[2];
 const file = custom ?? join(import.meta.dirname,'demo.json');
 const args = [join(import.meta.dirname, 'server.mjs')];
-if (custom) args.push('--snapshot', custom);
+args.push(...custom ? ['--snapshot', custom] : ['--demo']);
 const transport = new StdioClientTransport({command:process.execPath,args,stderr:'pipe'});
 const client = new Client({name:'pelote-check',version:'1.0.0'});
 let errors = 0;

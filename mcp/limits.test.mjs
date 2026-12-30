@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -79,11 +79,13 @@ dialog = client("""print('Do you trust this folder?' * 30, flush=True)
 while os.read(0, 1) != b'\\\\r': pass
 print('Plan 42% used', flush=True); os.read(0, 1)""")
 found = m['screen']([ok], '/usage', r'(\\d+)% used')
-print(found and found[1], m['screen']([dialog], '/usage', r'(\\d+)% used'))`;
+print(found and found[1])
+try: print(m['screen']([dialog], '/usage', r'(\\d+)% used'))
+except m['Late']: print('late')`;
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
   const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
     { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } });
-  assert.equal(out.trim(), '42 None');
+  assert.equal(out.trim(), '42\nlate');
 });
 
 test('limits: a changed line is unknown, never a missing limit', () => {
@@ -104,4 +106,52 @@ def grok(line):
 print(grok('33%'), grok('73% left'))`;
   const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')], { encoding: 'utf8' });
   assert.equal(out.trim(), "[('5 hours', 62), ('Week', 8)] unknown\n[33] []");
+});
+
+test('limits: a client too slow to answer keeps its last measure, with its own time', () => {
+  const code = `
+import contextlib, io, json, runpy, sys, time
+m = runpy.run_path(sys.argv[1]); g = m['main'].__globals__
+def ask(state, used, at, later=0, resets=None, late=True, *more):
+    limits = [{'name': 'Month', 'used': used, 'resets': resets}] if state == 'measured' else []
+    g['read_one'] = lambda k: {'provider': 'Mistral', 'client': 'vibe', 'state': state, 'limits': limits, 'at': at, **({'late': True} if late and state == 'unknown' else {})}
+    g['time'] = type('T', (), {'time': staticmethod(lambda: time.time() + later)})
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out): m['main'](['--only', 'mistral', *more])
+    row = json.loads(out.getvalue())['providers'][0]
+    return row['state'], [l['used'] for l in row['limits']], row['at']
+print(ask('measured', 27, 'first'), ask('unknown', 0, 'second', 660), ask('unknown', 0, 'third', 5 * 3600), ask('unknown', 0, 'fourth', 7 * 3600))
+print(ask('measured', 27, 'first', 8 * 3600), ask('sign_in', 0, 'second', 9 * 3600))
+print(ask('measured', 27, 'first', 10 * 3600), ask('unknown', 0, 'second', 11 * 3600, None, False))
+print(ask('measured', 27, 'first', 12 * 3600), ask('unknown', 0, 'second', 12 * 3600 + 5, None, True, '--fresh'))
+print(ask('measured', 27, 'first', 13 * 3600, m['iso'](time.time() + 13 * 3600 + 700)), ask('unknown', 0, 'second', 13 * 3600 + 720))`;
+  const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
+    { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH } });
+  const kept = "('measured', [27], 'first')";
+  assert.deepEqual(out.trim().split('\n'), [
+    `${kept} ${kept} ${kept} ('unknown', [], 'fourth')`, `${kept} ('sign_in', [], 'second')`, ...Array(3).fill(`${kept} ('unknown', [], 'second')`)]);
+});
+
+test('limits.py explains itself and refuses an option it does not know', () => {
+  const run = (...args) => spawnSync('python3', [join(import.meta.dirname, 'limits.py'), ...args], { encoding: 'utf8' });
+  assert.match(run('--help').stdout, /--only/);
+  assert.equal(run('--help').status, 0);
+  for (const args of [['--only'], ['--only', 'nobody'], ['--what']]) {
+    const out = run(...args);
+    assert.equal(out.status, 1);
+    assert.match(out.stderr, /^Usage: /);
+    assert.equal(out.stdout, '');
+  }
+});
+
+test('limits: another Claude profile does not bring back an old measure of Codex', () => {
+  const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  const code = "import runpy,sys;m=runpy.run_path(sys.argv[1]);g=m['main'].__globals__;" +
+    "g['read_one']=lambda k:{'provider':'OpenAI','client':'codex','state':'measured','limits':[{'name':'Week','used':int(sys.argv[2]),'resets':None}],'at':'x'};m['main'](['--only','openai']+sys.argv[3:])";
+  const read = (claude, used, ...more) => JSON.parse(execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py'), String(used), ...more],
+    { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH, CLAUDE_CONFIG_DIR: claude, CODEX_HOME: '/codex' } })).providers[0].limits[0].used;
+  assert.equal(read('/a', 94), 94);
+  assert.equal(read('/b', 7, '--fresh'), 7);
+  assert.equal(read('/a', 50), 7);
 });

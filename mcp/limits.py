@@ -15,10 +15,15 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "pelo
 EMPTY = CACHE + "/empty"
 PATH = os.pathsep.join([os.environ.get("PATH", ""), HOME + "/.local/bin", HOME + "/.grok/bin", "/opt/homebrew/bin", "/usr/local/bin"])
 KEEP = 600
+LAST = 6 * 3600  # how long the last good measure still stands in when a client does not answer
 MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
 
 
 class SignIn(Exception):
+    pass
+
+
+class Late(Exception):  # no answer in time, which says nothing about the account
     pass
 
 
@@ -43,6 +48,7 @@ def run(argv, timeout=30):
     p = subprocess.Popen(argv, cwd=EMPTY, env=dict(os.environ, PATH=PATH), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True, start_new_session=True)
     try: return p.communicate(timeout=timeout)[0]
+    except subprocess.TimeoutExpired: raise Late()
     finally:
         try: os.killpg(p.pid, signal.SIGKILL)
         except OSError: pass
@@ -58,28 +64,32 @@ def screen(argv, command, pattern):
         finally:
             os._exit(127)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 140, 0, 0))
-    raw, last = b"", time.time()
+    raw, last, gone = b"", time.time(), False
 
     def read(seconds, wanted=None, quiet=None):
-        nonlocal raw, last
+        nonlocal raw, last, gone
         end = time.time() + seconds
         while time.time() < end:
             if select.select([fd], [], [], .2)[0]:
                 try: more = os.read(fd, 65536)
-                except OSError: return None
+                except OSError: more = b""
+                if not more: gone = True; return None
                 raw += more; last = time.time()
             text = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?<>=]*[ -/]*[@-~]", " ", raw.decode("utf-8", "replace"))
             found = wanted and re.search(wanted, text, re.S)
             if found: return found
             if quiet and len(text.strip()) > 400 and time.time() - last > quiet: return None
     try:
-        read(14, quiet=2); raw = b""
+        read(30, quiet=2); raw = b""
         for c in command:
             os.write(fd, c.encode()); read(.15)
         # Press Enter only once the client shows the command: never into another dialog.
-        if not read(3, r"\s*".join(command)): return None
-        read(.8); raw = b""; os.write(fd, b"\r")
-        return read(18, pattern)
+        found = read(10, r"\s*".join(command))
+        if found:
+            read(.8); raw = b""; os.write(fd, b"\r")
+            found = read(18, pattern)
+        if not found and not gone: raise Late()
+        return found
     finally:
         for s in (signal.SIGTERM, signal.SIGKILL):
             try: os.killpg(pid, s)
@@ -118,7 +128,7 @@ def codex(path):
             try: answer = json.loads(lines.get(timeout=1))
             except (queue.Empty, ValueError): continue
             if answer.get("id") == message["id"]: return answer
-        return {}
+        if "id" in message: raise Late()
     try:
         ask(id=1, method="initialize", params={"clientInfo": {"name": "pelote", "version": "1"}})
         ask(method="initialized", params={})
@@ -169,6 +179,7 @@ def read_one(key):
     try:
         row["limits"] = reader(path); row["state"] = "measured" if row["limits"] else "unknown"
     except SignIn: row["state"] = "sign_in"
+    except Late: row.update(state="unknown", late=True)
     except Exception: row["state"] = "unknown"
     return row
 
@@ -176,25 +187,39 @@ def read_one(key):
 def main(argv):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # still closes the clients it opened
     keys = list(CLIENTS)
-    if "--only" in argv: keys = [k for k in argv[argv.index("--only") + 1].split(",") if k in CLIENTS]
+    if "-h" in argv or "--help" in argv: return print(__doc__.strip())
+    rest = [a for a in argv if a != "--fresh"]
+    if rest:
+        keys = rest[1].split(",") if len(rest) == 2 and rest[0] == "--only" else []
+        if not keys or not set(keys) <= set(CLIENTS): sys.exit("Usage: python3 limits.py [--fresh] [--only " + ",".join(CLIENTS) + "]")
     os.makedirs(EMPTY, mode=0o700, exist_ok=True); os.chmod(CACHE, 0o700)
-    # Two accounts never share a measure: the settings folders are part of the name.
-    account = "\0".join(os.environ.get(k, "") for k in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"))
-    file, now = f"{CACHE}/limits-{hashlib.sha256(account.encode()).hexdigest()[:12]}.json", time.time()
-    try: kept = json.load(open(file))
-    except (OSError, ValueError): kept = {}
+    # One file for each client and settings folder, so that two accounts never share a measure.
+    def place(k):
+        folder = os.environ.get({"claude": "CLAUDE_CONFIG_DIR", "openai": "CODEX_HOME"}.get(k, ""), "")
+        return f"{CACHE}/limits-{k}-{hashlib.sha256(folder.encode()).hexdigest()[:12]}.json"
+    kept, now = {}, time.time()
+    for k in keys:
+        try: kept[k] = json.load(open(place(k)))
+        except (OSError, ValueError): pass
     # A failed read is kept for a shorter time; a measure past its reset is never reused.
+    past = lambda row: any(l["resets"] and l["resets"] <= iso(now) for l in row["limits"])
     def fresh(row):
-        age = now - row["t"]
-        past = any(l["resets"] and l["resets"] <= iso(now) for l in row["row"]["limits"])
-        return 0 <= age < (KEEP if row["row"]["state"] == "measured" else 60) and not past
+        return 0 <= now - row["t"] < (KEEP if row["row"]["state"] == "measured" and not row.get("missed") else 60) and not past(row["row"])
+    def keep(k, row):
+        # A busy computer can make a client too slow to answer: its last measure stands in, still dated by its own "at".
+        # Any other failure may mean another account or another plan: then the old number is not shown.
+        old, late = kept.get(k) or {}, row.pop("late", False)
+        read = old.get("read", old.get("t", 0))
+        if late and "--fresh" not in argv and (old.get("row") or {}).get("state") == "measured" and 0 <= now - read < LAST and not past(old["row"]):
+            return {"t": time.time(), "row": old["row"], "read": read, "missed": True}
+        return {"t": time.time(), "row": row, "read": time.time()}
     todo = [k for k in keys if "--fresh" in argv or k not in kept or not fresh(kept[k])]
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
-        for k, row in zip(todo, pool.map(read_one, todo)): kept[k] = {"t": time.time(), "row": row}
-    if todo:
-        temporary = f"{file}.{os.getpid()}"
-        with open(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(kept, f)
-        os.replace(temporary, file)
+        for k, row in zip(todo, pool.map(read_one, todo)):
+            kept[k] = keep(k, row)
+            temporary = f"{place(k)}.{os.getpid()}"
+            with open(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(kept[k], f)
+            os.replace(temporary, place(k))
     print(json.dumps({"schema": "pelote.limits.v1", "providers": [kept[k]["row"] for k in keys]}))
 
 

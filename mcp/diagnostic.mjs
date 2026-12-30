@@ -15,7 +15,7 @@ export async function verify() {
     const { StdioClientTransport } = await import('@modelcontextprotocol/client/stdio');
     client = new Client({ name: 'pelote-diagnostic', version: '1.0.0' });
     await client.connect(new StdioClientTransport({
-      command: process.execPath, args: [entry], stderr: 'ignore'
+      command: process.execPath, args: [entry, '--demo'], stderr: 'ignore'
     }));
     const { tools } = await client.listTools();
     const expected = ['pelote_list_projects', 'pelote_get_project', 'pelote_list_tasks', 'pelote_usage', 'pelote_limits'];
@@ -52,8 +52,9 @@ function capture(program, args) {
   });
 }
 
-// The guide adds these two options after server.mjs, each with its value.
+// The guide adds these options after server.mjs, the last two each with its value.
 function documented(options) {
+  if (options.length === 1 && ['--demo', '--live'].includes(options[0])) return true;
   const seen = new Set();
   for (let i = 0; i < options.length; i += 2) {
     const [name, value] = [options[i], options[i + 1]];
@@ -168,7 +169,7 @@ export function inspectClients({ home, claudeDir, bins, codexList } = {}) {
   // Like Claude Code itself: another settings folder replaces the one in the home directory.
   claudeDir ??= home === undefined && process.env.CLAUDE_CONFIG_DIR || undefined;
   home ??= homedir();
-  const dirs = [join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
+  const dirs = [...(process.env.PATH ?? '').split(':').filter(dir => dir.startsWith('/')), join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
   return ids.map(id => {
     try {
       const binary = bins ? bins[id] : dirs.map(dir => join(dir, id)).find(executable);

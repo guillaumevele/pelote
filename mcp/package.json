@@ -1,9 +1,10 @@
 {
   "name": "pelote-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
+  "bin": { "pelote": "pelote.mjs" },
   "engines": { "node": ">=20.19" },
   "scripts": {
     "start": "node server.mjs",

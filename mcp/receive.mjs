@@ -1,0 +1,166 @@
+// Started by hook.sh when Claude Code or Codex reports an event.
+// Runs in the background, so events may overlap: the markers left by hook.sh give their order.
+// Keeps one small file per open wait and removes it when the wait ends. No network, no output, no log.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+
+const short = value => createHash('sha256').update(String(value)).digest('hex').slice(0, 12);
+const questions = { AskUserQuestion: 'question', ExitPlanMode: 'plan', request_user_input: 'question' };
+const notice = 'notice';
+
+// What this file and hook.sh write in the folder, and nothing else.
+const own = /^(claude|codex)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
+
+// An answered question comes back with its answers, and Codex adds a reason to a request:
+// compare only what stays the same between the request and the finished call.
+function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_server_name: form, elicitation_id: id }) {
+  if (name === 'Notification') return notice;
+  if (form !== undefined) return short('form\n' + form + '\n' + (id ?? ''));
+  if (questions[tool] === 'plan') return short(tool);
+  if (questions[tool]) return short(tool + '\n' + JSON.stringify([].concat(input?.questions ?? []).map(q => q?.question)));
+  // Only the reason given for a command may differ. Elsewhere "description" is a real argument.
+  const { description, ...rest } = input ?? {};
+  const same = typeof rest.command === 'string' ? rest : input ?? {};
+  return short(tool + '\n' + (client === 'codex' && same.command || JSON.stringify(same)));
+}
+
+function projectRoot(cwd) {
+  try { cwd = realpathSync(cwd); } catch { /* deleted meanwhile */ }
+  for (let dir = cwd; dir !== dirname(dir); dir = dirname(dir)) if (existsSync(join(dir, '.git'))) return dir;
+  return cwd;
+}
+
+// The client that is asking. While it runs, an old question is still a real one.
+function owner(client, parents) {
+  try {
+    const rows = new Map(execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,lstart=,comm='],
+      { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' }, maxBuffer: 20_000_000 }).split('\n').flatMap(line => {
+      const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*)$/);
+      return m ? [[+m[1], { parent: +m[2], started: m[3].replace(/\s+/g, ' '), name: m[4] }]] : [];
+    }));
+    for (let pid = parents.find(p => rows.has(p)); rows.has(pid); pid = rows.get(pid).parent) {
+      const { started, name } = rows.get(pid);
+      if (name.toLowerCase().includes(client)) return { pid, started };
+    }
+  } catch { /* unknown */ }
+  return { pid: null, started: null };
+}
+
+function questionText({ tool_input: input }) {
+  const [first, ...more] = [].concat(input?.questions ?? []);
+  if (typeof first?.question !== 'string' || !first.question.trim()) return undefined;
+  const text = first.question.trim().replace(/\s+/g, ' ');
+  return (text.length > 200 ? text.slice(0, 199) + '…' : text) + (more.length ? ` (+${more.length} more)` : '');
+}
+
+// What connect noted for these settings, or nothing once they are disconnected.
+function record() {
+  try { return JSON.parse(readFileSync(join(home, `settings-${client}-${folder}.json`), 'utf8')); } catch { return null; }
+}
+
+const remove = file => { try { unlinkSync(file); } catch { /* already gone */ } };
+
+const [home, client, mode, marker, show, folder, ...parents] = process.argv.slice(2);
+const waits = join(home, 'waits');
+const time = file => { try { return statSync(file).mtimeMs; } catch { return NaN; } };
+const at = time(join(waits, marker));
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const event = JSON.parse(Buffer.concat(chunks));
+// Noted after this event. A date still to come means that the clock was set back: then it is older.
+const newer = wait => Date.parse(wait.at) > at && Date.parse(wait.at) <= Date.now();
+// Grok and Cursor also run the hooks of Claude Code, and mark their events with these keys.
+if (event.hookEventName !== undefined || event.cursor_version !== undefined) process.exit();
+const session = client + '-' + short(folder + '\n' + event.session_id) + '-';
+const mine = session + short(event.agent_id ?? '') + '-';
+const name = event.hook_event_name;
+
+// Requests and ends that came before this event may still be on their way to the disk.
+async function settled() {
+  // A marker holds its session. One that stays was left by a hook that was killed: forget it after half a minute.
+  const late = () => readdirSync(waits).some(row => {
+    const file = join(waits, row);
+    if (row === marker || !row.startsWith(client + '-open.') || !(time(file) <= at)) return false;
+    const age = Date.now() - time(file);
+    let from;
+    try { from = readFileSync(file, 'utf8'); } catch { return false; }
+    if (from === '') return age < 2000;
+    if (from !== String(event.session_id)) return false;
+    if (age > 30_000) remove(file);
+    return age <= 30_000;
+  });
+  while (late()) await new Promise(done => setTimeout(done, 100));
+}
+
+function put(file, wait) {
+  const next = `${file}.new-${process.pid}`;
+  writeFileSync(next, JSON.stringify(wait), { mode: 0o600 });
+  renameSync(next, file);
+}
+
+// A prompt without an event of its own, such as a network request, is only known by its notification.
+// Every other prompt sends that notification too, and is already here.
+async function known() {
+  if (name !== 'Notification') return false;
+  await settled();
+  // It does not say which agent asks, so any wait of the session may be the same prompt.
+  return readdirSync(waits).some(row => {
+    if (!row.startsWith(session) || !row.endsWith('.json')) return false;
+    try { const wait = JSON.parse(readFileSync(join(waits, row))); return !wait.unsure && (!wait.pid || alive(wait)); } catch { return false; }
+  });
+}
+
+// Does this process still look like the client that asked?
+function alive({ pid, client }) {
+  if (!pid) return false;
+  try {
+    return execFileSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+      .toLowerCase().includes(client);
+  } catch (error) { return error.status !== 1; }  // 1: no such process. Anything else: ps did not work.
+}
+
+// Leftovers of clients and hooks that were killed.
+for (const row of readdirSync(waits).filter(row => own.test(row))) {
+  const file = join(waits, row);
+  const age = Date.now() - time(file);
+  if (!row.includes('.json')) { if (age > 300_000) remove(file); continue; }
+  if (!(age > 86_400_000)) continue;
+  try { if (!row.endsWith('.json') || !alive(JSON.parse(readFileSync(file)))) remove(file); } catch { remove(file); }
+}
+
+if (mode === 'open' && !await known()) {
+  const root = projectRoot(event.cwd);
+  const kind = name === 'Elicitation' ? 'form' : questions[event.tool_name] ?? 'approval';
+  const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),
+    at: new Date(at).toISOString(), ...owner(client, parents.map(Number)) };
+  const file = join(waits, mine + call(event) + '.json');
+  let skip = false;
+  try { skip = newer(JSON.parse(readFileSync(file))); } catch { /* first one */ }
+  // Ask last: the person may have changed their mind while this was running.
+  const settings = record();
+  if (show === 'text' && settings?.texts === true && kind === 'question') wait.text = questionText(event);
+  if (!skip && settings) put(file, wait);
+} else if (mode === 'close') {
+  await settled();
+  // Claude Code lists what still runs when a turn ends: without a helper, no helper can be asking.
+  const alone = name === 'Stop' && Array.isArray(event.background_tasks) &&
+    !event.background_tasks.some(task => !['shell', 'monitor', 'MCP task'].includes(task?.type));
+  const prefix = name === 'SessionEnd' || alone ? session
+    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult'].includes(name) ? mine + call(event) : mine;
+  for (const row of readdirSync(waits)) {
+    if (!row.startsWith(session)) continue;
+    const file = join(waits, row);
+    // Left by a receiver that was killed while writing.
+    if (name === 'SessionEnd' && row.includes('.new-') && time(file) <= at) remove(file);
+    if (!row.endsWith('.json')) continue;
+    try {
+      const wait = JSON.parse(readFileSync(file));
+      if (newer(wait)) continue;
+      if (row.startsWith(prefix)) remove(file);
+      // An interruption stops some helpers and not others, and does not say which.
+      else if (name === 'Interrupt') put(file, { ...wait, unsure: true });
+    } catch { /* already gone */ }
+  }
+}

@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+// pelote connect | disconnect | waiting. Needs Node.js only, no package.
+import './needs-node.mjs';
+import { basename } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { apply, disconnect, dropTexts, eventsOf, installReceiver, mute, planAll, strangers, tidy } from './connect.mjs';
+import { describe, isConnected, lastHeard, liveSource, newCalls, peloteHome, quote, readWaits, shortLine, silentClients } from './live.mjs';
+
+// Installed as a command, or run from its folder.
+const me = basename(process.argv[1]) === 'pelote' ? 'pelote' : 'node pelote.mjs';
+
+const usage = `Usage: ${me} <command>
+
+  connect [--yes] [--show-questions]   Listen to Claude Code and Codex. Shows the change and asks first.
+  waiting                              What needs you now.
+    --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait.
+    --short                            One line for a status bar. Empty only when nothing waits
+                                       and every connected tool was heard.
+    --json                             For a script.
+  disconnect                           Put the settings back as they were, in every connected folder.`;
+
+function ago(at) {
+  const minutes = Math.floor((Date.now() - Date.parse(at)) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  return minutes < 2880 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
+}
+
+// Project names and questions come from elsewhere: never let them drive the terminal.
+const plain = text => text.replace(/[\p{Cc}\p{Cf}]/gu, ' ');
+
+function view() {
+  try { return screen(readWaits()); } catch (error) {
+    return `Pelote cannot read its notes in ${peloteHome()} (${error.code ?? error.message}), so it does not know what is waiting.`;
+  }
+}
+
+function screen(rows) {
+  if (!isConnected()) return `Pelote is not connected yet. Run: ${me} connect`;
+  const color = process.stdout.isTTY && !process.env.NO_COLOR;
+  const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
+  const width = Math.max(0, ...rows.map(r => plain(r.project).length));
+  const lines = [];
+  for (const [title, code, keep] of [
+    ['Needs your answer', '1;35', r => !r.quiet && r.kind !== 'approval'],
+    ['Needs an approval', '1;33', r => !r.quiet && r.kind === 'approval'],
+    ['No news', '1;90', r => r.quiet]
+  ]) {
+    const group = rows.filter(keep);
+    if (!group.length) continue;
+    lines.push(paint(code, title));
+    for (const r of group) lines.push(`  ${paint('1', plain(r.project).padEnd(width))}  ${plain(describe(r))}  ${paint('90', ago(r.at))}`);
+    lines.push('');
+  }
+  if (!rows.length) {
+    const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
+    lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
+  }
+  for (const line of silentClients({ paths: true })) lines.push(paint('90', line));
+  return lines.join('\n').trimEnd();
+}
+
+async function connect(options) {
+  const [stranger] = strangers();
+  if (stranger) {
+    console.log(`This file was not written by Pelote, so it is left alone:\n  ${stranger}\nMove it, or choose another folder with PELOTE_HOME.`);
+    return 1;
+  }
+  const steps = planAll(options);
+  for (const step of steps) {
+    if (step.state === 'missing') console.log(`${step.name}: no \`${step.id}\` command on your PATH.`);
+    if (step.state === 'already') console.log(`${step.name}: already connected.`);
+    if (step.state === 'refused') console.log(`${step.name}: not connected, ${step.why}.\n  ${step.file}`);
+    if (step.state === 'add') console.log(`${step.name}: will add ${eventsOf(step.id).length} hooks to ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
+      (step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : ''));
+  }
+  const todo = steps.filter(step => step.state === 'add');
+  const quiet = steps.filter(step => step.mute);
+  const already = steps.some(step => step.state === 'already');
+  if (!todo.length && !quiet.length && !already) {
+    if (steps.every(step => step.state === 'missing')) console.log('\nPelote listens to Claude Code and Codex for now. If you have one of them, ' +
+      'make its command work in this terminal and run connect again. For other tools, see "Write your own snapshot" in mcp/README.md.');
+    return 1;
+  }
+  if (todo.length || quiet.length) {
+    for (const step of [...quiet, ...todo.filter(step => step.switched)]) console.log(options.showQuestions ? `\n${step.name}: Pelote will now keep the text of its questions.`
+      : `\n${step.name}: until now Pelote kept the text of its questions. It will stop, unless you add --show-questions.`);
+    if (todo.length) console.log(`\nEach hook runs ${peloteHome()}/hook.sh, which notes the tool, the project folder name, the time and the kind of wait.` +
+      `\n${options.showQuestions ? 'It also keeps the text of a question until you answer it.' : 'It keeps no question, command or conversation.'} A question written as plain text is not detected.` +
+      '\nPelote sends nothing itself. If you added its MCP server to an agent, that agent and its model provider will see these lines, from every connected settings folder.' +
+      `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${me} disconnect" puts them back. Do not share that folder.\n`);
+    if (!options.yes) {
+      if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal, or add --yes.'); return 1; }
+      const prompt = createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
+      prompt.close();
+      if (!/^y(es)?$/i.test(answer.trim())) { console.log('Nothing was changed.'); return 1; }
+    }
+  }
+  let failed = 0;
+  // A text that could not be erased is said, and the next run tries again.
+  const erased = (step, gone) => {
+    if (gone) return;
+    failed++;
+    console.log(`${step.name}: some question texts could not be erased from ${peloteHome()}. Correct its rights, then run connect again.`);
+  };
+  for (const step of quiet) try {
+    const gone = mute(step);
+    console.log(`${step.name}: the text of its questions is no longer kept.`);
+    erased(step, gone);
+  } catch { erased(step, false); }
+  if (!options.showQuestions) for (const step of steps.filter(step => step.state === 'already')) erased(step, dropTexts(peloteHome(), step.id, step.folder));
+  if (!todo.length && !already) return 1;
+  try { installReceiver(); } catch (error) {
+    console.log(`Nothing was connected: Pelote cannot write in ${peloteHome()} (${error.code ?? error.message}).`);
+    return 1;
+  }
+  const done = [];
+  for (const step of todo) {
+    try { const gone = apply(step, options); done.push(step.id); console.log(`${step.name}: connected.`); erased(step, gone); } catch (error) {
+      failed++;
+      console.log(`${step.name}: not connected, ${['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'this file cannot be written' : error.message}. Run connect again.\n  ${step.file}`);
+    }
+  }
+  if (!done.length && !already) { tidy(); return 1; }
+  if (done.includes('codex')) {
+    console.log('\nOne step is yours: the next time you open Codex, it asks you to review the new hooks. Until you trust them, Codex reports nothing.');
+  }
+  console.log('\nSessions already open may need a restart. See what needs you, from any folder:' +
+    `\n  ${me === 'pelote' ? me : `node ${quote(import.meta.filename)}`} waiting` +
+    '\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
+  return failed ? 1 : 0;
+}
+
+const [command, ...rest] = process.argv.slice(2);
+const allowed = { connect: ['--yes', '--show-questions'], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [] }[command];
+if (['--help', '-h', 'help'].includes(command)) console.log(usage);
+else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
+  rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
+  console.error(usage);
+  process.exitCode = 2;
+} else if (process.platform === 'win32') {
+  console.error('Only macOS and Linux are supported for now.');
+  process.exitCode = 1;
+} else if (command === 'connect') {
+  process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions') });
+} else if (command === 'disconnect') {
+  const results = disconnect();
+  if (!results.length) console.log('Pelote was not connected.');
+  for (const { name, file, state, copy, left } of results) console.log(`${name}: ` + {
+    restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: 'Pelote removed, everything else kept',
+    lost: 'file not found. If it moved, run disconnect with its new folder. If you deleted it, delete ' + peloteHome() + ' too',
+    changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
+    linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
+    locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, then run disconnect again',
+    damaged: 'this note of Pelote cannot be read, so it was left there. It may hold your settings from before connect',
+    failed: 'nothing was changed, because this file is not plain JSON. Look for a comment, a repeated key, a number of more than 15 digits or a missing end, then run disconnect again'
+  }[state] + `.\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` : '') +
+    (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
+  console.log('\nIf you added the Pelote MCP server to a client, remove it there too: see "Taking it out" in mcp/README.md.');
+  if (results.some(r => r.left || ['failed', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
+} else if (rest.includes('--json')) {
+  try {
+    console.log(JSON.stringify(liveSource()));
+    for (const line of silentClients()) console.error(line);
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
+} else if (rest.includes('--short')) {
+  // A status bar shows standard output only: an empty line would look calm.
+  let line = 'Pelote: cannot read';
+  try { line = shortLine(); } catch { process.exitCode = 1; }
+  if (line) console.log(line);
+} else if (rest.includes('--watch')) {
+  const bell = rest.includes('--bell') && process.stdout.isTTY;
+  const title = text => process.stdout.write(`\x1b]0;${text}\x1b\\`);
+  let last, seen, count;
+  process.stdout.on('error', () => process.exit(0));  // The reader closed the pipe.
+  const draw = () => {
+    const now = view();
+    if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
+    last = now;
+    if (!bell) return;
+    let rows;
+    try { rows = readWaits(); } catch { return; }
+    const open = rows.filter(row => !row.quiet).length;
+    if (open !== count) title(open ? `(${open}) Pelote` : 'Pelote');
+    count = open;
+    const next = newCalls(rows, seen);
+    seen = next.seen;
+    if (next.calls) process.stdout.write('\x07');
+  };
+  if (bell) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { title(''); process.exit(0); });
+  draw();
+  setInterval(draw, 1000);
+} else console.log(view());

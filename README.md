@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://guillaumevele.github.io/pelote/"><b>Try the demo</b></a> · <a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4"><b>Watch the film</b></a> · <a href="#connect-your-own-agents"><b>Connect your agents</b></a></p>
 
-This repository has two things you can use today: an **interactive demo** that opens in your browser, and a **read-only MCP server** that tells your agents what is waiting and how much of each AI plan is left. The app I use every day reads my own live sessions and stays private.
+What you can use today: an **interactive demo** in your browser, with made-up projects; a **command in your terminal** that shows when Claude Code or Codex needs you; and a **read-only MCP server** that tells your agents the same, and how much of each AI plan is left. The phone app on these pictures is the one I use every day. It stays private, and the demo shows what it looks like.
 
 <br>
 
@@ -79,11 +79,47 @@ To keep a copy, clone the repository and open `docs/index.html`.
 
 ## Connect your own agents
 
-The [`mcp`](mcp/README.md) folder is a small server that runs on your machine. It can only read: it never starts work and never approves anything. You need Node.js 20.19 or later.
+You need Node.js 20.19 or later, on macOS or Linux. Nothing else to install.
 
 ```sh
 git clone https://github.com/guillaumevele/pelote.git
 cd pelote/mcp
+node pelote.mjs connect
+```
+
+`connect` finds Claude Code (2.1.335 or later) and Codex (0.180.0 or later), shows what it will add to their settings, and waits for your yes. Then:
+
+1. Restart the sessions that were already open.
+2. In Codex, trust the new hooks when it asks, or type `/hooks`.
+3. To see your first wait, tell Claude Code: "Ask me a question before you continue."
+
+From then on they say by themselves when they need you:
+
+```sh
+node pelote.mjs waiting   # add --watch to keep it open, and --bell to hear new ones
+```
+
+```
+Needs your answer
+  website  Answer a question in Claude Code.  4 min ago
+
+Needs an approval
+  podcast  Approve or refuse an action in Claude Code. If you did, it may still be running.  just now
+```
+
+A question and an approval are kept apart: one needs your judgment, the other a click. A question goes away when you answer. An approval stays until the command ends, because neither tool says when you approve. To see the question itself, connect with `--show-questions`. `node pelote.mjs disconnect` puts your settings back. It does not remove the MCP server below: [see how](mcp/README.md#taking-it-out).
+
+For a command that works from any folder, run `npm install -g .` here once: then it is `pelote waiting`. It also gives [one short line for tmux or the status line of Claude Code](mcp/README.md#from-any-folder).
+
+Pelote notes the tool, the folder name, the time and the kind of wait on your computer, and sends nothing itself. If you add the MCP server below to an agent, that agent and its model provider will see these lines.
+
+An empty list means that nothing was reported, not that every agent is done. Pelote says when it last heard each tool. It does not see a question an agent writes as plain text or a cloud session, and it does not listen to Gemini, Grok or Mistral Vibe yet. Those three can still ask Pelote through MCP. If you only use Claude Code, its own `claude agents` view may be enough. [How it works, and its limits](mcp/README.md#connect-claude-code-and-codex).
+
+### Ask from any agent
+
+This part is optional. The same folder holds a small MCP server. It can only read: it never starts work and never approves anything.
+
+```sh
 npm ci --ignore-scripts
 node check.mjs
 ```
@@ -115,7 +151,7 @@ It adapts to your setup. A client you don't have is `missing`, one that can't an
 
 ### Which project is waiting for me?
 
-With the sample data, ask: "Which project is waiting for my decision, and what should I look at?" Then feed it your own projects:
+Ask: "Which project is waiting for my decision, and what should I look at?" Once Claude Code or Codex is connected, the answer comes from your own sessions, on this computer. Before that, it comes from the sample data. The view on a phone is still a demo. Two other sources, used in place of your sessions:
 
 - **From GitHub issues.** One command turns the issues of a repository into a snapshot. Label an issue `needs-decision` and your agent will find it. [See how](mcp/README.md#import-github-issues).
 - **From your own tools.** A snapshot is a plain JSON file, described in [Write your own snapshot](mcp/README.md#write-your-own-snapshot). Any script can produce one.
@@ -127,7 +163,7 @@ The [guide for agents](AGENTS.md) covers the reading rules and how to add a sour
 | In this repository | Not in this repository |
 | --- | --- |
 | The interactive demo, the icons and the film, in `docs` | The private app I use every day, which reads my live sessions |
-| The MCP server, its sample data and its tests, in `mcp` | Any real project, message or account |
+| The connection to Claude Code and Codex, the MCP server, its sample data and its tests, in `mcp` | Any real project, message or account |
 
 ## License
 

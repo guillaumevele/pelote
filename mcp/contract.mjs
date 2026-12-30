@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { parseJSON } from './json.mjs';
+
+export { parseJSON };
 
 export const limit = 2_000_000;
 export const id = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -37,39 +40,25 @@ const snapshot = z.strictObject({
   }))
 });
 
-function unique(rows, key) {
-  const values = rows.map(row => row[key].trim().normalize().toLowerCase());
-  if (new Set(values).size !== values.length) throw new Error();
-}
+export const repositoryId = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export function parseJSON(raw) {
-  // JSON.parse overwrites repeated keys. Every separator outside a string
-  // must match a kept property, including escaped keys.
-  let quoted = false;
-  let keys = 0;
-  for (let i = 0; i < raw.length; i++) {
-    if (quoted && raw[i] === '\\') i++;
-    else if (raw[i] === '"') quoted = !quoted;
-    else if (!quoted && raw[i] === ':') keys++;
-  }
-  const parsed = JSON.parse(raw, (key, value) => {
-    if (value && typeof value === 'object' && !Array.isArray(value)) keys -= Object.keys(value).length;
-    return value;
-  });
-  if (keys !== 0) throw new Error();
-  return parsed;
+class Repeated extends Error {}
+
+function unique(rows, key, where) {
+  const values = rows.map(row => row[key].trim().normalize().toLowerCase());
+  if (new Set(values).size !== values.length) throw new Repeated(`${where}: two rows have the same ${key}`);
 }
 
 function validate(value) {
   const raw = typeof value === 'string';
   if (Buffer.byteLength(raw ? value : JSON.stringify(value)) > limit) throw new Error();
   const data = snapshot.parse(raw ? parseJSON(value) : value);
-  unique(data.projects, 'id');
+  unique(data.projects, 'id', 'projects');
   let total = 0;
-  for (const project of data.projects) {
-    unique(project.usage, 'provider');
-    unique(project.agents, 'name');
-    unique(project.machines, 'name');
+  for (const [i, project] of data.projects.entries()) {
+    unique(project.usage, 'provider', `projects.${i}.usage`);
+    unique(project.agents, 'name', `projects.${i}.agents`);
+    unique(project.machines, 'name', `projects.${i}.machines`);
     for (const row of project.usage) total += row.input + row.output;
   }
   if (!Number.isSafeInteger(total)) throw new Error();
@@ -82,7 +71,7 @@ export function decodeSnapshot(value) {
   } catch (error) {
     // Name the field, never its value.
     const issue = error.issues?.[0];
-    throw new Error('Invalid snapshot.' + (issue ? ` ${issue.path.join('.') || 'root'}: ${issue.message}` : ''));
+    throw new Error('Invalid snapshot.' + (error instanceof Repeated ? ' ' + error.message : issue ? ` ${issue.path.join('.') || 'root'}: ${issue.message}` : ''));
   }
 }
 

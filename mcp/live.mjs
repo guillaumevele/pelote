@@ -1,0 +1,227 @@
+// Turns the open waits of this computer into a pelote.v1 snapshot. Only reads.
+import { execFileSync } from 'node:child_process';
+import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+export const peloteHome = () => resolve(process.env.PELOTE_HOME || join(homedir(), '.pelote'));
+export const clientNames = { claude: 'Claude Code', codex: 'Codex' };
+const hour = 3_600_000;
+
+// Said when an empty list would be mistaken for "nothing is waiting".
+export class NotConnected extends Error {
+  constructor() { super('Pelote is not connected yet. The user can run: node pelote.mjs connect'); }
+}
+
+function list(dir) {
+  try { return readdirSync(dir); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+}
+
+// One record for each settings folder that connect changed. Without any, nothing is connected.
+function records(home) {
+  return list(home).flatMap(name => {
+    const [, id, folder] = name.match(/^settings-(claude|codex)-([0-9a-f]{12})\.json$/) ?? [];
+    if (!id) return [];
+    try {
+      const row = JSON.parse(readFileSync(join(home, name), 'utf8'));
+      if (typeof row.file === 'string') return [{ ...row, id, folder, name }];
+    } catch { /* damaged, or not readable */ }
+    return existsSync(join(home, name)) ? [{ id, folder, name, damaged: true }] : [];
+  });
+}
+
+export const connections = (home = peloteHome()) => records(home).filter(row => !row.damaged);
+export const damaged = (home = peloteHome()) => records(home).filter(row => row.damaged);
+// After disconnect, a damaged record may stay on disk without its receiver: it no longer counts.
+const counted = home => records(home).filter(row => !row.damaged || existsSync(join(home, 'hook.sh')));
+
+export const isConnected = (home = peloteHome()) => counted(home).length > 0;
+
+// Looks in the raw text, where an editor may have written the quote as \u0027.
+export const mentions = text => /hook\.sh(?:'|\\u0027) (claude|codex) (open|close)/.test(text);
+export const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
+
+// The hooks that report to this Pelote folder, for these settings. Those of another one do not count.
+export function countHooks(data, home, id, folder) {
+  const start = `/bin/sh ${quote(join(home, 'hook.sh'))} ${id} `;
+  return Object.values(data?.hooks ?? {}).flat().flatMap(group => group?.hooks ?? [])
+    .filter(hook => typeof hook?.command === 'string' && hook.command.includes(start) && hook.command.includes(` ${folder}`)).length;
+}
+
+function deaf(home, { id, folder, file, hooks, damaged }, paths) {
+  const name = clientNames[id];
+  const place = paths ? ` in ${home}` : '';  // An agent does not need the address.
+  if (damaged) return `Pelote cannot read its note about ${name}${place}, so it does not know what is waiting there. Run connect again.`;
+  let text, data;
+  try { text = readFileSync(file, 'utf8'); data = JSON.parse(text); } catch {
+    return `The settings of ${name} cannot be read, so its silence proves nothing.`;
+  }
+  let found = 0;
+  try { found = countHooks(data, home, id, folder); } catch { /* hooks of a shape nobody knows */ }
+  if (!found) return mentions(text) ? `${name} now reports to another Pelote folder${paths ? ` than ${home}` : ''}, so its silence here proves nothing.`
+    : `${name} no longer has the Pelote hooks in its settings. Run connect again.`;
+  if (found < hooks) return `Some Pelote hooks are missing from the settings of ${name}, so its silence proves nothing. Run connect again.`;
+  if (data?.disableAllHooks === true) return `Hooks are turned off in the settings of ${name} (disableAllHooks), so it reports nothing.`;
+  try {
+    accessSync(join(home, 'waits'), constants.W_OK | constants.X_OK);
+    for (const part of ['hook.sh', 'receive.mjs']) accessSync(join(home, part), constants.R_OK);
+  } catch { return `Pelote cannot note anything${place}. Run connect again.`; }
+  try {
+    const node = readFileSync(join(home, 'hook.sh'), 'utf8').match(/^node='(.*)'$/m)?.[1].replaceAll("'\\''", "'");
+    if (node) accessSync(node, constants.X_OK);
+  } catch { return `The Node.js that Pelote used is gone, so ${name} may not be heard. Run connect again.`; }
+  if (existsSync(join(home, `heard-${id}-${folder}`))) return;
+  return id === 'codex' ? 'Codex has not reported yet. Open it and trust the Pelote hooks when it asks, or type /hooks.'
+    : 'Claude Code has not reported yet. Sessions opened before connect may need a restart.';
+}
+
+// The last event of each client that was heard: what an empty list rests on.
+// With several settings folders, the one that has been silent the longest.
+export function lastHeard(home = peloteHome()) {
+  const last = new Map();
+  for (const { id, folder } of connections(home)) {
+    try {
+      const at = statSync(join(home, `heard-${id}-${folder}`)).mtimeMs;
+      last.set(clientNames[id], Math.min(at, last.get(clientNames[id]) ?? at));
+    } catch { /* never heard */ }
+  }
+  return [...last].sort().map(([name, at]) => ({ name, at: new Date(at).toISOString() }));
+}
+
+export const silentNames = (home = peloteHome()) =>
+  [...new Set(counted(home).filter(row => deaf(home, row)).map(({ id }) => clientNames[id]))].sort();
+
+// Connected settings that Pelote cannot hear: their silence proves nothing.
+export function silentClients({ home = peloteHome(), paths = false } = {}) {
+  const all = counted(home);
+  const lines = all.flatMap(row => {
+    const why = deaf(home, row, paths);
+    if (!why) return [];
+    const several = all.filter(({ id }) => id === row.id).length > 1;
+    return [why + (several ? paths ? ` Settings: ${row.file ?? row.name}` : ' This is about one of its settings folders.' : '')];
+  });
+  return [...new Set(lines)];
+}
+
+// The processes that still exist, or nothing when ps does not work: a sandbox may forbid it.
+function running(pids, ps) {
+  if (!pids.length) return new Map();
+  let out;
+  try {
+    out = execFileSync(ps, ['-o', 'pid=,lstart=,comm=', '-p', [...pids, process.pid].join(',')],
+      { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch (error) { out = error.stdout ?? ''; }
+  const rows = new Map(out.trim().split('\n').filter(Boolean).map(line => {
+    const [pid, ...rest] = line.trim().split(/\s+/);
+    return [+pid, { started: rest.slice(0, 5).join(' '), name: rest.slice(5).join(' ').toLowerCase() }];
+  }));
+  return rows.has(process.pid) ? rows : undefined;
+}
+
+function exists(pid) {
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+}
+
+export function readWaits(home = peloteHome(), ps = '/bin/ps') {
+  const from = new Map(connections(home).map(row => [row.id + row.folder, row]));
+  const rows = list(join(home, 'waits')).filter(name => name.endsWith('.json')).flatMap(name => {
+    try {
+      const row = JSON.parse(readFileSync(join(home, 'waits', name), 'utf8'));
+      const settings = from.get(row.client + row.folder);
+      if (!settings) return [];  // Disconnected.
+      if (settings.texts !== true) delete row.text;
+      return clientNames[row.client] && row.project && Number.isFinite(Date.parse(row.at)) ? [{ ...row, key: name + row.at }] : [];
+    } catch { return []; }  // Answered between the two reads.
+  });
+  const found = running([...new Set(rows.map(row => row.pid).filter(Number.isInteger))], ps);
+  // Linux works out the start time from a clock that may be corrected: then the name decides.
+  const alive = ({ pid, started, client }) => found
+    ? found.get(pid)?.started === started || found.get(pid)?.name.includes(client) === true : exists(pid);
+  return rows.map(row => ({
+    ...row, name: clientNames[row.client],
+    // Without a client to look at, an hour of silence is not proof of waiting.
+    quiet: row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour)
+  })).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export function describe({ kind, name, text, quiet }) {
+  if (quiet) return `Check ${name}: it stopped, or went silent, before an answer was seen.`;
+  if (kind === 'question') return text ? `Answer in ${name}: ${text}` : `Answer a question in ${name}.`;
+  if (kind === 'form') return `Fill in a form in ${name}.`;
+  if (kind === 'plan') return `Review a plan in ${name}.`;
+  // Codex may let its own reviewer decide, and does not say so.
+  return `Approve or refuse an action in ${name}. If you did, ${name === clientNames.codex ? 'or if Codex reviews it for you, it may still be listed' : 'it may still be running'}.`;
+}
+
+const answers = row => row.kind !== 'approval';
+
+// One line for a status bar. Without any project name, and never empty when Pelote cannot be sure.
+export function shortLine(home = peloteHome()) {
+  if (!isConnected(home)) return 'Pelote: not connected';
+  const rows = readWaits(home);
+  const asks = rows.filter(row => !row.quiet);
+  const count = (n, one, more) => n ? [`${n} ${n > 1 ? more : one}`] : [];
+  return [
+    ...count(asks.filter(answers).length, 'answer', 'answers'),
+    ...count(asks.filter(row => !answers(row)).length, 'approval', 'approvals'),
+    ...count(rows.length - asks.length, 'to check', 'to check'),
+    ...silentNames(home).map(name => name + ' not heard')
+  ].join(', ');
+}
+
+// Which waits deserve a sound: new, seen on two looks in a row, and surely for a person.
+// An approval of Codex may be handled by its own reviewer, so it stays silent.
+export function newCalls(rows, before) {
+  const seen = new Map();
+  let calls = 0;
+  for (const { key, quiet, kind, client } of rows) {
+    if (quiet || kind === 'approval' && client === 'codex') continue;
+    const looks = before ? (before.get(key) ?? 0) + 1 : 3;
+    if (looks === 2) calls++;
+    seen.set(key, looks);
+  }
+  return { calls, seen };
+}
+
+// Every open wait of a project, so that no approval hides behind a question.
+function summary(rows) {
+  const counts = new Map();
+  for (const line of rows.map(describe)) counts.set(line, (counts.get(line) ?? 0) + 1);
+  const lines = [...counts].map(([line, n]) => n > 1 ? `${line} (${n} times)` : line);
+  const more = [...counts.values()].slice(5).reduce((sum, n) => sum + n, 0);
+  return lines.slice(0, 5).join(' ') + (more ? ` And ${more} more.` : '');
+}
+
+const slug = name => name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+
+export function liveSnapshot(home = peloteHome()) {
+  const groups = new Map();
+  for (const row of readWaits(home)) groups.set(row.place, [...groups.get(row.place) ?? [], row]);
+  const projects = [...groups].map(([place, rows]) => {
+    const asks = rows.filter(row => !row.quiet);
+    const answer = asks.find(row => row.kind !== 'approval');
+    const first = answer ?? asks[0] ?? rows[0];
+    const open = [...asks.filter(row => row.kind !== 'approval'), ...asks.filter(row => row.kind === 'approval')];
+    const seen = {};
+    return {
+      // Always with the folder: a name alone could pass to another project of the same name.
+      id: slug(first.project) + '-' + place,
+      name: first.project,
+      status: answer ? 'decision' : asks.length ? 'active' : 'idle',
+      phase: `${first.quiet ? 'No news since' : 'Waiting since'} ${first.at}`,
+      next: summary(open.length ? open : [first]),
+      agents: rows.map(row => {
+        seen[row.name] = (seen[row.name] ?? 0) + 1;
+        return { name: row.name + (seen[row.name] > 1 ? ' ' + seen[row.name] : ''),
+          status: row.quiet ? 'idle' : 'waiting', task: `${describe(row)} Since ${row.at}.` };
+      }),
+      tasks: [], usage: [], machines: []
+    };
+  });
+  return { schema: 'pelote.v1', source: 'local', at: new Date().toISOString(), projects };
+}
+
+export function liveSource() {
+  if (!isConnected()) throw new NotConnected();
+  return liveSnapshot();
+}

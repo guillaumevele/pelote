@@ -1,0 +1,750 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { createPeloteServer } from './server.mjs';
+import { world } from './world.fixture.mjs';
+import { decodeSnapshot } from './contract.mjs';
+import { newCalls, readWaits } from './live.mjs';
+
+const secret = 'EXEMPLE_CONFIDENTIEL_FICTIF';
+
+async function projects(w, t, filters = {}) {
+  const [near, far] = InMemoryTransport.createLinkedPair();
+  const server = createPeloteServer({ load: w.live });
+  const client = new Client({ name: 'test-live', version: '1.0.0' });
+  await server.connect(far);
+  await client.connect(near);
+  const result = await client.callTool({ name: 'pelote_list_projects', arguments: filters });
+  await client.close();
+  assert.ok(!result.isError);
+  assert.equal(result.structuredContent.source, 'local');
+  return result.structuredContent.projects;
+}
+
+const question = { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: secret + ' ?', header: 'H', options: [] }] } };
+const command = { tool_name: 'Bash', tool_input: { command: 'echo ' + secret, description: 'why' } };
+
+test('a question from Claude Code becomes a decision, then leaves once answered', async t => {
+  const w = world(t);
+  assert.equal(w.run('connect', '--yes').status, 0);
+  assert.deepEqual(await projects(w, t), []);
+  w.fire('claude', 'PermissionRequest', question);
+  const [row] = await projects(w, t, { status: 'decision' });
+  assert.equal(row.name, 'Atlas');
+  assert.match(row.next, /Claude Code/);
+  // The answered call carries the answers: its input is no longer the one of the request.
+  w.fire('claude', 'PostToolUse', { ...question, tool_input: { ...question.tool_input, answers: { a: 'b' } } });
+  assert.deepEqual(await projects(w, t), []);
+});
+
+test('an approval is not a decision, and no command or question is stored', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('codex', 'PermissionRequest', command);
+  w.fire('claude', 'PermissionRequest', question);
+  const data = w.live();
+  decodeSnapshot(data);
+  assert.equal(data.projects.length, 1);
+  assert.equal(data.projects[0].agents.length, 2);
+  for (const name of readdirSync(join(w.state, 'waits'))) {
+    const file = join(w.state, 'waits', name);
+    assert.ok(!readFileSync(file, 'utf8').includes(secret));
+    assert.ok(!readFileSync(file, 'utf8').includes(w.root));
+    assert.equal(lstatSync(file).mode & 0o077, 0);
+  }
+  w.fire('claude', 'Stop');
+  const [row] = await projects(w, t);
+  assert.equal(row.status, 'active');
+  assert.match(row.next, /Approve or refuse/);
+  // Codex adds a reason to the request that the finished call does not have.
+  w.fire('codex', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: command.tool_input.command } });
+  assert.deepEqual(await projects(w, t), []);
+});
+
+test('a question from Codex is a tool call of its own', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const ask = { tool_name: 'request_user_input', tool_input: { questions: [{ id: 'q', question: secret }] } };
+  w.fire('codex', 'PreToolUse', command);
+  assert.deepEqual(await projects(w, t), []);
+  w.fire('codex', 'PreToolUse', ask);
+  const [row] = await projects(w, t, { status: 'decision' });
+  assert.equal(row.next, 'Answer a question in Codex.');
+  w.fire('codex', 'PostToolUse', ask);
+  assert.deepEqual(await projects(w, t), []);
+});
+
+test('the server without options moves from the sample to your agents once connected', async t => {
+  const w = world(t);
+  const client = new Client({ name: 'test-live', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath,
+    args: [join(import.meta.dirname, 'server.mjs')], env: w.env }));
+  const source = async () => (await client.callTool({ name: 'pelote_list_projects', arguments: {} })).structuredContent.source;
+  try {
+    assert.equal(await source(), 'demo');
+    w.run('connect', '--yes');
+    assert.equal(await source(), 'local');
+    w.run('disconnect');
+    assert.equal(await source(), 'demo');
+  } finally { await client.close(); }
+});
+
+test('the text of a question is shown only when asked for', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('codex', 'PermissionRequest', { ...command, session_id: 's2' });
+  assert.match(w.live().projects[0].next, new RegExp(secret));
+  assert.ok(!JSON.stringify(w.live()).includes('echo'));
+});
+
+test('another call, session or agent does not close a wait; refusals and endings do', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const open = () => w.live().projects.flatMap(p => p.agents).length;
+  w.fire('claude', 'PermissionRequest', command);
+  w.fire('claude', 'PostToolUse', { tool_name: 'Read', tool_input: { file_path: 'a' } });
+  w.fire('claude', 'Stop', { session_id: 'other' });
+  assert.equal(open(), 1);
+  w.fire('claude', 'PermissionRequest', { ...command, agent_id: 'helper' });
+  assert.equal(open(), 2);
+  // A refusal has no event of its own: the end of the batch closes it.
+  w.fire('claude', 'PostToolBatch');
+  assert.equal(open(), 1);
+  w.fire('claude', 'Stop');
+  assert.equal(open(), 1);
+  w.fire('claude', 'SubagentStop', { agent_id: 'helper' });
+  assert.equal(open(), 0);
+  for (const event of ['Interrupt', 'UserPromptSubmit', 'SessionEnd']) {
+    w.fire('claude', 'PermissionRequest', command);
+    w.fire('codex', 'PermissionRequest', command);
+    assert.equal(open(), 2);
+    w.fire('claude', event);
+    w.fire('codex', event);
+    assert.equal(open(), 0, event);
+  }
+});
+
+test('a slow computer never delays the client, and events keep their order', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const hook = join(w.state, 'hook.sh');
+  const slow = join(w.root, 'slow-node');
+  writeFileSync(slow, `#!/bin/sh\nsleep 1\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
+  writeFileSync(hook, readFileSync(hook, 'utf8').replace(/^node=.*$/m, `node='${slow.replaceAll("'", "'\\''")}'`));
+  const open = () => w.live().projects.flatMap(p => p.agents).length;
+  const start = Date.now();
+  w.fire('codex', 'PermissionRequest', command, false);
+  assert.ok(Date.now() - start < 1000, 'the hook waited for the receiver');
+  // Answered before the request was even written down.
+  w.fire('codex', 'PostToolUse', command, false);
+  w.settle();
+  assert.equal(open(), 0);
+  // The end of a turn, then a new request: the late end must not hide it.
+  w.fire('codex', 'PermissionRequest', command);
+  w.fire('codex', 'Stop', {}, false);
+  w.fire('codex', 'PermissionRequest', command, false);
+  w.settle();
+  assert.equal(open(), 1);
+});
+
+test('a wait never closed says "no news", a live client keeps it waiting for as long as it takes', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', question);
+  const file = join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]);
+  const wait = JSON.parse(readFileSync(file, 'utf8'));
+  const status = change => {
+    writeFileSync(file, JSON.stringify({ ...wait, ...change }));
+    return w.live().projects[0]?.status;
+  };
+  const old = new Date(Date.now() - 5 * 3_600_000).toISOString();
+  const started = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(process.pid)],
+    { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' } }).trim().replace(/\s+/g, ' ');
+  assert.equal(status({ pid: null }), 'decision');
+  assert.equal(status({ pid: null, at: old }), 'idle');
+  assert.match(w.live().projects[0].phase, /No news since/);
+  assert.equal(status({ pid: process.pid, started, at: old }), 'decision');
+  // The same number given to another process is not the same client.
+  assert.equal(status({ pid: process.pid, started: 'other' }), 'idle');
+  writeFileSync(file, '{');
+  assert.deepEqual(w.live().projects, []);
+});
+
+test('two folders with the same name stay two projects', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const other = join(w.root, 'elsewhere', 'Atlas');
+  mkdirSync(other, { recursive: true });
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('claude', 'PermissionRequest', { ...question, cwd: other, session_id: 's2' });
+  const { projects } = decodeSnapshot(w.live());
+  assert.deepEqual(projects.map(p => p.name), ['Atlas', 'Atlas']);
+});
+
+test('the terminal view separates answers from approvals and says who was never heard', t => {
+  const w = world(t);
+  assert.match(w.run('waiting').stdout, /pelote\.mjs connect/);
+  w.run('connect', '--yes');
+  assert.match(w.run('waiting').stdout, /Codex[^\n]*\/hooks/);
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('codex', 'PermissionRequest', command);
+  const { stdout } = w.run('waiting');
+  assert.match(stdout, /Needs your answer[\s\S]*Atlas[\s\S]*Needs an approval[\s\S]*Codex/);
+  assert.ok(!stdout.includes('/hooks'));
+  assert.equal(decodeSnapshot(w.run('waiting', '--json').stdout.trim()).projects.length, 1);
+});
+
+test('an interrupted helper leaves no false request behind', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const status = () => w.live().projects[0]?.status;
+  for (const name of ['claude', 'codex']) {
+    w.fire(name, 'PermissionRequest', { ...command, agent_id: 'helper' });
+    assert.equal(status(), 'active');
+    // It may have been stopped with the turn, or still be asking in the background: do not claim either.
+    w.fire(name, 'Interrupt');
+    assert.equal(status(), 'idle');
+    assert.match(w.live().projects[0].next, /^Check /);
+    w.fire(name, 'SessionEnd');
+    assert.equal(status(), undefined);
+  }
+  w.fire('claude', 'PermissionRequest', { ...command, agent_id: 'helper' });
+  w.fire('claude', 'Stop', { background_tasks: [{ id: '1', type: 'subagent', status: 'running' }] });
+  assert.equal(status(), 'active');
+  w.fire('claude', 'Stop', { background_tasks: [{ id: '2', type: 'shell', status: 'running' }] });
+  assert.equal(status(), undefined);
+});
+
+test('two reads of the same file are two waits', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const open = () => w.live().projects.flatMap(p => p.agents).length;
+  const part = offset => ({ tool_name: 'Read', tool_input: { file_path: '/o/f', offset } });
+  w.fire('claude', 'PermissionRequest', part(1));
+  w.fire('claude', 'PermissionRequest', part(900));
+  assert.equal(open(), 2);
+  w.fire('claude', 'PostToolUse', part(1));
+  assert.equal(open(), 1);
+});
+
+test('a form of an MCP server and a prompt without its own event are seen too', async t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'Elicitation', { mcp_server_name: 'shop', mode: 'url', message: secret, url: 'https://example.com/' + secret });
+  const [row] = await projects(w, t, { status: 'decision' });
+  assert.equal(row?.next, 'Fill in a form in Claude Code.');
+  assert.ok(!readdirSync(join(w.state, 'waits')).some(name => readFileSync(join(w.state, 'waits', name), 'utf8').includes(secret)));
+  w.fire('claude', 'ElicitationResult', { mcp_server_name: 'shop', action: 'accept' });
+  assert.deepEqual(await projects(w, t), []);
+
+  const notice = { notification_type: 'permission_prompt', message: secret };
+  w.fire('claude', 'Notification', { notification_type: 'idle_prompt' });
+  assert.deepEqual(await projects(w, t), []);
+  w.fire('claude', 'Notification', notice);
+  assert.equal((await projects(w, t))[0].status, 'active');
+  w.fire('claude', 'PostToolBatch');
+  assert.deepEqual(await projects(w, t), []);
+  // The same prompt already reported by its own event is not counted twice.
+  w.fire('claude', 'PermissionRequest', command);
+  w.fire('claude', 'Notification', notice);
+  assert.equal(w.live().projects[0].agents.length, 1);
+});
+
+test('the client that asks is recognized, and its end is noticed', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const waits = join(w.state, 'waits');
+  for (const name of ['claude', 'codex']) {
+    const hook = JSON.parse(readFileSync(w.file(name), 'utf8')).hooks.PermissionRequest[0].hooks[0].command;
+    // A program with the name of the client, which runs the hook itself and stays open.
+    const folder = join(w.root, name + '-program');
+    mkdirSync(folder);
+    symlinkSync('/bin/bash', join(folder, name));
+    const input = join(folder, 'event.json');
+    writeFileSync(input, JSON.stringify({ session_id: name, cwd: w.project, hook_event_name: 'PermissionRequest', ...command }));
+    const child = spawn(join(folder, name), ['-c', '/bin/sh -c "$HOOK" <"$INPUT"; echo done; read -r line'],
+      { env: { ...w.env, HOOK: hook, INPUT: input }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const ended = new Promise(done => child.on('exit', done));
+    await new Promise(done => child.stdout.once('data', done));
+    w.settle();
+    const wait = JSON.parse(readFileSync(join(waits, readdirSync(waits).find(file => file.startsWith(name)))));
+    const { status } = w.live().projects[0];
+    child.stdin.end();
+    await ended;
+    assert.equal(wait.pid, child.pid);
+    assert.equal(status, 'active');
+    assert.equal(w.live().projects[0].status, 'idle');
+  }
+});
+
+test('nobody is told "nothing" when Pelote cannot know', async t => {
+  const w = world(t);
+  const client = new Client({ name: 'test-live', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath,
+    args: [join(import.meta.dirname, 'server.mjs'), '--live'], env: w.env }));
+  const ask = () => client.callTool({ name: 'pelote_list_projects', arguments: {} });
+  try {
+    const before = await ask();
+    assert.ok(before.isError);
+    assert.match(before.content[0].text, /pelote\.mjs connect/);
+    const json = w.run('waiting', '--json');
+    assert.notEqual(json.status, 0);
+    assert.equal(json.stdout, '');
+    w.run('connect', '--yes');
+    const silent = await ask();
+    assert.deepEqual(silent.structuredContent.projects, []);
+    assert.match(silent.content.map(c => c.text).join('\n'), /Claude Code has not reported yet[\s\S]*Codex has not reported yet/);
+    assert.match(w.run('waiting', '--json').stderr, /has not reported yet/);
+    w.fire('claude', 'Stop');
+    w.fire('codex', 'Stop');
+    assert.equal((await ask()).content.length, 1);
+    assert.match(client.getInstructions(), /plain text/);
+    assert.match(client.getInstructions(), /pelote\.mjs connect/);
+  } finally { await client.close(); }
+  assert.match(w.run('waiting').stdout, /^Nothing reported\. Last heard: Claude Code just now, Codex just now\.$/m);
+});
+
+test('Pelote keeps listening after its own folder is moved', t => {
+  const w = world(t);
+  const copy = join(w.root, 'downloads');
+  mkdirSync(copy);
+  for (const name of readdirSync(import.meta.dirname)) {
+    if (/^[a-z-]+\.mjs$/.test(name)) cpSync(join(import.meta.dirname, name), join(copy, name));
+  }
+  execFileSync(process.execPath, [join(copy, 'pelote.mjs'), 'connect', '--yes'], { env: w.env });
+  renameSync(copy, copy + '-elsewhere');
+  w.fire('claude', 'PermissionRequest', question);
+  assert.equal(w.live().projects.length, 1);
+  w.run('disconnect');
+  assert.ok(!existsSync(w.state));
+});
+
+test('a network request stays until its whole batch ends, and is not hidden by an old wait', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const open = () => w.live().projects.flatMap(p => p.agents).filter(a => a.status === 'waiting').length;
+  const notice = { notification_type: 'permission_prompt' };
+  w.fire('claude', 'Notification', notice);
+  // The notification does not say which call it is about: another one may end first.
+  w.fire('claude', 'PostToolUse', command);
+  assert.equal(open(), 1);
+  w.fire('claude', 'PostToolBatch');
+  assert.equal(open(), 0);
+  w.fire('claude', 'PermissionRequest', { ...command, agent_id: 'helper' });
+  w.fire('claude', 'Interrupt');
+  assert.equal(open(), 0);
+  w.fire('claude', 'Notification', notice);
+  assert.equal(open(), 1);
+});
+
+test('two receivers never share a temporary file', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const waits = join(w.state, 'waits');
+  w.fire('claude', 'PermissionRequest', command);
+  const [name] = readdirSync(waits);
+  w.fire('claude', 'Stop');
+  // Another receiver is busy with the same wait.
+  mkdirSync(join(waits, name + '.new'));
+  w.fire('claude', 'PermissionRequest', command);
+  assert.equal(w.live().projects.length, 1);
+});
+
+test('a project lists every open wait, not only the first', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('codex', 'PermissionRequest', command);
+  const [row] = await projects(w, t);
+  assert.equal(row.status, 'decision');
+  assert.match(row.next, /Answer a question in Claude Code\.[\s\S]*Approve or refuse an action in Codex\./);
+});
+
+test('an old question never hides or removes the next one', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  const ask = text => ({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: text }] } });
+  const answered = text => ({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: text }], answers: { [text]: 'yes' } } });
+  w.fire('claude', 'PermissionRequest', ask('A?'));
+  w.fire('claude', 'PermissionRequest', ask('B?'));
+  w.fire('claude', 'PostToolUse', answered('A?'));
+  assert.match(w.live().projects[0].next, /B\?/);
+  w.fire('claude', 'PostToolUse', answered('B?'));
+  assert.deepEqual(w.live().projects, []);
+  // The same question asked again: the older event comes last and changes nothing.
+  const waits = join(w.state, 'waits');
+  w.fire('claude', 'PermissionRequest', ask('C?'));
+  const file = join(waits, readdirSync(waits)[0]);
+  const noted = readFileSync(file, 'utf8');
+  const [record] = readdirSync(w.state).filter(name => name.startsWith('settings-claude-'));
+  const input = JSON.stringify({ session_id: 's1', cwd: join(w.project, 'src'), hook_event_name: 'PermissionRequest', ...ask('C?') });
+  const marker = join(waits, 'claude-open.aaaaaa');
+  writeFileSync(marker, 's1');
+  utimesSync(marker, Date.now() / 1000 - 60, Date.now() / 1000 - 60);
+  const late = spawnSync(process.execPath, [join(w.state, 'receive.mjs'), w.state, 'claude', 'open', 'claude-open.aaaaaa', 'text', record.slice(16, 28), String(process.pid)], { env: w.env, input });
+  assert.equal(late.status, 0, String(late.stderr));
+  unlinkSync(marker);
+  assert.equal(readFileSync(file, 'utf8'), noted);
+});
+
+test('a hook that was killed does not slow the other sessions', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const waits = join(w.state, 'waits');
+  const stuck = join(waits, 'claude-open.aaaaaa');
+  writeFileSync(stuck, 'another-session');
+  w.fire('claude', 'PermissionRequest', question, false);
+  const ready = () => readdirSync(waits).some(name => name.endsWith('.json'));
+  while (!ready()) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  const start = Date.now();
+  w.fire('claude', 'PostToolUse', question, false);
+  while (ready()) {
+    assert.ok(Date.now() - start < 8000, 'the end of the wait was held back');
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  }
+  // Its own session forgets it after a while.
+  const old = new Date(Date.now() - 60_000);
+  writeFileSync(stuck, 's1');
+  utimesSync(stuck, old, old);
+  w.fire('claude', 'PermissionRequest', question, false);
+  while (!ready()) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  w.fire('claude', 'PostToolUse', question);
+  assert.ok(!existsSync(stuck));
+  assert.deepEqual(w.live().projects, []);
+});
+
+test('a connection that stopped halfway is not a connection', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  for (const name of readdirSync(w.state)) if (name.startsWith('settings-')) renameSync(join(w.state, name), join(w.root, name));
+  assert.match(w.run('waiting').stdout, /not connected yet/);
+});
+
+test('an identifier never passes from one project to another', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const other = join(w.root, 'elsewhere', 'Atlas');
+  mkdirSync(join(other, '.git'), { recursive: true });
+  w.fire('claude', 'PermissionRequest', question);
+  const [{ id }] = await projects(w, t);
+  w.fire('claude', 'PermissionRequest', { ...question, cwd: other, session_id: 's2' });
+  assert.ok((await projects(w, t)).some(row => row.id === id));
+  w.fire('claude', 'SessionEnd');
+  const left = await projects(w, t);
+  assert.equal(left.length, 1);
+  assert.notEqual(left[0].id, id);
+});
+
+test('a project opened through a link is the same project', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  symlinkSync(w.project, join(w.root, 'shortcut'));
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('codex', 'PermissionRequest', { ...command, cwd: join(w.root, 'shortcut', 'src') });
+  const rows = await projects(w, t);
+  assert.deepEqual(rows.map(row => row.name), ['Atlas']);
+});
+
+test('the end of a session leaves no half-written wait behind', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', question);
+  const waits = join(w.state, 'waits');
+  const [name] = readdirSync(waits);
+  // A receiver killed before it could rename its file.
+  renameSync(join(waits, name), join(waits, name + '.new-99999'));
+  w.fire('claude', 'PermissionRequest', { ...question, session_id: 's2' });
+  w.fire('claude', 'SessionEnd');
+  const left = readdirSync(waits);
+  assert.equal(left.length, 1);
+  assert.ok(!left[0].includes('.new-'));
+});
+
+test('Pelote says when it can no longer hear a client', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'Stop');
+  w.fire('codex', 'Stop');
+  assert.equal(w.run('waiting').stdout, 'Nothing reported. Last heard: Claude Code just now, Codex just now.\n');
+  const kept = readFileSync(w.file('claude'), 'utf8');
+  for (const [text, said] of [
+    ['{"model":"opus"}', /Claude Code no longer has the Pelote hooks[\s\S]*connect again/],
+    [JSON.stringify({ ...JSON.parse(kept), disableAllHooks: true }), /Hooks are turned off in the settings of Claude Code/],
+    ['{', /settings of Claude Code cannot be read/],
+    [null, /settings of Claude Code cannot be read/]
+  ]) {
+    if (text === null) renameSync(w.file('claude'), w.file('claude') + '.away');
+    else writeFileSync(w.file('claude'), text);
+    assert.match(w.run('waiting').stdout, said);
+    assert.match(w.run('waiting', '--json').stderr, said);
+  }
+  writeFileSync(w.file('claude'), kept);
+  // New hooks have to be trusted again: what was heard before says nothing about them.
+  w.run('connect', '--yes', '--show-questions');
+  assert.match(w.run('waiting').stdout, /Codex has not reported yet/);
+});
+
+test('a hook never exits with the code that blocks the client', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const { command } = JSON.parse(readFileSync(w.file('claude'), 'utf8')).hooks.UserPromptSubmit[0].hooks[0];
+  chmodSync(w.state, 0o500);
+  try {
+  for (const sh of ['/bin/sh', '/bin/bash', '/bin/dash'].filter(existsSync)) {
+    for (const limit of ['', 'ulimit -u 1; ']) {
+      const out = spawnSync(sh, ['-c', limit + command.replaceAll('/bin/sh', sh)], { env: w.env, input: '{"session_id":"s"}', encoding: 'utf8' });
+      assert.notEqual(out.status, 2, sh + limit);
+      if (!limit) assert.deepEqual([out.status, out.stdout, out.stderr], [0, '', ''], sh);
+    }
+  }
+  } finally { chmodSync(w.state, 0o700); }
+});
+
+test('a live client is not called silent because ps is missing or the clock moved', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', question);
+  const waits = join(w.state, 'waits');
+  const [name] = readdirSync(waits);
+  const wait = JSON.parse(readFileSync(join(waits, name), 'utf8'));
+  // A process with the name of the client, noted with another start time.
+  symlinkSync(process.execPath, join(w.root, 'claude-client'));
+  const client = spawn(join(w.root, 'claude-client'), ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  t.after(() => client.kill());
+  writeFileSync(join(waits, name), JSON.stringify({ ...wait, pid: client.pid, started: 'Thu Jan 1 00:00:01 1970' }));
+  assert.equal(readWaits(w.state)[0].quiet, false);
+  // Another program that took the number is not the client.
+  writeFileSync(join(waits, name), JSON.stringify({ ...wait, pid: 1, started: 'Thu Jan 1 00:00:01 1970' }));
+  assert.equal(readWaits(w.state)[0].quiet, true);
+  // Without ps, a process that exists is alive.
+  assert.equal(readWaits(w.state, join(w.root, 'no-ps'))[0].quiet, false);
+  writeFileSync(join(waits, name), JSON.stringify({ ...wait, pid: 99999999, started: 'x' }));
+  assert.equal(readWaits(w.state, join(w.root, 'no-ps'))[0].quiet, true);
+});
+
+test('Grok and Cursor run the hooks of Claude Code, and are not taken for it', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'Notification', { hookEventName: 'notification', sessionId: 's1', notification_type: 'permission_prompt' });
+  w.fire('claude', 'PermissionRequest', { ...command, cursor_version: '3.1' });
+  w.env.GROK_HOOK_EVENT = 'notification';
+  w.fire('claude', 'PermissionRequest', command);
+  delete w.env.GROK_HOOK_EVENT;
+  assert.deepEqual(w.live().projects, []);
+  assert.match(w.run('waiting').stdout, /Claude Code has not reported yet/);
+  // The same words inside a command are not a sign of Grok.
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'echo \'{"hookEventName":1}\'' } });
+  assert.equal(w.live().projects.length, 1);
+});
+
+test('two forms of one server are two waits, and a long question says it goes on', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  const form = id => ({ mcp_server_name: 'shop', message: 'm', elicitation_id: id });
+  w.fire('claude', 'Elicitation', form('1'));
+  w.fire('claude', 'Elicitation', form('2'));
+  w.fire('claude', 'ElicitationResult', form('1'));
+  assert.equal(w.live().projects[0].agents.length, 1);
+  w.fire('claude', 'ElicitationResult', form('2'));
+  const ask = questions => ({ tool_name: 'AskUserQuestion', tool_input: { questions: questions.map(question => ({ question })) } });
+  w.fire('claude', 'PermissionRequest', ask(['a'.repeat(300), 'b', 'c']));
+  assert.match(w.live().projects[0].next, /a{199}… \(\+2 more\)$/);
+});
+
+test('the wait of a killed client goes away at a later event, also without a new request', t => {
+  const w = world(t);
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', question);
+  const waits = join(w.state, 'waits');
+  const [name] = readdirSync(waits);
+  const file = join(waits, name);
+  // Process 1 lives, but it is not the client that asked.
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid: 1, started: 'x' }));
+  utimesSync(file, new Date(Date.now() - 90_000_000), new Date(Date.now() - 90_000_000));
+  w.fire('claude', 'PostToolUse', { ...command, session_id: 'other' });
+  assert.deepEqual(readdirSync(waits), []);
+});
+
+test('an event that ends nothing does not start Node', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  // The marker of another "close" event still on its way.
+  const other = join(w.state, 'waits', 'claude-close.AbCdEf');
+  writeFileSync(other, 's9');
+  w.fire('claude', 'PostToolUse', command, false);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
+  assert.deepEqual(readdirSync(join(w.state, 'waits')), ['claude-close.AbCdEf']);
+});
+
+test('an empty list says when each client was last heard, and every event counts', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'Stop');
+  assert.match(w.run('waiting').stdout, /^Nothing reported\. Last heard: Claude Code just now\.$/m);
+  const heard = readdirSync(w.state).find(name => name.startsWith('heard-claude'));
+  const old = new Date(Date.now() - 3 * 3_600_000);
+  utimesSync(join(w.state, heard), old, old);
+  assert.match(w.run('waiting').stdout, /Last heard: Claude Code 3 h ago\./);
+  w.fire('claude', 'Stop');
+  assert.match(w.run('waiting').stdout, /Last heard: Claude Code just now\./);
+});
+
+test('only an approval of Codex says that its own reviewer may answer', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', command);
+  assert.doesNotMatch(w.run('waiting').stdout, /reviews it/);
+  w.fire('codex', 'PermissionRequest', command);
+  assert.match(w.run('waiting').stdout, /in Codex\. If you did, or if Codex reviews it for you, it may still be listed\./);
+});
+
+test('the short line counts, hides no doubt and names no project', t => {
+  const w = world(t);
+  const short = () => w.run('waiting', '--short').stdout;
+  assert.equal(short(), 'Pelote: not connected\n');
+  w.run('connect', '--yes', '--show-questions');
+  assert.equal(short(), 'Claude Code not heard, Codex not heard\n');
+  w.fire('claude', 'Stop');
+  w.fire('codex', 'Stop');
+  assert.equal(short(), '');
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('claude', 'PermissionRequest', { ...question, session_id: 's2' });
+  w.fire('codex', 'PermissionRequest', command);
+  assert.equal(short(), '2 answers, 1 approval\n');
+  const waits = join(w.state, 'waits');
+  const name = readdirSync(waits).find(row => row.startsWith('codex'));
+  writeFileSync(join(waits, name), JSON.stringify({ ...JSON.parse(readFileSync(join(waits, name))), unsure: true }));
+  assert.equal(short(), '2 answers, 1 to check\n');
+  assert.equal(w.run('waiting', '--short', '--json').status, 2);
+  assert.equal(w.run('waiting', '--bell').status, 2);
+});
+
+test('installed as a command, Pelote names itself that way', t => {
+  const w = world(t);
+  symlinkSync(join(import.meta.dirname, 'pelote.mjs'), join(w.root, 'pelote'));
+  const run = (...args) => spawnSync(process.execPath, [join(w.root, 'pelote'), ...args], { env: w.env, encoding: 'utf8' }).stdout;
+  for (const text of [run('--help'), run('waiting'), run('connect', '--yes')]) {
+    assert.match(text, /\bpelote (<command>|connect|waiting)/);
+    assert.doesNotMatch(text, /node \S*pelote\.mjs/);
+  }
+});
+
+test('the bell rings once, for a new wait that lasts and needs a person', () => {
+  const row = (key, extra) => ({ key, client: 'claude', kind: 'question', quiet: false, ...extra });
+  const looks = list => { let seen; return list.map(rows => { const next = newCalls(rows, seen); seen = next.seen; return next.calls; }); };
+  const [a, b] = [row('a'), row('b', { kind: 'approval' })];
+  assert.deepEqual(looks([[a], [a], [a]]), [0, 0, 0]);                 // there before the start
+  assert.deepEqual(looks([[], [a], [a], [a]]), [0, 0, 1, 0]);
+  assert.deepEqual(looks([[], [b], []]), [0, 0, 0]);                   // refused at once
+  assert.deepEqual(looks([[], [a, b], [a, b]]), [0, 0, 2]);
+  assert.deepEqual(looks([[], [a], [a], [], [a], [a]]), [0, 0, 1, 0, 0, 1]);
+  const codex = row('c', { client: 'codex', kind: 'approval' });
+  assert.deepEqual(looks([[], [codex], [codex]]), [0, 0, 0]);
+  assert.deepEqual(looks([[], [row('d', { quiet: true })], [row('d', { quiet: true })]]), [0, 0, 0]);
+});
+
+test('each settings folder answers for its own waits and its own choice about texts', t => {
+  const w = world(t);
+  const ask = (text, extra) => ({ tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: text }] }, ...extra });
+  const first = w.env.CLAUDE_CONFIG_DIR;
+  w.run('connect', '--yes', '--show-questions');
+  w.fire('claude', 'PermissionRequest', ask('Private A?'));
+  const old = JSON.parse(readFileSync(w.file('claude'), 'utf8')).hooks.PermissionRequest[0].hooks[0].command;
+  const late = text => {
+    const input = JSON.stringify({ session_id: 's9', cwd: w.project, hook_event_name: 'PermissionRequest', ...ask(text) });
+    assert.equal(spawnSync('/bin/sh', ['-c', old], { env: w.env, input }).status, 0);
+    w.settle();
+  };
+  // The same session name in another profile is another session, and its choice leaves the first one alone.
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, 'second');
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', ask('Private B?'));
+  w.fire('claude', 'Stop');
+  assert.match(w.run('waiting').stdout, /Private A\?/);
+  assert.doesNotMatch(w.run('waiting').stdout, /Private B/);
+  // Turned off: the text goes, and the old hooks of an open session cannot bring one back.
+  w.env.CLAUDE_CONFIG_DIR = first;
+  w.run('connect', '--yes');
+  late('Private C?');
+  const kept = () => readdirSync(join(w.state, 'waits')).map(name => readFileSync(join(w.state, 'waits', name), 'utf8')).join();
+  assert.equal(readWaits(w.state).length, 2);
+  assert.doesNotMatch(kept(), /Private/);
+  // One client cannot be disconnected: the other one still is, with its waits.
+  writeFileSync(w.file('codex'), '// note\n' + readFileSync(w.file('codex'), 'utf8'));
+  assert.equal(w.run('disconnect').status, 1);
+  assert.deepEqual(readWaits(w.state), []);
+  late('Private D?');
+  assert.equal(kept(), '');
+});
+
+test('a client does not count as heard when its events cannot be noted', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('codex', 'Stop');
+  const waits = join(w.state, 'waits');
+  chmodSync(waits, 0o500);
+  try {
+  w.fire('claude', 'PermissionRequest', question, false);
+  for (const args of [[], ['--short']]) assert.match(w.run('waiting', ...args).stdout, /cannot note anything|Claude Code not heard, Codex not heard/);
+  chmodSync(waits, 0o000);
+  assert.match(w.run('waiting').stdout, /cannot read its notes/);
+  assert.equal(w.run('waiting', '--short').stdout, 'Pelote: cannot read\n');
+  } finally { chmodSync(waits, 0o700); }
+});
+
+test('a doubt is part of the data, for clients that show nothing else', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const client = new Client({ name: 'test-notes', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, 'server.mjs'), '--live'], env: w.env }));
+  try {
+    const ask = async () => (await client.callTool({ name: 'pelote_list_projects', arguments: {} })).structuredContent;
+    assert.equal((await ask()).notes.length, 2);
+    w.fire('claude', 'Stop');
+    w.fire('codex', 'Stop');
+    assert.equal((await ask()).notes, undefined);
+  } finally { await client.close(); }
+});
+
+test('an argument named like the mark of Grok does not hide a real request, and a large event stays quick', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'mcp__x__y', tool_input: { hookEventName: 'a' } });
+  assert.equal(w.live().projects.length, 1);
+  const start = Date.now();
+  w.fire('codex', 'Stop', { last_assistant_message: 'é'.repeat(1_000_000) }, false);
+  assert.ok(Date.now() - start < 5000);
+  w.settle();
+});
+
+test('a clock set back does not keep an answered wait, and a dead wait does not hide a new prompt', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const waits = join(w.state, 'waits');
+  const only = () => readdirSync(waits).filter(name => name.endsWith('.json'));
+  w.fire('claude', 'PermissionRequest', command);
+  const file = join(waits, only()[0]), wait = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...wait, at: new Date(Date.now() + 300_000).toISOString() }));
+  w.fire('claude', 'Stop');
+  assert.deepEqual(only(), []);
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  writeFileSync(file.replace(/-[0-9a-f]+-([0-9a-f]+\.json)$/, '-0123456789ab-$1'), JSON.stringify({ ...wait, pid: gone }));
+  w.fire('claude', 'Notification', { notification_type: 'permission_prompt' });
+  assert.equal(only().length, 2);
+});
+
+test('two calls that differ only by an argument named description are two waits', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const make = description => ({ tool_name: 'mcp__tracker__create', tool_input: { title: 'Bug', description } });
+  w.fire('claude', 'PermissionRequest', make('one'));
+  w.fire('claude', 'PermissionRequest', make('two'));
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '2 approvals');
+  w.fire('claude', 'PostToolUse', make('one'));
+  assert.equal(w.run('waiting', '--short').stdout.trim(), '1 approval');
+});

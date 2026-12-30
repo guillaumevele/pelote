@@ -57,3 +57,11 @@ test('An open issue labelled needs-decision is what the project waits for',()=>{
   assert.ok(!JSON.stringify(snapshot).includes('MARKER'));
   assert.equal(fromIssues(rows.slice(0,2),{...metadata,status:'active'}).projects[0].status,'active');
 });
+test('An identifier the server would refuse is refused at once, with the right one',()=>{
+  const run=key=>spawnSync(process.execPath,[join(import.meta.dirname,'from-issues.mjs'),key,'studio/.github','active'],{
+    input:JSON.stringify([issue]),encoding:'utf8'
+  });
+  assert.equal(run('studio--github').status,1);
+  assert.match(run('github').stderr,/use studio-github instead/);
+  assert.equal(run('studio-github').status,0);
+});

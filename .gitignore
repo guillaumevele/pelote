@@ -5,7 +5,7 @@ node_modules/
 *.log
 *.local.*
 pelote.json
-pelote-import.json
+*pelote-import*.json
 issues.json
 diagnostic.json
 /private/

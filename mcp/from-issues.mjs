@@ -1,7 +1,7 @@
 // Reads a deliberately narrow gh export from standard input. No GitHub token or API access.
 import { isMain } from './main.mjs';
 import { z } from 'zod';
-import { decodeSnapshot, limit, id, projectStatus, parseJSON } from './contract.mjs';
+import { decodeSnapshot, limit, id, projectStatus, parseJSON, repositoryId } from './contract.mjs';
 import { writeFile } from 'node:fs/promises';
 
 const decision = 'needs-decision';
@@ -41,6 +41,10 @@ export function fromIssues(input, meta) {
 if (isMain(import.meta.filename)){
   try {
     const [key,name,status,...extra]=process.argv.slice(2);
+    if(name?.includes('/')&&key!==repositoryId(name)){
+      console.error(`Import refused. For ${name}, use ${repositoryId(name)} instead of ${key}.`);
+      process.exit(1);
+    }
     const save=extra.length===1&&extra[0]==='--save';
     if((extra.length&&!save)||!status)throw new Error();
     let size=0;
