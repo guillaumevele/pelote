@@ -1,7 +1,7 @@
 // Reads a deliberately narrow gh export from standard input. No GitHub token or API access.
 import { isMain } from './main.mjs';
 import { addImport } from './lists.mjs';
-import { peloteHome } from './live.mjs';
+import { peloteHome, plain } from './live.mjs';
 import { z } from 'zod';
 import { decodeSnapshot, limit, id, projectStatus, parseJSON, repositoryId } from './contract.mjs';
 import { writeFile } from 'node:fs/promises';
@@ -53,7 +53,7 @@ if (isMain(import.meta.filename)){
   try {
     const [key,name,status,...extra]=process.argv.slice(2);
     if(name?.includes('/')&&key!==repositoryId(name)){
-      console.error(`Import refused. For ${name}, use ${repositoryId(name)} instead of ${key}.`);
+      console.error(plain(`Import refused. For ${name}, use ${repositoryId(name)} instead of ${key}.`));
       process.exit(1);
     }
     const save=extra.length===1&&extra[0]==='--save';
@@ -71,12 +71,12 @@ if (isMain(import.meta.filename)){
     if(save)await writeFile('pelote-import.json',result,{flag:'wx',mode:0o600});
     else if(add){
       const count=addImport(name.trim(),data,peloteHome(),status);
-      console.log(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". Read again with "pelote refresh".`);
+      console.log(plain(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". Read again with "pelote refresh".`));
     } else process.stdout.write(result);
   } catch (error) {
     console.error(error.code==='EEXIST'?'pelote-import.json already exists. Nothing was replaced.':
       error instanceof RangeError?'Import refused. The export is larger than 2 MB: lower --limit.':
-      'Import refused. '+(error.issues?.[0]?`${error.issues[0].path.join('.')||'input'}: ${error.issues[0].message}`:
+      'Import refused. '+(error.issues?.[0]?plain(`${error.issues[0].path.join('.')||'input'}: ${error.issues[0].message}`):
         'Usage: node from-issues.mjs owner-repo OWNER/REPO decision|active|idle [--save|--add], with the gh export on standard input.'));
     process.exitCode=1;
   }

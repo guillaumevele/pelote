@@ -27,6 +27,7 @@ test('an agent that finished is shown, without a count, a decision or a sound', 
   w.fire('claude', 'Stop', stop('All done.'));
   assert.match(see(w), /Finished {2}Atlas just now/);
   assert.doesNotMatch(see(w), /Asked you|Needs/);
+  assert.match(see(w), /^Nothing reported\. Last heard: Claude Code just now/m);
   assert.doesNotMatch(bar(w), /answer|approval|check/);
   assert.equal(w.live().projects.length, 0);
   const rows = readWaits(w.state);

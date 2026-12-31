@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pelote connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
@@ -141,7 +141,8 @@ function screen(rows, kinds = new Map(), note) {
   // Keep the other tools' last signals visible even while one is waiting.
   const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
   const signals = heard.length ? `Last heard: ${heard.join(', ')}.` : '';
-  const empty = !rows.length || isConnected() && !live.length;
+  // An agent that finished waits for nothing: the list still says so.
+  const waits = live.filter(row => !isDone(row)), empty = !waits.length && (!imported.length || isConnected());
   if (empty) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
     lines.push(['Nothing reported.', signals].filter(Boolean).join(' '), '');
@@ -162,12 +163,14 @@ function screen(rows, kinds = new Map(), note) {
 // Shown before anything is connected. Reads and writes nothing.
 function demo() {
   const row = (title, client, kind, minutes, more) => ({ title, client, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
-  return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf([
+  const live = [
     row('website', 'claude', 'question', 4), row('podcast', 'opencode', 'question', 1, { text: 'Which intro, calm or lively?' }),
     row('choir-app', 'codex', 'turn', 12, { asks: true, text: 'Shall I also update the tests?' }), row('shop', 'claude', 'turn', 3, { asks: false }),
-    row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true }),
-    { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() }
-  ]), `To see your own agents: ${me} connect`].join('\n');
+    row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true })
+  ];
+  const imported = { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() };
+  // The same order as the real list.
+  return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf(live), ...listOf([imported]), `To see your own agents: ${me} connect`].join('\n');
 }
 
 async function connect(options) {
@@ -273,6 +276,13 @@ async function connect(options) {
   return failed ? 1 : 0;
 }
 
+// Said in one line, without a stack trace. "waiting" has its own words when only the last folder is closed.
+const barred = () => {
+  let home;
+  try { readdirSync(home = peloteHome()); } catch (error) {
+    if (['EACCES', 'EPERM'].includes(error.code) && (!home || ['connect', 'disconnect'].includes(command))) return `Pelote cannot read its folder, so nothing was changed: ${plain(home ?? askedHome())} (${error.code}).\nCorrect its rights, or those of the folder around it, then try again.`;
+  }
+};
 const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
@@ -285,11 +295,15 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
   process.exitCode = 1;
+} else if (command !== 'demo' && barred()) {
+  console.error(barred());
+  if (rest.includes('--short')) console.log('Pelote: cannot read');
+  process.exitCode = 1;
 } else if (['waiting', 'disconnect'].includes(command) && process.env.PELOTE_EXPECT_HOME && process.env.PELOTE_EXPECT_HOME !== peloteHome()) {
   console.error(moved);
   if (rest.includes('--short')) console.log('Pelote: cannot read');
   process.exitCode = 1;
-} else if (statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
+} else if (command !== 'demo' && statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
   console.error(`This is not a folder, so Pelote cannot keep its notes there: ${peloteHome()}\nCorrect ${process.env.PELOTE_HOME ? 'PELOTE_HOME' : 'it'}, then try again.`);
   if (rest.includes('--short')) console.log('Pelote: cannot read');  // An empty status bar would look calm.
   process.exitCode = 1;
@@ -379,7 +393,8 @@ else if (command === 'add') {
   if (results.some(r => r.left || ['elsewhere', 'failed', 'edited', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {
   try {
-    console.log(JSON.stringify(liveSource()));
+    // JSON leaves these signs as they are, and a terminal obeys some of them.
+    console.log(JSON.stringify(liveSource()).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')));
     for (const line of silentClients()) console.error(line);
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 } else if (rest.includes('--short')) {

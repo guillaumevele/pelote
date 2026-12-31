@@ -4,6 +4,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { join } from 'node:path';
 import { decodeSnapshot } from './contract.mjs';
+import { plain } from './live.mjs';
 import { fileSource } from './sources.mjs';
 
 const custom = process.argv[2];
@@ -41,7 +42,7 @@ try{
   check(!errors);
   console.log('OK · 5 tools · %d %s · %s tokens / 24h', projects.length, projects.length===1?'project':'projects', measured?String(total):'not measured');
 } catch (error) {
-  console.error('Check failed. '+(error.code==='ENOENT'?'File not found.':error.message.startsWith('Invalid snapshot')?error.message:'Verify the file and the dependencies.'));
+  console.error('Check failed. '+(error.code==='ENOENT'?'File not found.':error.message.startsWith('Invalid snapshot')?plain(error.message):'Verify the file and the dependencies.'));
   process.exitCode=1;
 } finally {
   await client.close();
