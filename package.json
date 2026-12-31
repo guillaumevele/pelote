@@ -6,6 +6,6 @@
   "private": true,
   "type": "module",
   "bin": { "pelote": "mcp/pelote.mjs" },
-  "files": ["mcp/*.mjs", "!mcp/*.test.mjs", "!mcp/*.fixture.mjs"],
+  "files": ["mcp/*.mjs", "!mcp/*.test.mjs", "!mcp/*.fixture.mjs", "mcp/LICENSE", "mcp/NOTICE"],
   "engines": { "node": ">=20.19" }
 }

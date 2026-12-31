@@ -122,8 +122,15 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 function parseSettings(bytes) {
   const raw = bytes.toString('utf8');
   if (!Buffer.from(raw).equals(bytes)) throw new Error();
-  const numbers = raw.replace(/"(?:[^"\\]|\\.)*"/gs, '').match(/\d[\d.]*/g) ?? [];
-  if (numbers.some(n => n.replace(/\D/g, '').length > 15)) throw new Error();
+  const numbers = raw.replace(/"(?:[^"\\]|\\.)*"/gs, '').match(/\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g) ?? [];
+  for (const token of numbers) {
+    const [digits, power = ''] = token.split(/[eE]/);
+    if (digits.replace('.', '').length > 15 || power.replace(/\D/g, '').length > 15) throw new Error();
+    // JSON.stringify turns overflow into null. At the other extreme a
+    // nonzero value can turn into zero or lose significant digits.
+    const n = Number(token);
+    if (!Number.isFinite(n) || (n < 2 ** -1022 && /[1-9]/.test(digits))) throw new Error();
+  }
   const data = parseJSON(raw);
   if (!isObject(data) || data.hooks !== undefined && !isObject(data.hooks) ||
       !Object.values(data.hooks ?? {}).every(Array.isArray)) throw new Error();
@@ -378,11 +385,20 @@ if [ "$2" = close ]; then
     [ -e "$wait" ] && [ -n "$(find . -name '*.json*' -mmin +1440 2>/dev/null)" ] || exit 0
   fi
 fi
+# A later opening can have exactly the same timestamp as an earlier end.
+# Record what each opening has seen before it publishes its own marker.
+# Vibe runs the receiver synchronously.
+pending=
+if [ "$2" = open ] && [ "$1" != vibe ]; then
+  for prior in "$1"-open.?????? "$1"-close.??????; do
+    [ -f "$prior" ] && pending="$pending $prior"
+  done
+fi
 marker=$(mktemp "$1-$2.XXXXXX" 2>/dev/null) || { rm -f "$home/heard-$1-$3"; exit 0; }  # A full disk: do not pass for heard.
 session=$(printf '%.2000s' "$input")
 session=\${session#*'"session_id"'}
 session=\${session#*'"'}
-printf '%s' "\${session%%'"'*}" >"$marker"
+printf '%s\\n%s' "\${session%%'"'*}" "$pending" >"$marker"
 above=$(/bin/ps -o ppid= -p "$PPID" 2>/dev/null)
 note() {
   trap '' HUP INT

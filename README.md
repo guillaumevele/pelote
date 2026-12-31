@@ -1,45 +1,49 @@
 # Pelote
 
-**Which agent needs your answer?** Pelote lists questions and approvals from Claude Code, Codex, Mistral Vibe and OpenCode in your terminal, with the project and time waiting.
+**Which agent needs your answer?** Leave one terminal open for Claude Code, Codex, Mistral Vibe and OpenCode. See the project, what it needs and how long it has waited. Answer in the original tool.
 
 <p align="center"><img src="assets/liste.png" width="720" alt="What pelote waiting prints, with made-up projects. Needs your answer: garden-fest, a question in Claude Code, 9 hours ago; choir-app, a question in Mistral Vibe, just now. From your lists: studio/site, issue 12, Which cover?, imported 2 hours ago."></p>
 
-Here, `garden-fest` has waited nine hours. Answer in Claude Code. If two Claude Code sessions are waiting on that project, [terminal labels](mcp/README.md#which-terminal) like `[pts/3]` can help tell them apart. Without labels, check both. Pelote never opens a tab, replies or approves anything.
+Here, `garden-fest` has waited nine hours in Claude Code. If two sessions look alike, [terminal labels](mcp/README.md#which-terminal) such as `[pts/3]` can help. Without labels, check both. Pelote never opens a tab, replies or approves anything.
 
 ## Try it
 
-On macOS or Linux with Git and Node.js 20.19 or later, try sample projects without changing your settings.
+Already have the terminal package? Run `pelote demo`, then `pelote connect` when you want to review the settings changes. The [full guide and optional MCP server](https://github.com/guillaumevele/pelote/tree/main/mcp) live in the source repository.
+
+On macOS or Linux with Git and Node.js 20.19 or later, start in a folder where you want to keep Pelote. The demo uses made-up projects and leaves your agent settings alone.
 
 ```sh
-npx -y github:guillaumevele/pelote demo
+git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
+  cd pelote/mcp &&
+  node pelote.mjs demo
 ```
 
 ## Connect your own agents
 
-`connect` asks before changing [your tools’ settings](mcp/README.md#connect-your-tools). It can refresh its own hook files on a subsequent run. No extra packages required.
+Stay in `pelote/mcp`. Run `connect` to preview the [settings changes](mcp/README.md#connect-your-tools) and decide whether to apply them. Add `--codex` or `--claude` to start with just one. Running it again can refresh Pelote’s own hook files without another prompt. No npm install is needed.
 
-Question text is off by default. To **show questions**, replace the last line with `node pelote.mjs connect --show-questions`. Pelote stores the text locally until you answer. Vibe never supplies it. Optional MCP clients can share this text with their model providers.
+**Question text is off by default.** To include it, add `--show-questions` to your chosen command, for example `node pelote.mjs connect --codex --show-questions` for Codex alone. Text stays on disk until you answer. Vibe never supplies it. Optional MCP clients can share it with their model providers.
 
 ```sh
-git clone https://github.com/guillaumevele/pelote.git
-cd pelote/mcp
 node pelote.mjs connect
 ```
 
-1. Restart your sessions. For Codex, open it in a terminal and review the new hooks with `/hooks`. Codex reports nothing until you accept them. Do this before using [T3 Code](https://github.com/pingdotgg/t3code).
-2. In `pelote/mcp`, start the list and leave it open.
+Leave the list open in this terminal. Add `--bell` for a sound after five seconds. Codex approvals stay silent because Codex can review them itself.
 
 ```sh
-node pelote.mjs waiting --watch --bell
+node pelote.mjs waiting --watch
 ```
 
-In Claude Code, try this prompt.
+Open a **new session** in another terminal. Try one of these prompts.
 
-> Use AskUserQuestion to let me choose a cover color. Offer Blue and Green.
+| Tool | First question |
+| --- | --- |
+| Claude Code | Use AskUserQuestion to let me pick Blue or Green. |
+| Codex CLI | Review the Pelote hooks with `/hooks`. Codex reports nothing until you trust them. Enter `/plan`, then ask “Use request_user_input to let me pick Blue or Green.” |
 
-Look for your project under **Needs your answer** in `waiting`. Pick a color in Claude Code and the line should disappear. Plain chat questions are invisible.
+When the tool shows a choice, look for your project under **Needs your answer**. Pick a color in that tool. Its line should disappear. If the agent only writes a chat message, Pelote cannot see it. For [T3 Code](mcp/README.md#what-it-does), review Codex hooks in the terminal first. Codex questions may be missing in T3.
 
-The bell rings for new requests still open after five seconds. Codex approvals stay silent because Codex can review them itself.
+**Next time**, use the `waiting --watch` command printed by `connect` from any folder. **Last heard** tells you when each tool last sent a signal. [Keep a shortcut](mcp/README.md#from-any-folder) or [troubleshoot a silent tool](mcp/README.md#first-signal).
 
 **To disconnect**, run `node pelote.mjs disconnect`. This erases your lists and reports. It restores unchanged settings or removes its own edits where safe. [Check what it keeps](mcp/README.md#taking-it-out).
 

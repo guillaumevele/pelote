@@ -101,10 +101,15 @@ export function reportsElsewhere(home = peloteHome()) {
   });
 }
 
+function short(path) {
+  const user = resolve(homedir());
+  return path.startsWith(user + '/') ? '~' + path.slice(user.length) : path;
+}
+
 // What Pelote is connected to, and what it is not. It never guesses which settings someone uses.
 // The addresses are for the terminal only.
 export function connected(home = peloteHome(), paths = false) {
-  const all = records(home), user = resolve(homedir()), short = path => path.startsWith(user + '/') ? '~' + path.slice(user.length) : path;
+  const all = records(home);
   if (!isUsed(home)) return;
   const yes = [], no = [];
   for (const [id, name] of Object.entries(clientNames)) {
@@ -155,17 +160,19 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
     : `${name} has not reported since connect. Sessions opened before connect may need a restart.`;
 }
 
-// The last event of each client that was heard: what an empty list rests on.
-// With several settings folders, the one that has been silent the longest.
+// Terminal only. One clock per settings folder, even when a sibling is silent.
 export function lastHeard(home = peloteHome()) {
-  const last = new Map();
-  for (const { id, folder } of connections(home)) {
+  const all = connections(home);
+  const last = [];
+  for (const { id, folder, asked, file } of all) {
     try {
-      const at = statSync(join(home, `heard-${id}-${folder}`)).mtimeMs;
-      last.set(clientNames[id], Math.min(at, last.get(clientNames[id]) ?? at));
+      const at = statSync(join(home, `heard-${id}-${folder}`)).mtime.toISOString();
+      const multiple = all.some(other => other.id === id && other.folder !== folder);
+      const profile = multiple ? ` (${plain(short(settingsFolder(id, asked ?? file)))})` : '';
+      last.push({ name: clientNames[id] + profile, at });
     } catch { /* never heard */ }
   }
-  return [...last].sort().map(([name, at]) => ({ name, at: new Date(at).toISOString() }));
+  return last.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // The notes that are there and cannot be read. One that goes away between two reads was answered.
@@ -291,8 +298,11 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   }
   const found = running([...new Set(rows.map(row => row.pid).filter(Number.isInteger))], ps);
   // Linux works out the start time from a clock that may be corrected: then the name decides.
-  const alive = ({ pid, started, client, process = client }) => found
-    ? found.get(pid)?.started === started || found.get(pid)?.name.includes(process) === true : exists(pid);
+  const alive = ({ pid, started, client, process = client }) => {
+    if (!found) return exists(pid);
+    const owner = found.get(pid);
+    return owner && (owner.started === started || owner.name.includes(process));
+  };
   // Two folders of the same name: the start of the identifier tells them apart.
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   const waits = rows.map(row => ({

@@ -12,8 +12,11 @@ import { askedHome, clientNames, connected, connections, describe, doubt, fit, f
 // npx puts its .bin on PATH for one command only. A new terminal needs
 // the actual script, even if its own folder has a file called pelote.mjs.
 const linked = basename(process.argv[1]) === 'pelote' && basename(dirname(process.argv[1])) !== '.bin';
-const anywhere = linked ? 'pelote' : `node ${quote(import.meta.filename)}`;
-const me = !linked && dirname(import.meta.filename) === process.cwd() ? 'node pelote.mjs' : anywhere;
+// Another terminal may find a different npm installation on PATH.
+const anywhere = `${linked ? quote(process.execPath) : 'node'} ${quote(import.meta.filename)}`;
+const me = linked && ['--help', '-h', 'help'].includes(process.argv[2]) ? 'pelote' :
+  !linked && dirname(import.meta.filename) === process.cwd() ? 'node pelote.mjs' : anywhere;
+const guide = 'https://github.com/guillaumevele/pelote/tree/main/mcp';
 
 const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
 
@@ -43,7 +46,7 @@ const usage = `Usage: ${me} <command>
     --json                             For a script. Doubts go to standard error.
   demo                                 What it looks like, with made-up projects.
   add FILE                             Show the decisions of a pelote.v1 file in the same list.
-                                       For GitHub issues, see mcp/README.md.
+                                       For GitHub issues, see ${guide}.
   remove NAME                          Take that list out. Your file stays.
                                        If two have the same name, give the address of the file.
   refresh                              Read the imported GitHub issues again: gh asks GitHub now.
@@ -61,9 +64,14 @@ function ago(at) {
   return minutes < 2880 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
 }
 
-function view(...more) {
-  try { return screen(readWaits(), ...more); } catch (error) {
-    return `Pelote cannot read its notes in ${peloteHome()} (${error.code ?? error.message}), so it does not know what is waiting.`;
+function view(kinds, bell) {
+  try {
+    const rows = readWaits();
+    const note = bell && connections().some(({ id }) => id === 'codex')
+      ? 'No bell for an approval of Codex: its own reviewer may handle it.' : undefined;
+    return { rows, text: screen(rows, kinds, note) };
+  } catch (error) {
+    return { text: `Pelote cannot read its notes in ${peloteHome()} (${error.code ?? error.message}), so it does not know what is waiting.` };
   }
 }
 
@@ -102,7 +110,9 @@ function listOf(rows, kinds = new Map()) {
 function screen(rows, kinds = new Map(), note) {
   if (!isUsed()) {
     const there = reportsElsewhere().map(away);
-    return there.length ? there.join('\n') : `Pelote is not connected yet. Run: ${me} connect`;
+    if (there.length) return there.join('\n');
+    const action = linked ? 'Run pelote connect with this installation' : 'Run';
+    return `Pelote is not connected yet. ${action}: ${me} connect`;
   }
   const imported = rows.filter(row => row.kind === 'list'), live = rows.filter(row => row.kind !== 'list');
   const lines = listOf(live, kinds);  // Its own width: a long name in the lists must not make these lines longer.
@@ -119,15 +129,22 @@ function screen(rows, kinds = new Map(), note) {
     seen.add(key);
   }
   for (const line of doubts) kinds.set(line, 'warning');
-  // An imported decision says nothing of the tools: their silence is still told.
-  if (!rows.length || isConnected() && !live.length) {
+  // Keep the other tools' last signals visible even while one is waiting.
+  const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
+  const signals = heard.length ? `Last heard: ${heard.join(', ')}.` : '';
+  const empty = !rows.length || isConnected() && !live.length;
+  if (empty) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
-    const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
-    lines.push('Nothing reported.' + (heard.length ? ` Last heard: ${heard.join(', ')}.` : ''), '');
+    lines.push(['Nothing reported.', signals].filter(Boolean).join(' '), '');
   }
   if (doubts.length) lines.push(...doubts, '');
   const { yes, no, lists } = connected(undefined, true);
-  lines.push(paint('90', plain([yes && `Connected: ${yes}.`, no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`].filter(Boolean).join(' '))), ...(note ? [note] : []), '', ...listOf(imported, kinds));
+  const status = [
+    yes && `Connected: ${yes}.`,
+    !empty && signals,
+    no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`
+  ].filter(Boolean).join(' ');
+  lines.push(paint('90', plain(status)), ...(note ? [note] : []), '', ...listOf(imported, kinds));
   const twice = name => lists.filter(list => list.name === name).length > 1;
   if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, address, imported, at, lost }) => `${twice(name) ? address : name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
@@ -169,7 +186,7 @@ async function connect(options) {
   const already = steps.some(step => step.state === 'already');
   if (!todo.length && !quiet.length && !already) {
     if (steps.every(step => step.state === 'missing')) console.log('\nPelote listens to ' + every('and') + ' for now. If you have one of them, ' +
-      'make its command work in this terminal and run connect again. For other tools, see "Write your own snapshot" in mcp/README.md.');
+      `make its command work in this terminal and run connect again. For other tools, see ${guide}#write-your-own-snapshot.`);
     return 1;
   }
   if (todo.length || quiet.length) {
@@ -222,16 +239,27 @@ async function connect(options) {
     }
   }
   if (!done.length && !already) { tidy(); return 1; }
-  if (done.includes('codex')) {
-    console.log('\nOne step is yours: the next time you open Codex, it asks you to review the new hooks. Until you trust them, Codex reports nothing.');
-  }
   const slow = steps.find(step => step.id === 'opencode' && done.includes('opencode'));
   if (slow && !existsSync(join(dirname(dirname(slow.file)), 'node_modules/@opencode-ai/plugin'))) {
     console.log('\nThe next start of OpenCode may show an empty screen for a minute or two: with a first plugin, it downloads a package of its own.');
   }
-  console.log('\nSessions already open may need a restart. See what needs you, from any folder:' +
+  const action = linked ? 'Run pelote waiting' : 'See what needs you';
+  console.log(`\nSessions already open may need a restart. ${action}, from any folder:` +
     `\n  ${command} waiting` +
-    '\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
+    `\nKeep the list open with:\n  ${command} waiting --watch`);
+  const ready = id => steps.some(step => step.id === id && !step.off &&
+    (step.state === 'already' || done.includes(id)));
+  if (ready('codex')) {
+    console.log('\nCodex reports nothing until you trust the hooks. Review them with /hooks in a new Codex terminal.' +
+      '\nTry /plan then ask: Use request_user_input to let me pick Blue or Green.');
+  }
+  if (ready('claude')) {
+    console.log('\nIn Claude Code, try: Use AskUserQuestion to let me pick Blue or Green.');
+  }
+  if (ready('codex') || ready('claude')) {
+    console.log('Look for your project under "Needs your answer". Answer in the original tool to clear the line. Plain chat is invisible.');
+  }
+  console.log('\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
   return failed ? 1 : 0;
 }
 
@@ -282,7 +310,7 @@ else if (command === 'add') {
     console.error(plain(`${name}: not refreshed, the import from ${at ? ago(at) : 'before'} is kept. ${why}`));
     process.exitCode = 1;
   }
-  if (all && none) console.log('No imported issues to refresh. To import some, see mcp/README.md.');
+  if (all && none) console.log(`No imported issues to refresh. To import some, see ${guide}#import-github-issues.`);
 } else if (command === 'remove') {
   try {
     const found = removeList(rest[0], peloteHome());
@@ -337,7 +365,7 @@ else if (command === 'add') {
     (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
   const clients = results.filter(({ state }) => ['restored', 'cleaned', 'untouched', 'lost'].includes(state)).map(({ name }) => name);
   if (new Set(clients).size < clients.length) console.log('\nPelote left several settings folders. To listen again, run connect once for each, with ' + every('or', folderVariable) + ' set to it.');
-  console.log('\nIf you added the Pelote MCP server to a client, remove it there too: see "Taking it out" in mcp/README.md.');
+  console.log(`\nIf you added the Pelote MCP server to a client, remove it there too. See ${guide}#taking-it-out.`);
   if (results.some(r => r.left || ['elsewhere', 'failed', 'edited', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {
   try {
@@ -364,16 +392,12 @@ else if (command === 'add') {
       process.exitCode = 1;
       return;
     }
-    let rows, mute;
-    try {
-      rows = readWaits();
-      if (bell && connections().some(({ id }) => id === 'codex')) mute = 'No bell for an approval of Codex: its own reviewer may handle it.';
-    } catch { /* view() says why */ }
-    const open = rows?.filter(row => !row.quiet && row.kind !== 'list').length;
-    const kinds = new Map(), now = fit(view(kinds, mute), process.stdout.rows, process.stdout.columns, kinds);
+    const kinds = new Map(), { rows, text } = view(kinds, bell);
+    const now = fit(text, process.stdout.rows, process.stdout.columns, kinds);
     if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
     last = now;
     if (!bell || !rows) return;
+    const open = rows.filter(row => !row.quiet && row.kind !== 'list').length;
     if (open !== count) title(open ? `(${open}) Pelote` : 'Pelote');
     count = open;
     const next = newCalls(rows, seen);
@@ -385,4 +409,4 @@ else if (command === 'add') {
   const timer = setInterval(draw, 1000);
   process.stdout.on('resize', resize);
   draw();
-} else console.log(view());
+} else console.log(view().text);

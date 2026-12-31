@@ -30,9 +30,15 @@ function anthropic(res, body, wanted) {
 }
 
 function responses(res, body, wanted) {
-  const go = wanted && !JSON.stringify(body.input).includes('call_output') && (body.tools ?? []).some(t => t.name === 'exec_command');
-  const item = go ? { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'exec_command',
-    arguments: JSON.stringify({ cmd: command, sandbox_permissions: 'require_escalated', justification: 'Create the file?' }) }
+  const input = JSON.stringify(body.input);
+  const ask = input.includes('GOPELOTE-QUESTION');
+  const tools = body.tools ?? [];
+  const available = ask ? tools.some(t => t.name === 'message_user' && t.tools?.some(u => u.name === 'request_user_input'))
+    : tools.some(t => t.name === 'exec_command');
+  const call = ask ? { namespace: 'message_user', name: 'request_user_input', arguments: JSON.stringify({ questions }) }
+    : { name: 'exec_command', arguments: JSON.stringify({ cmd: command, sandbox_permissions: 'require_escalated', justification: 'Create the file?' }) };
+  const go = wanted && !input.includes('call_output') && available;
+  const item = go ? { type: 'function_call', id: 'fc_1', call_id: 'call_1', ...call }
     : { type: 'message', id: 'm1', role: 'assistant', content: [{ type: 'output_text', text: 'Done.' }] };
   events(res, [{ type: 'response.created', response: { id: 'r1' } }, { type: 'response.output_item.done', output_index: 0, item },
     { type: 'response.completed', response: { id: 'r1', usage: { ...usage, input_tokens_details: null, output_tokens_details: null, total_tokens: 10 } } }]);

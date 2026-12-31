@@ -114,19 +114,31 @@ const above = parents.map(Number), asker = owner(client, above);
 // A client that already left is not found any more: then a wait is its own when the hook came from that process.
 const another = wait => Boolean(wait.pid) && (asker.pid ? wait.pid !== asker.pid : looked && !above.includes(wait.pid)) && alive(wait);
 
+// A hook already running during an upgrade has only the first line.
+function markerInfo(file) {
+  const [id, prior] = readFileSync(file, 'utf8').split('\n');
+  return { id, prior: prior?.split(' ').filter(Boolean) };
+}
+
 // Requests and ends that came before this event may still be on their way to the disk.
-async function settled() {
+async function settled(prior) {
+  if (prior?.length === 0) return;
   // A marker holds its session. One that stays was left by a hook that was killed: forget it after half a minute.
   const late = () => readdirSync(waits).some(row => {
     const file = join(waits, row);
-    if (row === marker || !row.startsWith(client + '-open.') || !(time(file) <= at)) return false;
-    // Two notifications at the very same instant: only one waits for the other.
-    if (mode === 'open' && time(file) === at && row > marker) return false;
+    if (row === marker) return false;
+    if (prior) {
+      if (!prior.includes(row) || !/^[a-z]+-(open|close)\.[a-zA-Z0-9]{6}$/.test(row)) return false;
+    } else {
+      if (!row.startsWith(client + '-open.') || !(time(file) <= at)) return false;
+      if (mode === 'open' && time(file) === at && row > marker) return false;
+    }
     const age = Date.now() - time(file);
+    if (age < 0) return false; // The clock moved back. Do not wait on a future marker.
     let from;
-    try { from = readFileSync(file, 'utf8'); } catch { return false; }
-    if (from === '') return age < 2000;
-    if (from !== String(event.session_id)) return false;
+    try { from = markerInfo(file); } catch { return false; }
+    if (!from.id) return age < 2000;
+    if (from.id !== String(event.session_id) || from.prior?.includes(marker)) return false;
     if (age > 30_000) remove(file);
     return age <= 30_000;
   });
@@ -141,9 +153,8 @@ function put(file, wait) {
 
 // A prompt without an event of its own, such as a network request, is only known by its notification.
 // Every other prompt sends that notification too, and is already here.
-async function known() {
+function known() {
   if (name !== 'Notification') return false;
-  await settled();
   // It does not say which agent asks, so any wait of the session may be the same prompt.
   return readdirSync(waits).some(row => {
     if (!row.startsWith(session) || !row.endsWith('.json')) return false;
@@ -169,7 +180,15 @@ for (const row of readdirSync(waits).filter(row => own.test(row))) {
   try { if (!row.endsWith('.json') || !alive(JSON.parse(readFileSync(file)))) remove(file); } catch { remove(file); }
 }
 
-if (mode === 'open' && !await known()) {
+// A preceding Stop must finish before this request can replace an older one
+// at the same path. Notifications also wait for earlier requests, never
+// for a later request that is itself waiting for this turn to finish.
+if (mode === 'open' && client !== 'vibe') {
+  const { prior } = markerInfo(join(waits, marker));
+  if (name === 'Notification') await settled(prior);
+  else if (prior) await settled(prior.filter(row => row.startsWith(client + '-close.')));
+}
+if (mode === 'open' && !known()) {
   const root = projectRoot(event.cwd);
   const kind = name === 'Elicitation' ? 'form' : name === 'question.asked' || event.notification_type === 'question_asked' ? 'question' : questions[event.tool_name] ?? 'approval';
   const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),

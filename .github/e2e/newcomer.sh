@@ -17,7 +17,14 @@ drive() { (cd "$HOME/website" && python3 "$here/drive.py" "$@"); }
 pelote() { (cd "$MCP" && node pelote.mjs "$@"); }
 shows() { pelote waiting | grep -F "$1"; }
 quiet() {  # The end of a wait takes a moment to arrive.
-  for _ in $(seq 40); do pelote waiting | grep -Eq 'Needs|No news' || return 0; sleep 0.25; done
+  local view
+  for _ in $(seq 40); do
+    view=$(pelote waiting) || return 1
+    if grep -q '^Nothing reported\.' <<< "$view" && ! grep -Eq '^(Needs |No news)|cannot read|cannot be read' <<< "$view"; then
+      return 0
+    fi
+    sleep 0.25
+  done
   pelote waiting; return 1
 }
 export -f shows pelote quiet
@@ -77,8 +84,13 @@ printf '# mine\n[[hooks]]\nname = "mine"\ntype = "post_agent"\ncommand = "true"'
 printf 'trusted = ["%s"]\nuntrusted = []\n' "$HOME/website" > "$HOME/.vibe/trusted_folders.toml"
 cp "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json" "$HOME/.vibe/hooks.toml" "$HOME/before/"
 
-say 'one command, nothing connected'
-(cd "$HOME" && npx -y "git+file://$(cd "$here/../.." && pwd)" demo) | grep -A3 '^Made-up projects'
+say 'from the checkout, nothing connected'
+pelote demo | grep -A3 '^Made-up projects'
+[ ! -e "$HOME/.pelote" ]
+
+say 'the local npm package, from another folder'
+(cd "$here/../.." && npm pack --ignore-scripts --pack-destination "$HOME" --quiet)
+(cd "$HOME" && npm install --ignore-scripts -g --prefix "$HOME/cli" ./pelote-*.tgz && "$HOME/cli/bin/pelote" demo) | grep -A3 '^Made-up projects'
 [ ! -e "$HOME/.pelote" ]
 
 say 'the package that OpenCode installs at its first start'
@@ -145,6 +157,11 @@ T
 drive '[["neworchanged", ["2", "\r"], 1, ""], ["Createthefile|Wouldyoulike", ["y"], 2, "shows \"website  Approve or refuse an action in Codex.\""], ["Done", [], 1, ""]]' codex GOPELOTE
 quiet
 pelote waiting
+
+say 'Codex asks a question in Plan mode'
+drive '[["Codex|website", ["/plan", "\r"], 1, ""], ["Planmode", ["GOPELOTE-QUESTION", "\r"], 1, ""], ["Blueorgreen", ["\r"], 1, "shows \"website  Answer a question in Codex.\""], ["Done", [], 1, "quiet"]]' codex
+quiet
+pelote waiting | grep -E '^Nothing reported\. Last heard: .*Codex '
 
 serve pelote
 for tool in vibe opencode; do

@@ -51,13 +51,27 @@ In Claude Code, ask “Use AskUserQuestion to let me choose a cover color. Offer
 
 Run `node pelote.mjs waiting` in another terminal in `pelote/mcp`. Under **Needs your answer**, expect your project and `Answer a question in Claude Code.` With `--show-questions`, expect the question text instead. Pick a color in Claude Code and run `waiting` again. That row should be gone.
 
+### First signal
+
+Start `node pelote.mjs waiting --watch`, then open a fresh agent session in a second terminal. Leave the choice open while you check Pelote.
+
+| What you see | What to check |
+| --- | --- |
+| `has not reported since connect` | Check the settings folder next to the tool. In Codex CLI, open `/hooks` to review the hooks. Silence alone cannot tell you whether you approved them. |
+| `Last heard` but no question | The client has sent an event. Plain chat is invisible. In Claude Code ask for `AskUserQuestion`. In Codex CLI, enter `/plan` and ask for `request_user_input`. |
+| A wait remains after you reply | Check the session before acting again. Some approvals clear only at the end of the command or turn. [Limits by tool](#what-it-does) |
+
+The last signal is historical. If you have several settings folders for one tool, each has its own time. Folders without a signal are marked separately. A short status line or JSON output never includes terminal labels.
+
 ### Which terminal?
 
 `waiting` shows a label like `[pts/3]` or `[ttys001]` for the terminal of the process that reported the wait. Treat it as a hint. A shared server can serve several sessions, so check the request in your tool before answering. If two sessions in the same project share a terminal or a label is missing, check both sessions. Pelote never opens a tab. It reads these labels on demand, saves none and leaves them out of `--json` and MCP.
 
 ### From any folder
 
-From this folder, the first line only makes a link to it:
+Save the full `waiting --watch` line printed by `connect`. It keeps the same Pelote folder when you open a new terminal. Keep the checkout in place.
+
+For an optional shortcut, from this folder the first line makes a link to it:
 
 ```sh
 npm install -g .
@@ -66,7 +80,7 @@ pelote waiting
 
 If you move this folder, run the first line again. If your system refuses a global install, keep `node pelote.mjs`.
 
-The `npx` demo does not install a global `pelote` command. If you also used `npx` to connect, the path it prints can disappear when npm clears its cache. For a lasting shortcut, keep a local copy and use the steps above.
+If you connected through `npx`, the path it prints can disappear when npm clears its cache. Some versions of npm also refuse Git packages by default. Use the [checkout instructions](../README.md#try-it) for a lasting copy.
 
 `pelote waiting --watch --bell` rings the bell of your terminal for a new wait that is still there after five seconds (once if several arrive together), and shows the count in its title. Waits that were already there and your lists stay silent. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 
@@ -196,7 +210,7 @@ Until `disconnect` puts them back, `~/.pelote` also holds a full copy of your se
 - Gemini CLI, Grok Build and Cursor can read Pelote through MCP, and can use [`pelote report`](#from-a-script-or-another-agent).
 - Usage, tasks and machines are empty: hooks do not report them.
 - Cloud sessions do not run the hooks of your computer.
-- Real sessions have been tried on macOS and on Ubuntu 24.04, there under WSL 2, with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.9 and OpenCode 1.16.2. In all four, an approval. In Claude Code, Vibe and OpenCode, also a question, a refusal, and the tool killed before an answer. In Codex, also a question. The tests on GitHub run them again, except the question of Codex, with a small local script as the model. Other Linux systems are only covered by the tests with made-up clients.
+- Real sessions have been tried on macOS and on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.9 and OpenCode 1.16.2. The newcomer test uses a local script as the model to exercise a question and an approval in each client, plus refusals and interruptions in Vibe and OpenCode. Other Linux systems are only covered by the tests with made-up clients.
 
 ### Taking it out
 
@@ -204,7 +218,7 @@ Run `disconnect` before you go back to an older Claude Code. If the settings hav
 
 When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder and erases your lists and reports, then `connect` again in each. If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it. If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
 
-In the settings of Claude Code and Codex, Pelote changes nothing when it finds a comment, a repeated key, a number of more than 15 digits or a missing end. Otherwise it writes the whole file again: the spacing may change, and a number too large for JavaScript, such as `1e400`, becomes `null` while Pelote is connected. If nobody changed the file since `connect`, `disconnect` puts the earlier one back byte for byte. If someone did, that `null` stays, and an empty list of hooks, which did nothing, may be gone. In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. A list written as `hooks = [...]` is refused, and so is an entry of Pelote whose `command` line was changed by hand, or to which a line was added: Pelote then changes nothing and says which entries to take out. Do not edit the entries of Pelote: a new value on one of its own lines may be put back without a word. `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours. When `disconnect` leaves a file as it is, it prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
+In the settings of Claude Code and Codex, Pelote refuses comments, repeated keys, incomplete JSON, numbers with more than 15 digits and exponents that would overflow or risk losing precision. Otherwise it rewrites the file, which can change its spacing. If nobody changed the settings after `connect`, `disconnect` restores the original file byte for byte. After other edits, removing Pelote may also remove empty hook lists. In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. A list written as `hooks = [...]` is refused, and so is an entry of Pelote whose `command` line was changed by hand, or to which a line was added: Pelote then changes nothing and says which entries to take out. Do not edit the entries of Pelote: a new value on one of its own lines may be put back without a word. `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours. When `disconnect` leaves a file as it is, it prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
 
 `disconnect` does not touch the MCP server, which you added yourself. Remove it with the command of your client:
 
