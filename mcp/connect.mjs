@@ -347,7 +347,7 @@ const written = {
   'hook.sh': text => text.startsWith('#!/bin/sh\n# Written by "pelote connect".'),
   'receive.mjs': text => text.startsWith('// Started by hook.sh when Claude Code')
 };
-const waitName = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
+const waitName = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice|turn)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
 export const strangers = (home = peloteHome()) => Object.keys(written).map(name => join(home, name))
   .filter(file => { const data = read(file); return data !== null && !written[basename(file)](data.toString('utf8')); });
 
@@ -377,8 +377,20 @@ cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
 # Only now, when an event can be noted, does this client count as heard. The date tells when.
 # Events of Grok and Cursor carry these keys: the receiver looks closer and leaves them out.
 case $input in *'"hookEventName"'*|*'"cursor_version"'*) ;; *) ( : >"$home/heard-$1-$3" ) 2>/dev/null ;; esac
-if [ "$2" = close ]; then
-  for wait in "$1"-*.json "$1"-open.*; do [ -e "$wait" ] && break; done
+session=$(printf '%.2000s' "$input")
+session=\${session#*'"session_id"'}
+session=\${session#*'"'}
+session=\${session%%'"'*}
+# The end of a turn is noted too: the agent may have asked something in plain text, or be done.
+turn=
+case $1 in claude|codex) case $input in *'"hook_event_name":"Stop"'*|*'"hook_event_name": "Stop"'*) turn=turn ;; esac ;; esac
+if [ "$2" = close ] && [ -z "$turn" ]; then
+  # An ended turn concerns its own session only: do not start Node.js for every step of the others.
+  for wait in "$1"-*.json "$1"-open.*; do
+    [ -e "$wait" ] || continue
+    case $wait in *-turn.json) grep -qF "\\"session\\":\\"$session\\"" "$wait" 2>/dev/null || { wait=; continue; } ;; esac
+    break
+  done
   # What the other client left is removed after a day, even if that client never runs again.
   if [ ! -e "$wait" ]; then
     for wait in *.json*; do [ -e "$wait" ] && break; done
@@ -394,11 +406,10 @@ if [ "$2" = open ] && [ "$1" != vibe ]; then
     [ -f "$prior" ] && pending="$pending $prior"
   done
 fi
-marker=$(mktemp "$1-$2.XXXXXX" 2>/dev/null) || { rm -f "$home/heard-$1-$3"; exit 0; }  # A full disk: do not pass for heard.
-session=$(printf '%.2000s' "$input")
-session=\${session#*'"session_id"'}
-session=\${session#*'"'}
-printf '%s\\n%s' "\${session%%'"'*}" "$pending" >"$marker"
+# The end of a turn may add a line, so the events that follow wait for it as they do for a request.
+if [ -n "$turn" ]; then kind=open; else kind=$2; fi
+marker=$(mktemp "$1-$kind.XXXXXX" 2>/dev/null) || { rm -f "$home/heard-$1-$3"; exit 0; }  # A full disk: do not pass for heard.
+printf '%s\\n%s\\n%s' "$session" "$pending" "$turn" >"$marker"
 above=$(/bin/ps -o ppid= -p "$PPID" 2>/dev/null)
 note() {
   trap '' HUP INT

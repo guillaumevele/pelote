@@ -311,14 +311,20 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
     quiet: row.kind !== 'list' && (row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour))
     // One rule: what waits right now, oldest first, then what was imported, oldest first.
   })).sort((a, b) => (a.kind === 'list') - (b.kind === 'list') || a.at.localeCompare(b.at));
-  markTerminals(waits, found);
-  return waits;
+  // A turn that ended in a session since closed asks for nothing any more.
+  const kept = waits.filter(row => !(row.kind === 'turn' && row.quiet));
+  markTerminals(kept, found);
+  return kept;
 }
 
-export function describe({ kind, name, text, quiet }, short = false) {
+// An agent that only finished its turn waits for nothing: it is shown, and never counted.
+export const isDone = row => row.kind === 'turn' && !row.asks;
+
+export function describe({ kind, name, text, quiet, asks }, short = false) {
   if (kind === 'list') return `Decide: ${text}`;
   if (kind === 'report') return quiet ? `Reported more than an hour ago, and not closed: ${text}` : `Reported: ${text}`;
   if (quiet) return `Check ${name}: it stopped, or went silent, before an answer was seen.`;
+  if (kind === 'turn') return !asks ? `Finished its turn in ${name}.` : text ? `Reply in ${name}: ${text}` : `Reply to a question in the chat of ${name}.`;
   if (kind === 'question') return text ? `Answer in ${name}: ${text}` : `Answer a question in ${name}.`;
   if (kind === 'form') return `Fill in a form in ${name}.`;
   if (kind === 'plan') return `Review a plan in ${name}.`;
@@ -342,7 +348,7 @@ const answers = row => !['approval', 'list'].includes(row.kind);
 export function shortLine(home = peloteHome()) {
   const away = reportsElsewhere(home).map(({ name }) => name + ' reports elsewhere');
   if (!isUsed(home)) return away.join(', ') || 'Pelote: not connected';
-  const rows = readWaits(home);
+  const rows = readWaits(home).filter(row => !isDone(row));
   const asks = rows.filter(row => !row.quiet);
   const count = (n, one, more) => n ? [`${n} ${n > 1 ? more : one}`] : [];
   return [
@@ -393,7 +399,9 @@ export function fit(text, rows, columns, kinds = new Map()) {
 export function newCalls(rows, before, now = Date.now()) {
   const seen = new Map();
   let calls = 0;
-  for (const { key, quiet, kind, client } of rows) {
+  for (const row of rows) {
+    const { key, quiet, kind, client } = row;
+    if (isDone(row)) continue;
     if (quiet || kind === 'list' || kind === 'approval' && client === 'codex') continue;
     // The time of the first look, or null once it rang or was there from the start.
     let since = before ? before.has(key) ? before.get(key) : now : null;
@@ -417,7 +425,7 @@ function summary(rows) {
 const slug = name => name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
 
 export function liveSnapshot(home = peloteHome(), call) {
-  const groups = new Map(), waits = readWaits(home), mine = call && thisCall(waits, call);
+  const groups = new Map(), waits = readWaits(home).filter(row => !isDone(row)), mine = call && thisCall(waits, call);
   for (const row of waits) if (row !== mine) groups.set(row.place, [...groups.get(row.place) ?? [], row]);
   const projects = [...groups].map(([place, rows]) => {
     const asks = rows.filter(row => !row.quiet);

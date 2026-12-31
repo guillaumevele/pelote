@@ -1,0 +1,99 @@
+// The end of a turn: a question left in plain chat, or an agent that is simply done.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { newCalls, readWaits } from './live.mjs';
+import { world } from './world.fixture.mjs';
+
+const stop = (text, extra = {}) => ({ last_assistant_message: text, background_tasks: [], ...extra });
+const start = (t, ...options) => { const w = world(t); assert.equal(w.run('connect', '--yes', ...options).status, 0); return w; };
+const see = w => w.run('waiting').stdout;
+const bar = w => w.run('waiting', '--short').stdout.trim();
+
+for (const client of ['claude', 'codex']) test(`${client}: a plain question is listed when nothing else waits, and the reply clears it`, t => {
+  const w = start(t);
+  w.fire(client, 'Stop', stop('Tests pass.\n\nShall I open the secret-plan request?'));
+  assert.match(see(w), /Asked you in chat\n.*Atlas.*Reply to a question in the chat of/);
+  assert.match(bar(w), /^1 answer/);
+  assert.equal(w.live().projects[0].status, 'decision');
+  for (const name of readdirSync(join(w.state, 'waits'))) assert.doesNotMatch(readFileSync(join(w.state, 'waits', name), 'utf8'), /secret-plan|Tests pass/);
+  w.fire(client, 'UserPromptSubmit');
+  assert.doesNotMatch(see(w), /Asked you|Finished/);
+});
+
+test('an agent that finished is shown, without a count, a decision or a sound', t => {
+  const w = start(t);
+  w.fire('claude', 'Stop', stop('All done.'));
+  assert.match(see(w), /Finished {2}Atlas just now/);
+  assert.doesNotMatch(see(w), /Asked you|Needs/);
+  assert.doesNotMatch(bar(w), /answer|approval|check/);
+  assert.equal(w.live().projects.length, 0);
+  const rows = readWaits(w.state);
+  assert.equal(newCalls(rows, newCalls(rows, new Map(), 0).seen, 9000).calls, 0);
+});
+
+test('only the last paragraph counts, outside code and links', t => {
+  const w = start(t);
+  const asks = text => { w.fire('claude', 'Stop', stop(text)); return /Asked you/.test(see(w)); };
+  assert.equal(asks('Why did it fail? A typo.\n\nFixed.'), false);
+  assert.equal(asks('Done.\n\n```js\na ? b : c\n```'), false);
+  assert.equal(asks('See https://example.org/?q=1 and `x?.y`.'), false);
+  assert.equal(asks('Which one?\n1. Blue\n2. Green'), true);
+  assert.equal(asks(undefined), false);
+});
+
+test('the text of the question is kept only when asked for', t => {
+  const w = start(t, '--show-questions');
+  w.fire('claude', 'Stop', stop('A private detail.\n\nIt works. Shall I also update the docs?'));
+  assert.match(see(w), /Reply in Claude Code: Shall I also update the docs\?/);
+  assert.doesNotMatch(readFileSync(join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]), 'utf8'), /private detail|It works/);
+});
+
+test('a prompt sent at once leaves no ghost of the turn before', t => {
+  const w = start(t);
+  for (let i = 0; i < 8; i++) {
+    w.fire('claude', 'Stop', stop('Go on?'), false);
+    w.fire('claude', 'UserPromptSubmit', {}, false);
+    w.settle();
+    assert.doesNotMatch(see(w), /Asked you|Finished/, `round ${i}`);
+  }
+});
+
+test('nothing is said while a helper still works, but a shell left running does not hide the end', t => {
+  const w = start(t);
+  w.fire('claude', 'Stop', stop('Go on?', { background_tasks: [{ type: 'subagent' }] }));
+  assert.doesNotMatch(see(w), /Asked you|Finished/);
+  w.fire('claude', 'Stop', stop('Go on?', { background_tasks: [{ type: 'shell' }] }));
+  assert.match(see(w), /Asked you/);
+});
+
+test('an ended turn never hides a real approval, and work that resumes clears it', t => {
+  const w = start(t);
+  w.fire('claude', 'Stop', stop('Done.'));
+  w.fire('claude', 'Notification', { notification_type: 'permission_prompt' });
+  assert.match(see(w), /Needs an approval/);
+  assert.doesNotMatch(see(w), /Finished/);
+  w.fire('claude', 'Stop', stop('Done.'));
+  w.fire('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+  assert.doesNotMatch(see(w), /Finished|Needs/);
+});
+
+test('two sessions keep their own ends', t => {
+  const w = start(t);
+  w.fire('claude', 'Stop', stop('Which cover?', { session_id: 'left' }));
+  w.fire('claude', 'Stop', stop('Done.', { session_id: 'right' }));
+  w.fire('claude', 'PostToolUse', { session_id: 'third', tool_name: 'Bash', tool_input: { command: 'ls' } });
+  assert.match(see(w), /Asked you in chat/);
+  assert.match(see(w), /Finished/);
+  w.fire('claude', 'SessionEnd', { session_id: 'left' });
+  assert.doesNotMatch(see(w), /Asked you/);
+  assert.match(see(w), /Finished/);
+});
+
+test('disconnect leaves none of these notes', t => {
+  const w = start(t);
+  w.fire('claude', 'Stop', stop('Go on?'));
+  assert.equal(w.run('disconnect').status, 0);
+  assert.doesNotMatch(readdirSync(w.root, { recursive: true }).join('\n'), /-turn\.json/);
+});

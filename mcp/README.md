@@ -47,7 +47,7 @@ If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe
 
 ### Check your first question
 
-In Claude Code, ask “Use AskUserQuestion to let me choose a cover color. Offer Blue and Green.” Leave the picker open. A plain chat question sends no event.
+In Claude Code, ask “Use AskUserQuestion to let me choose a cover color. Offer Blue and Green.” Leave the picker open. A question written in plain chat appears once the turn ends, under **Asked you in chat**.
 
 Run `node pelote.mjs waiting` in another terminal in `pelote/mcp`. Under **Needs your answer**, expect your project and `Answer a question in Claude Code.` With `--show-questions`, expect the question text instead. Pick a color in Claude Code and run `waiting` again. That row should be gone.
 
@@ -58,7 +58,7 @@ Start `node pelote.mjs waiting --watch`, then open a fresh agent session in a se
 | What you see | What to check |
 | --- | --- |
 | `has not reported since connect` | Check the settings folder next to the tool. In Codex CLI, open `/hooks` to review the hooks. Silence alone cannot tell you whether you approved them. |
-| `Last heard` but no question | The client has sent an event. Plain chat is invisible. In Claude Code ask for `AskUserQuestion`. In Codex CLI, enter `/plan` and ask for `request_user_input`. |
+| `Last heard` but no question | The client has sent an event. In Vibe and OpenCode, plain chat is invisible. In Claude Code ask for `AskUserQuestion`. In Codex CLI, enter `/plan` and ask for `request_user_input`. |
 | A wait remains after you reply | Check the session before acting again. Some approvals clear only at the end of the command or turn. [Limits by tool](#what-it-does) |
 
 The last signal is historical. If you have several settings folders for one tool, each has its own time. Folders without a signal are marked separately. A short status line or JSON output never includes terminal labels.
@@ -193,7 +193,7 @@ Until `disconnect` puts them back, `~/.pelote` also holds a full copy of your se
 
 - Hooks turned off in the settings of one project, or by your organization, are not noticed.
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends. `waiting` says so once, under the list, and the MCP server on each line.
-- A question an agent writes as plain text at the end of its turn is not detected. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.
+- When Claude Code or Codex ends a turn, Pelote looks for a question mark in the last paragraph, outside code and links. With one, the project appears under **Asked you in chat**. Without one, it appears in the `Finished` line, which never rings and is not counted. The message itself is not kept, unless you chose `--show-questions`: then the question alone is. A request without a question mark is missed, and a rhetorical question is listed. Vibe and OpenCode do not report this. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.
 - Codex can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
 - When you approve a command in Mistral Vibe, then interrupt it while it runs, the line stays until your next message or the end of the session: Vibe reports nothing at that moment.
 - When you refuse a tool of an MCP server in Codex, the line stays until Codex ends its turn: no hook says it earlier.

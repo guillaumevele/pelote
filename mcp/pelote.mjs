@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
-import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
+import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // npx puts its .bin on PATH for one command only. A new terminal needs
 // the actual script, even if its own folder has a file called pelote.mjs.
@@ -85,7 +85,8 @@ function listOf(rows, kinds = new Map()) {
   const width = Math.max(0, ...rows.map(r => plain(r.title).length));
   const lines = [];
   for (const [title, code, keep] of [
-    ['Needs your answer', '1;35', r => !r.quiet && !['approval', 'list'].includes(r.kind)],
+    ['Needs your answer', '1;35', r => !r.quiet && !['approval', 'list', 'turn'].includes(r.kind)],
+    ['Asked you in chat', '1;35', r => r.kind === 'turn' && r.asks],
     ['Needs an approval', '1;33', r => !r.quiet && r.kind === 'approval'],
     ['No news', '1;90', r => r.quiet],
     ['From your lists', '1;35', r => r.kind === 'list']
@@ -101,6 +102,14 @@ function listOf(rows, kinds = new Map()) {
     }
     if (doubt(group)) lines.push(paint('90', '  ' + doubt(group)));
     lines.push('');
+  }
+  // One line is enough: nothing here waits for an answer. The latest first.
+  const over = rows.filter(isDone).sort((a, b) => b.at.localeCompare(a.at));
+  if (over.length) {
+    const names = [...new Map(over.map(r => [`${r.title}\n${r.place}\n${r.client}`, `${plain(r.title)} ${ago(r.at)}`]).reverse()).values()].reverse();
+    const line = `${paint('1;32', 'Finished')}  ${names.slice(0, 4).join(', ')}${names.length > 4 ? `, and ${names.length - 4} more` : ''}`;
+    kinds.set(line, 'finished');
+    lines.push(line, '');
   }
   return lines;
 }
@@ -120,7 +129,7 @@ function screen(rows, kinds = new Map(), note) {
   const doubts = [...silentClients({ command: again }).map(line => paint('90', plain(line))), ...reportsElsewhere().map(away)];
   const seen = new Set();
   for (const row of live) {
-    if (row.quiet || !ids.includes(row.client)) continue;
+    if (row.quiet || isDone(row) || !ids.includes(row.client)) continue;
     const key = JSON.stringify([row.client, row.place, row.terminal]);
     if (seen.has(key)) {
       doubts.unshift('Some waits look alike. Check each request in your tool before answering.');
@@ -155,9 +164,10 @@ function demo() {
   const row = (title, client, kind, minutes, more) => ({ title, client, name: clientNames[client], kind, quiet: false, at: new Date(Date.now() - minutes * 60_000).toISOString(), ...more });
   return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf([
     row('website', 'claude', 'question', 4), row('podcast', 'opencode', 'question', 1, { text: 'Which intro, calm or lively?' }),
+    row('choir-app', 'codex', 'turn', 12, { asks: true, text: 'Shall I also update the tests?' }), row('shop', 'claude', 'turn', 3, { asks: false }),
     row('website', 'codex', 'approval', 2), row('garden-app', 'vibe', 'approval', 0), row('newsletter', 'claude', 'question', 185, { quiet: true }),
     { title: 'studio/site', kind: 'list', quiet: false, text: '#12 Which cover for the launch?', project: 'studio/site', list: 'studio/site', imported: true, at: new Date(Date.now() - 7_200_000).toISOString() }
-  ]), 'To see your own: https://github.com/guillaumevele/pelote#connect-your-own-agents'].join('\n');
+  ]), `To see your own agents: ${me} connect`].join('\n');
 }
 
 async function connect(options) {
@@ -198,7 +208,7 @@ async function connect(options) {
     for (const step of [...quiet, ...todo.filter(step => step.switched)]) console.log(options.showQuestions ? `\n${step.name}: Pelote will now keep the text of its questions.`
       : `\n${step.name}: until now Pelote kept the text of its questions. It will stop, unless you add --show-questions.`);
     if (todo.length) console.log(`\nEach hook runs ${peloteHome()}/hook.sh, which notes which tool it was, the project folder name, the time and the kind of wait.` +
-      `\n${keepsText ? 'It also keeps the text of a question until you answer it.' : 'By default it keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')} A question written as plain text is not detected.` +
+      `\n${keepsText ? 'It also keeps the text of a question until you answer it.' : 'By default it keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')} In Claude Code and Codex, a question left in plain chat is noticed when the turn ends. Vibe and OpenCode do not report it.` +
       (offerText ? `\nTo save and show question text from ${listed(activeTextTools.map(step => step.name), 'and')}, rerun this command with --show-questions.` : '') +
       (offerText || options.showQuestions ? textTools.filter(step => step.off).map(step =>
         `\nWith --show-questions, Pelote will save question text from ${step.name} if you turn its hooks back on.`).join('') : '') +
@@ -257,7 +267,7 @@ async function connect(options) {
     console.log('\nIn Claude Code, try: Use AskUserQuestion to let me pick Blue or Green.');
   }
   if (ready('codex') || ready('claude')) {
-    console.log('Look for your project under "Needs your answer". Answer in the original tool to clear the line. Plain chat is invisible.');
+    console.log('Look for your project under "Needs your answer". Answer in the original tool to clear the line. A question left in plain chat appears under "Asked you in chat" when the turn ends.');
   }
   console.log('\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
   return failed ? 1 : 0;

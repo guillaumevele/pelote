@@ -8,10 +8,10 @@ import { basename, dirname, join } from 'node:path';
 
 const short = value => createHash('sha256').update(String(value)).digest('hex').slice(0, 12);
 const questions = { AskUserQuestion: 'question', ExitPlanMode: 'plan', request_user_input: 'question' };
-const notice = 'notice';
+const notice = 'notice', turn = 'turn';
 
 // What this file and hook.sh write in the folder, and nothing else.
-const own = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
+const own = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice|turn)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
 
 // The same arguments may come back in another order.
 const sorted = (key, value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -91,6 +91,16 @@ function record() {
   try { return JSON.parse(readFileSync(join(home, `settings-${client}-${folder}.json`), 'utf8')); } catch { return null; }
 }
 
+// The question an agent leaves in its last paragraph, outside code and links. Without one, it only finished.
+function chatQuestion(message) {
+  if (typeof message !== 'string') return undefined;
+  const last = message.replace(/```[^]*?(?:```|$)/g, '').replace(/`[^`\n]*`|https?:\/\/\S+/g, '…').trim().split(/\n\s*\n/).at(-1).replace(/\s+/g, ' ');
+  const asked = last.match(/[^.!?？]*[?？]/g)?.at(-1).trim();
+  if (!asked) return undefined;
+  const letters = [...asked];
+  return letters.length > 200 ? letters.slice(0, 199).join('') + '…' : asked;
+}
+
 const remove = file => { try { unlinkSync(file); } catch { /* already gone */ } };
 
 const [home, client, mode, marker, show, folder, ...parents] = process.argv.slice(2);
@@ -116,8 +126,8 @@ const another = wait => Boolean(wait.pid) && (asker.pid ? wait.pid !== asker.pid
 
 // A hook already running during an upgrade has only the first line.
 function markerInfo(file) {
-  const [id, prior] = readFileSync(file, 'utf8').split('\n');
-  return { id, prior: prior?.split(' ').filter(Boolean) };
+  const [id, prior, kind] = readFileSync(file, 'utf8').split('\n');
+  return { id, prior: prior?.split(' ').filter(Boolean), ends: kind === turn };
 }
 
 // Requests and ends that came before this event may still be on their way to the disk.
@@ -139,6 +149,8 @@ async function settled(prior) {
     try { from = markerInfo(file); } catch { return false; }
     if (!from.id) return age < 2000;
     if (from.id !== String(event.session_id) || from.prior?.includes(marker)) return false;
+    // Two ends at the same instant must not wait for each other.
+    if (from.ends && name === 'Stop' && time(file) === at && row > marker) return false;
     if (age > 30_000) remove(file);
     return age <= 30_000;
   });
@@ -158,7 +170,7 @@ function known() {
   // It does not say which agent asks, so any wait of the session may be the same prompt.
   return readdirSync(waits).some(row => {
     if (!row.startsWith(session) || !row.endsWith('.json')) return false;
-    try { const wait = JSON.parse(readFileSync(join(waits, row))); return !wait.unsure && (!wait.pid || alive(wait) && !another(wait)); } catch { return false; }
+    try { const wait = JSON.parse(readFileSync(join(waits, row))); return wait.kind !== turn && !wait.unsure && (!wait.pid || alive(wait) && !another(wait)); } catch { return false; }
   });
 }
 
@@ -186,7 +198,10 @@ for (const row of readdirSync(waits).filter(row => own.test(row))) {
 if (mode === 'open' && client !== 'vibe') {
   const { prior } = markerInfo(join(waits, marker));
   if (name === 'Notification') await settled(prior);
-  else if (prior) await settled(prior.filter(row => row.startsWith(client + '-close.')));
+  else if (prior) await settled(prior.filter(row => {
+    if (row.startsWith(client + '-close.')) return true;
+    try { return markerInfo(join(waits, row)).ends; } catch { return false; }
+  }));
 }
 if (mode === 'open' && !known()) {
   const root = projectRoot(event.cwd);
@@ -201,13 +216,16 @@ if (mode === 'open' && !known()) {
   const settings = record();
   if (show === 'text' && settings?.texts === true && kind === 'question') wait.text = questionText(event);
   if (!skip && settings) put(file, wait);
+  // It asks for something, so it is at work again.
+  const ended = join(waits, mine + turn + '.json');
+  if (!newer(noted(ended)) && !another(noted(ended))) remove(ended);
 } else if (mode === 'close') {
   await settled();
   // Claude Code lists what still runs when a turn ends: without a helper, no helper can be asking.
   const alone = name === 'Stop' && Array.isArray(event.background_tasks) &&
     !event.background_tasks.some(task => !['shell', 'monitor', 'MCP task'].includes(task?.type));
   const ended = ['SessionEnd', 'session_end'].includes(name) || alone ? [session]
-    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? [mine + call(event), mine + twin()] : [mine];
+    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? [mine + call(event), mine + twin(), mine + turn] : [mine];
   for (const row of readdirSync(waits)) {
     if (!row.startsWith(session)) continue;
     const file = join(waits, row);
@@ -221,5 +239,16 @@ if (mode === 'open' && !known()) {
       // An interruption stops some helpers and not others, and does not say which.
       else if (name === 'Interrupt') put(file, { ...wait, unsure: true });
     } catch { /* already gone */ }
+  }
+  // While a helper still works, the agent will go on by itself.
+  const helped = Array.isArray(event.background_tasks) && !alone;
+  if (name === 'Stop' && ['claude', 'codex'].includes(client) && !helped) {
+    const file = join(waits, mine + turn + '.json'), asked = chatQuestion(event.last_assistant_message), root = projectRoot(event.cwd);
+    let before = {};
+    try { before = JSON.parse(readFileSync(file)); } catch { /* the first one */ }
+    const settings = record();
+    if (settings && !newer(before) && !another(before)) put(file, { client, folder, kind: turn, asks: asked !== undefined, session: String(event.session_id),
+      project: basename(root).trim() || 'Computer', place: short(root), at: new Date(at).toISOString(), ...asker,
+      ...show === 'text' && settings.texts === true && asked !== undefined && { text: asked } });
   }
 }
