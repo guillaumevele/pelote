@@ -115,6 +115,8 @@ test('only the sentence that asks is kept: not the line above, and a file name s
     ['**Key = SECRET-1.** Shall I go on?', 'Shall I go on?', /SECRET-1/],
     ['(Key = SECRET-1.) Shall I go on?', 'Shall I go on?', /SECRET-1/],
     ['"SECRET-1." Shall I go on?', 'Shall I go on?', /SECRET-1/],
+    ['Fixed. Shall I run `npm test` now?', 'Shall I run … now?', /Fixed/],
+    ['Read it. Should I open https://example.com/a first?', 'Should I open … first?', /Read it/],
     ['Edited it. Shall I change package.json too?', 'Shall I change package.json too?', /Edited/],
     ['Blue or green?\n1. Blue\n2. Green', 'Blue or green?', /2\. Green/]
   ]) {

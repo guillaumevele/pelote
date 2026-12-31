@@ -107,7 +107,7 @@ function chatQuestion(message) {
     if (!/\s/.test(last[space])) return false;
     let sign = space - 1;
     while (sign >= 0 && '*_~"\'”’»)]'.includes(last[sign])) sign--;
-    return sign >= 0 && '.!?…'.includes(last[sign]);
+    return sign >= 0 && '.!?'.includes(last[sign]);
   };
   while (start > 0 && !/[\n？。！]/.test(last[start - 1]) && !ended(start)) start--;
   const asked = last.slice(start, end + 1).trim().replace(/\s+/g, ' ');
