@@ -102,7 +102,14 @@ function chatQuestion(message) {
   let start = end;
   while (start > 0 && '?？!'.includes(last[start - 1])) start--;
   // A dot ends a sentence only before a space: "package.json" stays whole.
-  while (start > 0 && !/[\n？。！]/.test(last[start - 1]) && !('.!?'.includes(last[start - 1]) && /\s/.test(last[start]))) start--;
+  // Bold, quotes and brackets may close in between: "**The key is 12.** Shall I go on?"
+  const ended = space => {
+    if (!/\s/.test(last[space])) return false;
+    let sign = space - 1;
+    while (sign >= 0 && '*_~"\'”’»)]'.includes(last[sign])) sign--;
+    return sign >= 0 && '.!?…'.includes(last[sign]);
+  };
+  while (start > 0 && !/[\n？。！]/.test(last[start - 1]) && !ended(start)) start--;
   const asked = last.slice(start, end + 1).trim().replace(/\s+/g, ' ');
   const letters = [...asked];
   return letters.length > 200 ? letters.slice(0, 199).join('') + '…' : asked;

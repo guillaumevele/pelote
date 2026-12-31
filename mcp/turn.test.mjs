@@ -112,6 +112,9 @@ test('only the sentence that asks is kept: not the line above, and a file name s
   const w = start(t, '--show-questions');
   for (const [text, asked, gone] of [
     ['Temporary key = SECRET-1\nShall I go on?', 'Shall I go on?', /SECRET-1/],
+    ['**Key = SECRET-1.** Shall I go on?', 'Shall I go on?', /SECRET-1/],
+    ['(Key = SECRET-1.) Shall I go on?', 'Shall I go on?', /SECRET-1/],
+    ['"SECRET-1." Shall I go on?', 'Shall I go on?', /SECRET-1/],
     ['Edited it. Shall I change package.json too?', 'Shall I change package.json too?', /Edited/],
     ['Blue or green?\n1. Blue\n2. Green', 'Blue or green?', /2\. Green/]
   ]) {
