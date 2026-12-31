@@ -87,7 +87,8 @@ exec ${quote(process.execPath)} "$@"
   writeFileSync(join(w.root, 'bin', 'mktemp'), `#!/bin/sh
 case "$1" in
   *close*) name=claude-close.mmmmmm;;
-  *) if [ -e claude-open.zzzzzz ]; then name=claude-open.aaaaaa; else name=claude-open.zzzzzz; fi;;
+  # The end of a turn may add a line, so its marker is an opening too.
+  *) for name in claude-open.zzzzzz claude-open.mmmmmm claude-open.aaaaaa; do [ -e "$name" ] || break; done;;
 esac
 : > "$name" && echo "$name"
 `, { mode: 0o755 });

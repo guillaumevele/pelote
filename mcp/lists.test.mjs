@@ -275,7 +275,7 @@ test('an import without a decision shows none, whatever its status', t => {
 test('an imported decision does not hide that the tools reported nothing', t => {
   const w = world(t);
   w.run('connect', '--yes', '--claude');
-  w.fire('claude', 'Stop');
+  w.fire('claude', 'UserPromptSubmit');
   load(w, [issue(3, 'Pick a cover', needs)]);
   assert.match(w.run('waiting').stdout, /^Nothing reported\. Last heard: Claude Code just now\.\n\nConnected: [^\n]*\n\nFrom your lists\n/);
 });

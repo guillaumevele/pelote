@@ -173,6 +173,13 @@ function demo() {
   return ['Made-up projects. Nothing was read or changed on this computer.', '', ...listOf(live), ...listOf([imported]), `To see your own agents: ${me} connect`].join('\n');
 }
 
+// Only about the tools of this run.
+function chat(steps) {
+  const [told, silent] = [['claude', 'codex'], ['vibe', 'opencode']].map(some => steps.filter(step => some.includes(step.id)).map(step => step.name));
+  return (told.length ? ` In ${listed(told, 'and')}, a question left in plain chat is noticed when the turn ends.` : '') +
+    (silent.length ? ` ${listed(silent, 'and')} ${silent.length > 1 ? 'do' : 'does'} not report a question left in plain chat.` : '');
+}
+
 async function connect(options) {
   const [stranger] = strangers();
   if (stranger) {
@@ -211,7 +218,7 @@ async function connect(options) {
     for (const step of [...quiet, ...todo.filter(step => step.switched)]) console.log(options.showQuestions ? `\n${step.name}: Pelote will now keep the text of its questions.`
       : `\n${step.name}: until now Pelote kept the text of its questions. It will stop, unless you add --show-questions.`);
     if (todo.length) console.log(`\nEach hook runs ${peloteHome()}/hook.sh, which notes which tool it was, the project folder name, the time and the kind of wait.` +
-      `\n${keepsText ? 'It also keeps the text of a question until you answer it.' : 'By default it keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')} In Claude Code and Codex, a question left in plain chat is noticed when the turn ends. Vibe and OpenCode do not report it.` +
+      `\n${keepsText ? 'It also keeps the text of a question until you answer it.' : 'By default it keeps no question, command or conversation.' + (others ? ' Another connected settings folder still keeps the text of its questions.' : '')}${chat(todo)}` +
       (offerText ? `\nTo save and show question text from ${listed(activeTextTools.map(step => step.name), 'and')}, rerun this command with --show-questions.` : '') +
       (offerText || options.showQuestions ? textTools.filter(step => step.off).map(step =>
         `\nWith --show-questions, Pelote will save question text from ${step.name} if you turn its hooks back on.`).join('') : '') +

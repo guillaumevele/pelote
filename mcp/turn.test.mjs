@@ -42,6 +42,9 @@ test('only the last paragraph counts, outside code and links', t => {
   assert.equal(asks('See https://example.org/?q=1 and `x?.y`.'), false);
   assert.equal(asks('Which one?\n1. Blue\n2. Green'), true);
   assert.equal(asks(undefined), false);
+  assert.equal(asks('Sure! Really??'), true);
+  assert.equal(asks('?'), true);
+  assert.equal(asks('続けますか？'), true);
 });
 
 for (const [client, name] of [['claude', 'Claude Code'], ['codex', 'Codex']]) test(`${client}: the text of the question is kept only when asked for`, t => {
@@ -49,6 +52,9 @@ for (const [client, name] of [['claude', 'Claude Code'], ['codex', 'Codex']]) te
   w.fire(client, 'Stop', stop('A private detail.\n\nIt works. Shall I also update the docs?'));
   assert.match(see(w), new RegExp(`Reply in ${name}: Shall I also update the docs\\?`));
   assert.doesNotMatch(readFileSync(join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]), 'utf8'), /private detail|It works/);
+  w.fire(client, 'Stop', stop('Fine! Go on, really?!?'));
+  assert.match(see(w), new RegExp(`Reply in ${name}: Go on, really\\?!\\?`));
+  w.fire(client, 'Stop', stop('It works. Shall I also update the docs?'));
   assert.equal(w.run('connect', '--yes').status, 0);
   assert.doesNotMatch(readFileSync(join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]), 'utf8'), /update the docs/);
 });

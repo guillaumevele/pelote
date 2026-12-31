@@ -95,8 +95,13 @@ function record() {
 function chatQuestion(message) {
   if (typeof message !== 'string') return undefined;
   const last = message.replace(/```[^]*?(?:```|$)/g, '').replace(/`[^`\n]*`|https?:\/\/\S+/g, '…').trim().split(/\n\s*\n/).at(-1).replace(/\s+/g, ' ');
-  const asked = last.match(/[^.!?？]*[?？]/g)?.at(-1).trim();
-  if (!asked) return undefined;
+  // Plain searches, not one expression: a very long message must stay quick.
+  const end = Math.max(last.lastIndexOf('?'), last.lastIndexOf('？'));
+  if (end < 0) return undefined;
+  let start = end;
+  while (start > 0 && '?？!'.includes(last[start - 1])) start--;
+  if (start) start = Math.max(...['.', '!', '?', '？'].map(sign => last.lastIndexOf(sign, start - 1))) + 1;
+  const asked = last.slice(start, end + 1).trim();
   const letters = [...asked];
   return letters.length > 200 ? letters.slice(0, 199).join('') + '…' : asked;
 }

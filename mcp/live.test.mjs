@@ -8,7 +8,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { createPeloteServer } from './server.mjs';
 import { world } from './world.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
-import { doubt, fit, newCalls, readWaits } from './live.mjs';
+import { doubt, fit, newCalls, readWaits, isDone } from './live.mjs';
 
 const secret = 'EXEMPLE_CONFIDENTIEL_FICTIF';
 
@@ -27,6 +27,9 @@ async function projects(w, t, filters = {}) {
 
 const question = { tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: secret + ' ?', header: 'H', options: [] }] } };
 const command = { tool_name: 'Bash', tool_input: { command: 'echo ' + secret, description: 'why' } };
+
+// The note of an ended turn is not a wait.
+const ended = name => name.endsWith('-turn.json');
 
 test('a question from Claude Code becomes a decision, then leaves once answered', async t => {
   const w = world(t);
@@ -608,8 +611,8 @@ test('the end of a session leaves no half-written wait behind', t => {
 test('Pelote says when it can no longer hear a client', t => {
   const w = world(t);
   w.run('connect', '--yes');
-  w.fire('claude', 'Stop');
-  w.fire('codex', 'Stop');
+  w.fire('claude', 'UserPromptSubmit');
+  w.fire('codex', 'UserPromptSubmit');
   assert.equal(w.run('waiting').stdout, 'Nothing reported. Last heard: Claude Code just now, Codex just now.\n\nConnected: Claude Code (~/claude), Codex (~/codex).\n');
   const kept = readFileSync(w.file('claude'), 'utf8');
   for (const [text, said, script = said] of [
@@ -732,10 +735,10 @@ test('what a killed client left goes away when only the other client works', asy
   await new Promise(done => client.stdout.once('data', done));
   change(live, { pid: client.pid });
   // Within the day, both stay.
-  w.fire('codex', 'Stop');
+  w.fire('codex', 'UserPromptSubmit');
   assert.equal(readdirSync(waits).length, 2);
   for (const name of [dead, live]) utimesSync(join(waits, name), old, old);
-  w.fire('codex', 'Stop');
+  w.fire('codex', 'UserPromptSubmit');
   assert.deepEqual(readdirSync(waits), [live]);
 });
 
@@ -877,7 +880,8 @@ test('each settings folder answers for its own waits and its own choice about te
   w.run('connect', '--yes');
   late('Private C?');
   const kept = () => readdirSync(join(w.state, 'waits')).map(name => readFileSync(join(w.state, 'waits', name), 'utf8')).join();
-  assert.equal(readWaits(w.state).length, 2);
+  // The end of the turn in the second folder is noted too, and waits for nothing.
+  assert.equal(readWaits(w.state).filter(row => !isDone(row)).length, 2);
   assert.doesNotMatch(kept(), /Private/);
   // One client cannot be disconnected: the other one still is, with its waits.
   writeFileSync(w.file('codex'), '// note\n' + readFileSync(w.file('codex'), 'utf8'));
@@ -932,7 +936,7 @@ test('a clock set back does not keep an answered wait, and a dead wait does not 
   const w = world(t, { codex: null });
   w.run('connect', '--yes');
   const waits = join(w.state, 'waits');
-  const only = () => readdirSync(waits).filter(name => name.endsWith('.json'));
+  const only = () => readdirSync(waits).filter(name => name.endsWith('.json') && !ended(name));
   w.fire('claude', 'PermissionRequest', command);
   const file = join(waits, only()[0]), wait = JSON.parse(readFileSync(file, 'utf8'));
   writeFileSync(file, JSON.stringify({ ...wait, at: new Date(Date.now() + 300_000).toISOString() }));
@@ -1051,8 +1055,8 @@ test('demo shows made-up waits, and neither reads nor writes anything', t => {
   const w = world(t);
   const { status, stdout, stderr } = w.run('demo');
   assert.deepEqual([status, stderr], [0, '']);
-  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Needs an approval\n[^]*No news\n[^]*From your lists\n/);
-  assert.match(stdout, /github\.com\/guillaumevele\/pelote#connect-your-own-agents/);
+  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Asked you in chat\n[^]*Needs an approval\n[^]*No news\n[^]*Finished {2}[^]*From your lists\n/);
+  assert.match(stdout, /\nTo see your own agents: node pelote\.mjs connect\n$/);
   assert.ok(!existsSync(w.state));
   // Real waits stay out of it.
   w.run('connect', '--yes');
@@ -1179,7 +1183,7 @@ test('the second terminal of a session is heard when it asks without an event of
   const w = world(t);
   w.run('connect', '--yes', '--claude');
   const first = terminal(t, w, 'claude'), second = terminal(t, w, 'claude'), notice = ['Notification', { notification_type: 'permission_prompt' }];
-  const files = () => readdirSync(join(w.state, 'waits')).length;
+  const files = () => readdirSync(join(w.state, 'waits')).filter(name => !ended(name)).length;
   await first.fire('PermissionRequest', command);
   await first.fire(...notice);
   assert.equal(files(), 1);
@@ -1203,7 +1207,7 @@ test('when the process that asked is unknown, any end of the session still close
   const file = join(waits, readdirSync(waits)[0]);
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid: null, started: null }));
   w.fire('claude', 'Stop');
-  assert.deepEqual(readdirSync(waits), []);
+  assert.deepEqual(readdirSync(waits).filter(name => !ended(name)), []);
 });
 
 test('a dead client that its parent has not collected yet does not keep its wait', async t => {
@@ -1225,5 +1229,5 @@ test('a dead client that its parent has not collected yet does not keep its wait
   const name = spawnSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8' }).stdout.toLowerCase().match(/[a-z]+/)[0];
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid, process: name }));
   w.fire('claude', 'Stop');
-  assert.deepEqual(readdirSync(waits), []);
+  assert.deepEqual(readdirSync(waits).filter(name => !ended(name)), []);
 });
