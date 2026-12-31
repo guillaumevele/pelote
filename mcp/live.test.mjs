@@ -1215,8 +1215,8 @@ test('a dead client that its parent has not collected yet does not keep its wait
   w.run('connect', '--yes', '--claude');
   const waits = join(w.state, 'waits'), program = join(w.root, 'claude-dead');
   symlinkSync('/bin/bash', program);
-  // The shell becomes a program that never collects its children.
-  const parent = spawn('/bin/bash', ['-c', '"$0" -c exit & echo $!; exec sleep 60', program], { stdio: ['ignore', 'pipe', 'inherit'] });
+  // The shell becomes a program that never collects its children. The child must outlive that change, or the shell collects it.
+  const parent = spawn('/bin/bash', ['-c', '"$0" -c "sleep 1; exit" & echo $!; exec sleep 60', program], { stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => parent.kill());
   const pid = Number(await new Promise(done => parent.stdout.once('data', done)));
   for (let i = 0; !/^Z/.test(spawnSync('/bin/ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim()); i++) {
