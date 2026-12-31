@@ -12,6 +12,7 @@ One main orchestrator reports to me on all of it, and it kept spamming me. With 
 
 So I made the screen I was missing. I open it on my phone, I see what needs me, I answer, and I close it.
 
+<!-- Film: to replace it, change the two links, the picture, its text and the length below. -->
 <p align="center"><a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4"><img src="assets/film.jpg" width="86%" alt="The film: All your AIs. One thread."></a><br><sub><a href="https://guillaumevele.github.io/pelote/film/Pelote-EN.mp4">The film</a> shows the private phone app in 39 seconds, with sound.</sub></p>
 
 ## How the app fits into my day

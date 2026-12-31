@@ -53,18 +53,18 @@ node pelote.mjs waiting --watch
 
 Your project appears under **Needs your answer**. Pick a color in the tool, and the line goes away. Nothing there? [Check the first signal](mcp/README.md#first-signal).
 
-To stop, run `node pelote.mjs disconnect`. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out).
+To stop, run `node pelote.mjs disconnect`. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out). If they have moved, it says where it left your copy.
 
 ## What it can and cannot see
 
-| Tool | Question with choices | Approval | Question in plain chat |
+| Tool | Choices | Approval | Chat |
 | --- | :---: | :---: | :---: |
 | Claude Code | Yes | Yes | Yes |
 | Codex | In Plan mode | Yes | Yes |
 | Mistral Vibe | Yes | Yes | No |
 | OpenCode | Yes | Yes | No |
 
-A question in plain chat is found by its question mark, at the end of the last message. One without a question mark is missed.
+**Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, outside code and links. It misses the others.
 
 - **An empty list means that nothing was reported.** It is not proof that nothing waits. Cloud sessions are not seen. An approval can stay listed until its command ends. [Limits by tool](mcp/README.md#what-it-does)
 - **Question text stays off** unless you add `--show-questions` to `connect`. It is then kept on your disk until you answer. Vibe never gives it.

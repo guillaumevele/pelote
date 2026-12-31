@@ -1,7 +1,8 @@
 // The end of a turn: a question left in plain chat, or an agent that is simply done.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newCalls, readWaits } from './live.mjs';
 import { world } from './world.fixture.mjs';
@@ -105,4 +106,44 @@ test('disconnect leaves none of these notes', t => {
   w.fire('claude', 'Stop', stop('Go on?'));
   assert.equal(w.run('disconnect').status, 0);
   assert.doesNotMatch(readdirSync(w.root, { recursive: true }).join('\n'), /-turn\.json/);
+});
+
+test('only the sentence that asks is kept: not the line above, and a file name stays whole', t => {
+  const w = start(t, '--show-questions');
+  for (const [text, asked, gone] of [
+    ['Temporary key = SECRET-1\nShall I go on?', 'Shall I go on?', /SECRET-1/],
+    ['Edited it. Shall I change package.json too?', 'Shall I change package.json too?', /Edited/],
+    ['Blue or green?\n1. Blue\n2. Green', 'Blue or green?', /2\. Green/]
+  ]) {
+    w.fire('claude', 'Stop', stop(text));
+    const kept = readWaits(w.state);
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0].text, asked);
+    for (const name of readdirSync(join(w.state, 'waits'))) assert.doesNotMatch(readFileSync(join(w.state, 'waits', name), 'utf8'), gone);
+    w.fire('claude', 'UserPromptSubmit');
+  }
+});
+
+test('finished projects: the latest first, each one once', t => {
+  const w = start(t), note = (id, project, hours) => writeFileSync(join(w.state, 'waits', `claude-${id}-turn.json`), JSON.stringify({
+    client: 'claude', folder: readdirSync(w.state).find(name => name.startsWith('settings-claude-')).split('-')[2].slice(0, 12),
+    kind: 'turn', asks: false, session: id, project, place: project, at: new Date(Date.now() - hours * 3600_000).toISOString() }));
+  note('a1', 'Atlas', 1); note('b', 'Boat', 2); note('a2', 'Atlas', 3);
+  assert.match(see(w), /Finished {2}Atlas 1 h ago, Boat 2 h ago$/m);
+});
+
+test('watch: an agent that finished leaves no number in the title', t => {
+  const w = start(t);
+  w.fire('claude', 'Stop', stop('All done.'));
+  const code = `
+    import { pathToFileURL } from 'node:url';
+    globalThis.setInterval = () => {};
+    process.stdout.isTTY = true;
+    await import(pathToFileURL(process.argv[1]));
+  `;
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', code, join(import.meta.dirname, 'pelote.mjs'), 'waiting', '--watch', '--bell'],
+    { env: { ...w.env, NO_COLOR: '1' }, encoding: 'utf8' });
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /Finished {2}Atlas/);
+  assert.doesNotMatch(stdout, /\(1\) Pelote/);
 });

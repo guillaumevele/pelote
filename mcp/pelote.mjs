@@ -106,7 +106,8 @@ function listOf(rows, kinds = new Map()) {
   // One line is enough: nothing here waits for an answer. The latest first.
   const over = rows.filter(isDone).sort((a, b) => b.at.localeCompare(a.at));
   if (over.length) {
-    const names = [...new Map(over.map(r => [`${r.title}\n${r.place}\n${r.client}`, `${plain(r.title)} ${ago(r.at)}`]).reverse()).values()].reverse();
+    const seen = new Set(), first = r => { const key = `${r.title}\n${r.place}\n${r.client}`; return !seen.has(key) && seen.add(key); };
+    const names = over.filter(first).map(r => `${plain(r.title)} ${ago(r.at)}`);
     const line = `${paint('1;32', 'Finished')}  ${names.slice(0, 4).join(', ')}${names.length > 4 ? `, and ${names.length - 4} more` : ''}`;
     kinds.set(line, 'finished');
     lines.push(line, '');
@@ -429,7 +430,7 @@ else if (command === 'add') {
     if (now !== last) process.stdout.write('\x1b[2J\x1b[H' + now + '\n');
     last = now;
     if (!bell || !rows) return;
-    const open = rows.filter(row => !row.quiet && row.kind !== 'list').length;
+    const open = rows.filter(row => !row.quiet && row.kind !== 'list' && !isDone(row)).length;
     if (open !== count) title(open ? `(${open}) Pelote` : 'Pelote');
     count = open;
     const next = newCalls(rows, seen);

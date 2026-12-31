@@ -6,6 +6,8 @@ Pelote is designed and built by Guillaume Velé. The projects, teams and figures
 
 [Rethink Sans](https://github.com/hans-thiessen/Rethink-Sans), by The Rethink Sans Project Authors, under the SIL Open Font License 1.1. The full license is included in the demo page.
 
+The terminal text in the README images is set in [DejaVu Sans Mono](https://dejavu-fonts.github.io), under the Bitstream Vera and DejaVu licenses.
+
 ## Icons
 
 Some interface icons come from [Lucide](https://lucide.dev), under the ISC License. The notice is included in the demo page.

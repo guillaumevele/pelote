@@ -92,16 +92,18 @@ function record() {
 }
 
 // The question an agent leaves in its last paragraph, outside code and links. Without one, it only finished.
+// Its own line and sentence, nothing before: the line above may hold a key.
 function chatQuestion(message) {
   if (typeof message !== 'string') return undefined;
-  const last = message.replace(/```[^]*?(?:```|$)/g, '').replace(/`[^`\n]*`|https?:\/\/\S+/g, '…').trim().split(/\n\s*\n/).at(-1).replace(/\s+/g, ' ');
+  const last = message.replace(/```[^]*?(?:```|$)/g, '').replace(/`[^`\n]*`|https?:\/\/\S+/g, '…').trim().split(/\n\s*\n/).at(-1);
   // Plain searches, not one expression: a very long message must stay quick.
   const end = Math.max(last.lastIndexOf('?'), last.lastIndexOf('？'));
   if (end < 0) return undefined;
   let start = end;
   while (start > 0 && '?？!'.includes(last[start - 1])) start--;
-  if (start) start = Math.max(...['.', '!', '?', '？'].map(sign => last.lastIndexOf(sign, start - 1))) + 1;
-  const asked = last.slice(start, end + 1).trim();
+  // A dot ends a sentence only before a space: "package.json" stays whole.
+  while (start > 0 && !/[\n？。！]/.test(last[start - 1]) && !('.!?'.includes(last[start - 1]) && /\s/.test(last[start]))) start--;
+  const asked = last.slice(start, end + 1).trim().replace(/\s+/g, ' ');
   const letters = [...asked];
   return letters.length > 200 ? letters.slice(0, 199).join('') + '…' : asked;
 }
