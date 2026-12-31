@@ -22,7 +22,9 @@ Pelote lists the questions and approval requests of Claude Code, Codex, Mistral 
 
 ## Try it
 
-You need Git and Node.js 20.19 or later, on macOS or Linux. Nothing else to install. The demo uses made-up projects and does not read or change your agent settings.
+Nothing to install: [open the demo in your browser](https://guillaumevele.github.io/pelote/). It shows my private phone app with made-up projects, not the terminal tool below.
+
+To try the terminal tool, you need Git and Node.js 20.19 or later, on macOS or Linux. Its demo uses made-up projects and does not read or change your agent settings.
 
 ```sh
 git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
