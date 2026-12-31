@@ -95,7 +95,10 @@ function record() {
 // Its own line and sentence, nothing before: the line above may hold a key.
 function chatQuestion(message) {
   if (typeof message !== 'string') return undefined;
-  const last = message.replace(/```[^]*?(?:```|$)/g, '').replace(/`[^`\n]*`|https?:\/\/\S+/g, '…').trim().split(/\n\s*\n/).at(-1);
+  // Stands for code and links. The sign after a link still ends its sentence.
+  const hidden = '\uE000';
+  const last = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '')
+    .replace(/`[^`\n]*`|https?:\/\/\S*[^\s.!?…,;:)>\]"'*_]/g, hidden).trim().split(/\n\s*\n/).at(-1);
   // Plain searches, not one expression: a very long message must stay quick.
   const end = Math.max(last.lastIndexOf('?'), last.lastIndexOf('？'));
   if (end < 0) return undefined;
@@ -107,10 +110,10 @@ function chatQuestion(message) {
     if (!/\s/.test(last[space])) return false;
     let sign = space - 1;
     while (sign >= 0 && '*_~"\'”’»)]'.includes(last[sign])) sign--;
-    return sign >= 0 && '.!?'.includes(last[sign]);
+    return sign >= 0 && '.!?…'.includes(last[sign]);
   };
   while (start > 0 && !/[\n？。！]/.test(last[start - 1]) && !ended(start)) start--;
-  const asked = last.slice(start, end + 1).trim().replace(/\s+/g, ' ');
+  const asked = last.slice(start, end + 1).trim().replace(/\s+/g, ' ').replaceAll(hidden, '…');
   const letters = [...asked];
   return letters.length > 200 ? letters.slice(0, 199).join('') + '…' : asked;
 }
