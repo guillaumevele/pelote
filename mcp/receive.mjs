@@ -249,6 +249,7 @@ if (mode === 'open' && !known()) {
     const settings = record();
     if (settings && !newer(before) && !another(before)) put(file, { client, folder, kind: turn, asks: asked !== undefined, session: String(event.session_id),
       project: basename(root).trim() || 'Computer', place: short(root), at: new Date(at).toISOString(), ...asker,
-      ...show === 'text' && settings.texts === true && asked !== undefined && { text: asked } });
+      // The hook of an ended turn never says "text": the choice made at connect decides.
+      ...settings.texts === true && asked !== undefined && { text: asked } });
   }
 }
