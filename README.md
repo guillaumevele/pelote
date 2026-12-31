@@ -1,16 +1,28 @@
-# Pelote
+<h1 align="center">
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/banner-phone-dark.png">
+<source media="(max-width: 600px)" srcset="assets/readme/banner-phone-light.png">
+<source media="(prefers-color-scheme: dark)" srcset="assets/readme/banner-dark.png">
+<img src="assets/readme/banner-light.png" width="100%" alt="Pelote. See which coding agent is waiting for you.">
+</picture>
+</h1>
 
-**Which agent needs your answer?** Leave one terminal open for Claude Code, Codex, Mistral Vibe and OpenCode. See the project, what it needs and how long it has waited. Answer in the original tool.
+**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know.
 
-<p align="center"><img src="assets/liste.png" width="720" alt="What pelote waiting prints, with made-up projects. Needs your answer: garden-fest, a question in Claude Code, 9 hours ago; choir-app, a question in Mistral Vibe, just now. From your lists: studio/site, issue 12, Which cover?, imported 2 hours ago."></p>
+Pelote lists the questions and approval requests of Claude Code, Codex, Mistral Vibe and OpenCode in one terminal. You answer in the tool that asked. Pelote never answers for you.
 
-Here, `garden-fest` has waited nine hours in Claude Code. If two sessions look alike, [terminal labels](mcp/README.md#which-terminal) such as `[pts/3]` can help. Without labels, check both. Pelote never opens a tab, replies or approves anything.
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/waiting-phone-dark.png">
+<source media="(max-width: 600px)" srcset="assets/readme/waiting-phone-light.png">
+<source media="(prefers-color-scheme: dark)" srcset="assets/readme/waiting-dark.png">
+<img src="assets/readme/waiting-light.png" width="100%" alt="What pelote waiting prints. Needs your answer: website, Answer in Claude Code: Blue or green?, 14 min ago. Asked you in chat: choir-app, Reply in Codex: Update the tests too?, 6 min ago. Needs an approval: podcast, Approve or refuse an action in OpenCode, 2 min ago. Finished: shop, 3 min ago.">
+</picture>
+
+<sub>Made-up projects, with question text turned on. It is off by default.</sub>
 
 ## Try it
 
-Already have the terminal package? Run `pelote demo`, then `pelote connect` when you want to review the settings changes. The [full guide and optional MCP server](https://github.com/guillaumevele/pelote/tree/main/mcp) live in the source repository.
-
-On macOS or Linux with Git and Node.js 20.19 or later, start in a folder where you want to keep Pelote. The demo uses made-up projects and leaves your agent settings alone.
+You need Git and Node.js 20.19 or later, on macOS or Linux. Nothing else to install. The demo uses made-up projects and does not read or change your agent settings.
 
 ```sh
 git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
@@ -20,48 +32,60 @@ git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
 
 ## Connect your own agents
 
-Stay in `pelote/mcp`. Run `connect` to preview the [settings changes](mcp/README.md#connect-your-tools) and decide whether to apply them. Add `--codex` or `--claude` to start with just one. Running it again can refresh Pelote’s own hook files without another prompt. No npm install is needed.
-
-**Question text is off by default.** To include it, add `--show-questions` to your chosen command, for example `node pelote.mjs connect --codex --show-questions` for Codex alone. Text stays on disk until you answer. Vibe never supplies it. Optional MCP clients can share it with their model providers.
+**1. Connect.** Stay in `pelote/mcp`. This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.
 
 ```sh
 node pelote.mjs connect
 ```
 
-Leave the list open in this terminal. Add `--bell` for a sound after five seconds. Codex approvals stay silent because Codex can review them itself.
+**2. Leave the list open.** Add `--bell` for a sound when a new wait lasts five seconds. Codex approvals stay silent, because Codex can review them itself.
 
 ```sh
 node pelote.mjs waiting --watch
 ```
 
-Open a **new session** in another terminal. Try one of these prompts.
+**3. Ask for a first question.** Open a new session in another terminal and paste one of these.
 
-| Tool | First question |
+| Tool | What to do |
 | --- | --- |
-| Claude Code | Use AskUserQuestion to let me pick Blue or Green. |
-| Codex CLI | Review the Pelote hooks with `/hooks`. Codex reports nothing until you trust them. Enter `/plan`, then ask “Use request_user_input to let me pick Blue or Green.” |
+| Claude Code | Ask: “Use AskUserQuestion to let me pick Blue or Green.” |
+| Codex CLI | Open `/hooks` and review the Pelote hooks. Codex reports nothing until you trust them. Then enter `/plan` and ask: “Use request_user_input to let me pick Blue or Green.” |
 
-When the tool shows a choice, look for your project under **Needs your answer**. Pick a color in that tool. Its line should disappear. If the agent only writes a chat message, Pelote cannot see it. For [T3 Code](mcp/README.md#what-it-does), review Codex hooks in the terminal first. Codex questions may be missing in T3.
+Your project appears under **Needs your answer**. Pick a color in the tool, and the line goes away. Nothing there? [Check the first signal](mcp/README.md#first-signal).
 
-**Next time**, use the `waiting --watch` command printed by `connect` from any folder. **Last heard** tells you when each tool last sent a signal. [Keep a shortcut](mcp/README.md#from-any-folder) or [troubleshoot a silent tool](mcp/README.md#first-signal).
+To stop, run `node pelote.mjs disconnect`. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out).
 
-**To disconnect**, run `node pelote.mjs disconnect`. This erases your lists and reports. It restores unchanged settings or removes its own edits where safe. [Check what it keeps](mcp/README.md#taking-it-out).
+## What it can and cannot see
 
-## What it does not do
+| Tool | Question with choices | Approval | Question in plain chat |
+| --- | :---: | :---: | :---: |
+| Claude Code | Yes | Yes | Yes |
+| Codex | In Plan mode | Yes | Yes |
+| Mistral Vibe | Yes | Yes | No |
+| OpenCode | Yes | Yes | No |
 
-- An empty list means nothing was reported. Pelote misses cloud sessions. An approval can remain listed until its command finishes. [Limits by tool](mcp/README.md#what-it-does)
-- Keep `~/.pelote` private. Settings backups can contain keys. Text added with [`pelote report`](mcp/README.md#from-a-script-or-another-agent) is always saved in plain text, even when question text is off.
+A question in plain chat is found by its question mark, at the end of the last message. One without a question mark is missed.
 
-If you only use Claude Code, its `claude agents` view may be enough.
+- **An empty list means that nothing was reported.** It is not proof that nothing waits. Cloud sessions are not seen. An approval can stay listed until its command ends. [Limits by tool](mcp/README.md#what-it-does)
+- **Question text stays off** unless you add `--show-questions` to `connect`. It is then kept on your disk until you answer. Vibe never gives it.
+- **Keep `~/.pelote` private.** Copies of your settings can contain keys, and [`pelote report`](mcp/README.md#from-a-script-or-another-agent) always saves its text.
+- **Pelote contacts no service to build this list.** Two options do ask others, when you use them: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) and [plan limits](mcp/README.md#plan-limits).
 
-[Terminal shortcuts](mcp/README.md#from-any-folder) · [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) · [Optional MCP server](mcp/README.md#add-it-to-a-client) · [Private phone app and sample demo](PHONE.md)
+If you only use Claude Code, its own `claude agents` view may be enough.
+
+## Go further
+
+- [Open the list from any folder](mcp/README.md#from-any-folder), or show a count in tmux or in a status line.
+- [Add GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) that wait for a decision to the same list.
+- [Let an agent read the list](mcp/README.md#add-it-to-a-client) through the optional MCP server. The client may pass what it reads to its model.
+- [See Pelote on a phone](PHONE.md): a browser demo and a film. That app is private.
 
 ## License
 
 The terminal tool and MCP server in [`mcp`](mcp) use the [Apache License 2.0](mcp/LICENSE).
 
-The demo, film, interface design, cat and Pelote name are © 2026 Guillaume Velé, all rights reserved. Share the link and borrow the ideas. Ask before reusing the files.
+The demo, film, images, interface design, cat and Pelote name are © 2026 Guillaume Velé, all rights reserved. Share the link and borrow the ideas. Ask before reusing the files.
 
 ## Credits
 
-Built by [Guillaume Velé](https://github.com/guillaumevele). [Third-party assets](CREDITS.md) retain their licenses. Product names and logos belong to their owners and imply no partnership.
+Built by [Guillaume Velé](https://github.com/guillaumevele). [Third-party assets](CREDITS.md) keep their licenses. Product names belong to their owners and imply no partnership.

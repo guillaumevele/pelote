@@ -1,6 +1,6 @@
 # Pelote on a phone
 
-**This is a demo with made-up projects.** The app I use is private. The demo cannot read your sessions or send answers to your agents. [Try the demo in your browser](https://guillaumevele.github.io/pelote/) or [install the terminal tool](README.md#connect-your-own-agents).
+**This is a demo with made-up projects.** The app I use is private. The demo cannot read your sessions or send answers to your agents. [Try the demo in your browser](https://guillaumevele.github.io/pelote/) or [install the free terminal tool](README.md#try-it), which reads your own.
 
 <p align="center"><img src="assets/hero.png" alt="Pelote on a phone: teams at work, projects, today's thread and media" width="100%"></p>
 
