@@ -53,7 +53,7 @@ node pelote.mjs waiting --watch
 
 Your project appears under **Needs your answer**. Pick a color in the tool, and the line goes away. Nothing there? [Check the first signal](mcp/README.md#first-signal).
 
-To stop, run `node pelote.mjs disconnect`. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out). If they have moved, it says where it left your copy.
+To stop, run `node pelote.mjs disconnect`. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out). If they have moved, it leaves your old copy, which may contain keys, and prints its address.
 
 ## What it can and cannot see
 

@@ -128,11 +128,11 @@ test('only the sentence that asks is kept: not the line above, and a file name s
 });
 
 test('finished projects: the latest first, each one once', t => {
-  const w = start(t), note = (id, project, hours) => writeFileSync(join(w.state, 'waits', `claude-${id}-turn.json`), JSON.stringify({
+  const w = start(t), note = (id, project, minutes) => writeFileSync(join(w.state, 'waits', `claude-${id}-turn.json`), JSON.stringify({
     client: 'claude', folder: readdirSync(w.state).find(name => name.startsWith('settings-claude-')).split('-')[2].slice(0, 12),
-    kind: 'turn', asks: false, session: id, project, place: project, at: new Date(Date.now() - hours * 3600_000).toISOString() }));
-  note('a1', 'Atlas', 1); note('b', 'Boat', 2); note('a2', 'Atlas', 3);
-  assert.match(see(w), /Finished {2}Atlas 1 h ago, Boat 2 h ago$/m);
+    kind: 'turn', asks: false, session: id, project, place: project, at: new Date(Date.now() - minutes * 60_000).toISOString() }));
+  note('a1', 'Atlas', 10); note('b', 'Boat', 20); note('a2', 'Atlas', 30);
+  assert.match(see(w), /Finished {2}Atlas 10 min ago, Boat 20 min ago$/m);
 });
 
 test('watch: an agent that finished leaves no number in the title', t => {
