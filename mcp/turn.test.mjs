@@ -40,6 +40,9 @@ test('only the last paragraph counts, outside code and links', t => {
   const asks = text => { w.fire('claude', 'Stop', stop(text)); return /Asked you/.test(see(w)); };
   assert.equal(asks('Why did it fail? A typo.\n\nFixed.'), false);
   assert.equal(asks('Done.\n\n```js\na ? b : c\n```'), false);
+  assert.equal(asks('Done.\n\n~~~js\na ? b : c\n~~~'), false);
+  assert.equal(asks('Done.\n\n~~~js\na ? b : c'), false);
+  assert.equal(asks('It takes ~~~5 min. Shall I go on?'), true);
   assert.equal(asks('See https://example.org/?q=1 and `x?.y`.'), false);
   assert.equal(asks('Which one?\n1. Blue\n2. Green'), true);
   assert.equal(asks(undefined), false);

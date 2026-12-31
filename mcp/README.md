@@ -14,6 +14,20 @@ node check.mjs
 
 The tests start a real server process with the official client and temporary made-up snapshots. The connection is tested in a temporary home, never on your settings. `node check.mjs` opens a test client on the sample data.
 
+## The app in your browser
+
+```sh
+node pelote.mjs open
+```
+
+It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, and `--port N` picks the port. It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
+
+- **What it reads.** The `.jsonl` files under `~/.claude/projects`, `~/.config/claude/projects` and `~/.codex/sessions`, or under `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`, and decisions only from the lists you added.
+- **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. A command that Claude Code runs itself, like `/model`, starts no turn. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and each settings folder is heard on its own: the page names those that are not. A decision from a list is shown apart with its date, and is not counted as a wait.
+- **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought. The 24 hours are cut in slices of ten minutes, so up to the first ten minutes may be left out.
+- **Its limits.** The latest 400 session files are opened and the others are counted: older projects or sessions may be missing, and the page then says so. A helper that Codex starts has its own file, and its minutes go to the session that started it. A very large day is read in part, and the page then says "at least". Sessions in the cloud, on another computer or in other tools are not seen.
+- **Who can open it.** It listens on `127.0.0.1` only. The address holds a key that changes at each start, and other sites are refused. Someone who uses the same computer at the moment the browser starts could see that address in the list of processes.
+
 ## Connect your tools
 
 ```sh
@@ -80,7 +94,7 @@ pelote waiting
 
 If you move this folder, run the first line again. If your system refuses a global install, keep `node pelote.mjs`.
 
-If you connected through `npx`, the path it prints can disappear when npm clears its cache. Some versions of npm also refuse Git packages by default. Use the [checkout instructions](../README.md#try-it) for a lasting copy.
+If you connected through `npx`, the path it prints can disappear when npm clears its cache. npm 12 also refuses Git packages unless you add `--allow-git=all` after `npx`. Use the [checkout instructions](../README.md#try-it) for a lasting copy.
 
 `pelote waiting --watch --bell` rings the bell of your terminal for a new wait that is still there after five seconds (once if several arrive together), and shows the count in its title. Waits that were already there and your lists stay silent. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 

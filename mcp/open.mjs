@@ -1,0 +1,237 @@
+// "pelote open": the interface of docs/index.html, with the sessions of this computer instead of the made-up ones.
+// One local address, for reading only. Nothing leaves the computer and nothing is written.
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import { canonical, clientNames, connections, folderVariable, isDone, isUsed, listening, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
+import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
+
+const usualPort = 4763;  // The same address each time, so that the browser keeps the theme and the language.
+const here = name => new URL('./' + name, import.meta.url);
+
+// Every place that changes in the page. Each mark must be there exactly once: a page that moved is refused, never half served.
+// [what, first mark, last mark or undefined, what replaces both and everything in between]
+const changes = parts => [
+  // The policy comes with the answer, and is stricter.
+  ['policy', '<meta http-equiv="Content-Security-Policy" content="', "base-uri 'none'\">", ''],
+  ['title', '<title>Pelote · All your AIs. One thread.</title>', '<meta name="twitter:card" content="summary_large_image">', '<title>Pelote</title><meta name="robots" content="noindex">'],
+  ['data', 'const EXEMPLE = {"etat": {', 'return {change(v){mode=v;passe.clear();for(const id of Object.keys(files))delete files[id]},donnees};\n})();', parts.bridge],
+  ['bar', '<div id="banc" aria-label="Données fictives">', , '<div id="banc" role="group" aria-label="Pelote">'],
+  ['scenario', '<span class="complet">Données fictives</span>', '<button id="cas" aria-label="Changer de scénario">Normal</button>', ''],
+  ['scenarios', " const modes=['Normal','Dense','Vide','Agrandissement'];", "ouvert.delete('bulle');pose1(atelier.donnees(),false,false);\n };", ''],
+  ['film', "<script>\n;(()=>{\n const a=document.createElement('button');\n a.type='button';a.className='en-film';", "document.getElementById('banc').prepend(a);\n})();\n</script>", ''],
+  ['note', "<script>\n;(()=>{\n const banc=document.getElementById('banc');if(!banc)return;", ' banc.after(p);\n})();\n</script>', ''],
+  // Names of folders are never translated.
+  ['names', "const prive='script,style,", , "const prive='[data-brut],#en-fil strong,script,style,"],
+  ['outage', "const panneR = (vieux, ret) => vieux ? 'Le Mac ne répond pas.'", , "const panneR = (vieux, ret) => window.peloteOpen ? '' : vieux ? 'Le Mac ne répond pas.'"],
+  // The 24 hours of every project, not only of those at work now.
+  ['day', 'const actifsJ=()=>{const A=pro().filter(actif);return A.length?A:', , 'const actifsJ=()=>{return '],
+  ['hours', '${tuile(p,\'ir-picto\')}<b>${e(noms(p))}</b><i aria-hidden="true" style="--duree:', , '${tuile(p,\'ir-picto\')}<b data-brut>${eBrut(noms(p))}</b><i aria-hidden="true" style="--duree:'],
+  ['landscape', 'return {actif:modeFil,accueil,nuit,ciel};', , 'return {actif:modeFil,accueil,nuit,ciel,trame,projets:actifsJ};'],
+  // A home screen icon needs a file that is not served here.
+  ['icon', "lien.rel='apple-touch-icon';document.head.append(lien)}", , "lien.rel='apple-touch-icon'}"],
+  ['end', '</body></html>', , `<style>${parts.style}</style>\n<script>${parts.view}</script>\n</body></html>`]
+];
+
+export function openPage(html, parts) {
+  let page = html;
+  for (const [what, first, last, instead] of changes(parts)) {
+    const from = page.indexOf(first), to = last === undefined ? from : page.indexOf(last, from + first.length);
+    if (from < 0 || to < 0 || page.indexOf(first, from + 1) >= 0) throw new Error(`docs/index.html changed, and "pelote open" does not know this version (${what}).`);
+    page = page.slice(0, from) + instead + page.slice(to + (last ?? first).length);
+  }
+  return page;
+}
+
+// Only the scripts of this very page may run.
+export function policy(page) {
+  const marks = [...page.matchAll(/<script>([^]*?)<\/script>/g)].map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
+  return ["default-src 'none'", `script-src ${marks.join(' ')}`, "style-src 'unsafe-inline'", 'img-src data: blob:', 'font-src data:', "connect-src 'self'",
+    "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ');
+}
+
+export function loadPage() {
+  const read = name => readFileSync(here(name), 'utf8');
+  return openPage(read('../docs/index.html'), { bridge: read('open-bridge.js'), view: read('open-view.js'), style: read('open-view.css') });
+}
+
+// A folder may have any name. No sign that hides or turns text, and a length that a line can hold.
+export const clean = (text, max = 80) => {
+  const letters = [...String(text ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu, ' ').replace(/\s+/g, ' ').trim()];
+  return letters.length > max ? letters.slice(0, max - 1).join('') + '…' : letters.join('');
+};
+
+const nameOf = (root, home) => root === home ? '~' : root === '/' ? '/' : clean(basename(root));
+const shortPath = (path, home) => path === home || path.startsWith(home + '/') ? '~' + path.slice(home.length) : '…/' + basename(path);
+
+// What the page shows. No path, no title and no text of a conversation.
+// "command" starts Pelote again from this terminal: the page adds what to do.
+export function snapshot({ read, waits = [], hooks = {}, command, home = homedir(), folders }) {
+  const now = read.at, projects = new Map(), byPlace = new Map();
+  const project = (key, name, places) => {
+    let row = projects.get(key);
+    if (!row) projects.set(key, row = { key, name, sessions: [], waits: [], decisions: [], minutes: new Set(), partial: false });
+    for (const place of places) if (!byPlace.has(place)) byPlace.set(place, row);
+    row.id ??= 'p' + places.at(-1);
+    return row;
+  };
+  for (const session of [...read.sessions, ...read.alone]) {
+    const row = project(session.root, nameOf(session.root, home), session.places);
+    for (const minute of session.minutes) row.minutes.add(minute);
+    if (session.cut > read.since) row.partial = true;
+    if (session.alone) continue;
+    row.sessions.push({
+      id: 's' + session.key, tool: session.tool, state: session.reading ? 'reading' : stateOf(session, now), since: session.since, last: session.last,
+      minutes: session.minutes.size, ...session.cut > read.since && { partial: true }, ...session.helpers && { helpers: session.helpers }
+    });
+  }
+  for (const wait of waits) {
+    if (isDone(wait)) continue;
+    const row = byPlace.get(wait.place) ?? project('wait ' + wait.place, clean(wait.project), [wait.place]);
+    // A decision of a list is known as of a date: it is never a wait of this moment.
+    (wait.kind === 'list' ? row.decisions : row.waits).push({
+      id: 'w' + createHash('sha256').update(String(wait.key)).digest('hex').slice(0, 12), tool: wait.client, name: clean(wait.name), kind: wait.kind, at: Date.parse(wait.at),
+      ...wait.quiet && { quiet: true }, ...wait.text && { text: clean(wait.text, 400) }, ...wait.terminal && { terminal: wait.terminal }, ...wait.list && { list: clean(wait.list), imported: Boolean(wait.imported) }
+    });
+  }
+  const twins = new Map();
+  for (const { name } of projects.values()) twins.set(name, (twins.get(name) ?? 0) + 1);
+  const rows = [...projects.values()].filter(row => row.sessions.length || row.waits.length || row.decisions.length || row.minutes.size).map(row => {
+    const day = Array(slots).fill(0), first = read.since / 60_000;
+    for (const minute of row.minutes) {
+      const i = Math.floor((minute - first) / (slot / 60));
+      if (i >= 0 && i < slots) day[i]++;
+    }
+    row.sessions.sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
+    // The sure ones first: a long list is cut below.
+    for (const list of [row.waits, row.decisions]) list.sort((a, b) => Boolean(a.quiet) - Boolean(b.quiet) || a.at - b.at);
+    const open = row.waits.some(wait => !wait.quiet), live = row.sessions.some(session => session.state === 'active');
+    const last = Math.max(0, ...row.sessions.map(session => session.last ?? 0), ...row.minutes.size ? [Math.max(...row.minutes) * 60_000] : []);
+    return {
+      id: row.id, name: row.name, ...twins.get(row.name) > 1 && { twin: row.key.startsWith('/') ? nameOf(dirname(row.key), home) : row.id.slice(1, 5) },
+      state: open ? 'waiting' : live ? 'active' : row.waits.length ? 'unknown' : row.sessions[0]?.state ?? (row.decisions.length ? 'listed' : 'unknown'),
+      ...last && { last }, day, minutes: row.minutes.size, ...row.partial && { partial: true },
+      count: row.sessions.length, sessions: row.sessions.slice(0, 30), waits: row.waits.slice(0, 50), ...row.decisions.length && { decisions: row.decisions.slice(0, 50) }
+    };
+  }).sort((a, b) => (b.last ?? b.waits[0]?.at ?? 0) - (a.last ?? a.waits[0]?.at ?? 0));
+  const heard = earshot(read.sessions, hooks, home);
+  return {
+    schema: 'pelote.open.v1', at: now, since: read.since, reading: read.reading, partial: read.crowded || rows.some(row => row.partial), older: read.older, unlisted: read.unlisted, lost: read.lost,
+    tools: Object.keys(folders).map(id => ({ id, name: clientNames[id], found: Boolean(read.found[id]), ...read.barred[id] && { barred: true }, sessions: read.sessions.filter(session => session.tool === id).length,
+      folders: folders[id].map(folder => shortPath(join(folder, id === 'claude' ? 'projects' : 'sessions'), home)) })),
+    hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken') },
+    command: `${heard.other}${command} connect`, run: command, projects: rows
+  };
+}
+
+const real = folder => { try { return canonical(folder); } catch { return folder; } };
+
+// One line for each tool and settings folder: a second account that is not connected is never covered by the first one.
+// "heard", "unheard" since connect, "broken", "away" to another Pelote folder, or "deaf".
+function earshot(sessions, { listening = [], elsewhere = [] }, home) {
+  const rows = listening.map(({ tool, folders, state }) => ({ tool, state, folder: folders[0], all: folders.map(real) }));
+  for (const { tool, home: folder } of new Map(sessions.filter(row => row.home).map(row => [row.tool + row.home, row])).values()) {
+    if (rows.some(row => row.tool === tool && row.all.includes(real(folder)))) continue;
+    const usual = real(settingsFolder(tool, settingsFile(tool))) === real(folder);
+    rows.push({ tool, folder, all: [real(folder)], state: usual && elsewhere.includes(tool) ? 'away' : 'deaf', usual });
+  }
+  // Without the variable, "connect" would change the usual folder and not this one.
+  const deaf = rows.filter(row => row.state === 'deaf'), far = !deaf.some(row => row.usual) && deaf[0], other = far ? `${folderVariable[far.tool]}=${quote(far.folder)} ` : '';
+  // The folder is said only where it tells two lines apart.
+  return { other, rows: rows.map(({ tool, folder, state }) => ({ tool, state, ...folder && rows.filter(row => row.tool === tool).length > 1 && { folder: shortPath(folder, home) } })) };
+}
+
+// The waits, only where "pelote connect" was run. Its absence is said, and never looks calm.
+export function readHooks() {
+  try {
+    const ids = Object.fromEntries(Object.entries(clientNames).map(([id, name]) => [name, id]));
+    return { waits: isUsed() ? readWaits() : [], hooks: { listening: listening(), elsewhere: reportsElsewhere().map(({ name }) => ids[name]), doubt: unreadable() } };
+  } catch { return { waits: [], hooks: { unreadable: true } }; }
+}
+
+// Every settings folder that "connect" knows is read too: some people have several accounts.
+function everyFolder() {
+  const folders = sessionFolders();
+  try { for (const { id, asked, file } of connections()) if (folders[id]) folders[id] = [...new Set([...folders[id], dirname(asked ?? file)])]; } catch { /* said by readHooks */ }
+  return folders;
+}
+
+const same = (a, b) => { const [x, y] = [a, b].map(text => createHash('sha256').update(text).digest()); return timingSafeEqual(x, y); };
+
+export function createApp({ page = loadPage(), state, key = randomBytes(24).toString('base64url') }) {
+  const headers = {
+    'Content-Security-Policy': policy(page), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
+    'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+  };
+  const server = createServer({ maxHeaderSize: 16_384 }, async (request, response) => {
+    const answer = (code, type, body) => {
+      response.writeHead(code, { ...headers, 'Content-Type': type + '; charset=utf-8', 'Content-Length': Buffer.byteLength(body), ...code === 405 && { Allow: 'GET, HEAD' } });
+      response.end(request.method === 'HEAD' ? undefined : body);
+    };
+    const refuse = (code, why) => answer(code, 'text/plain', why + '\n');
+    const own = `127.0.0.1:${server.address()?.port}`, { host, origin } = request.headers, site = request.headers['sec-fetch-site'];
+    // A site that makes its own name point here still sends that name.
+    if (host !== own) return refuse(403, 'Refused: open the address printed in the terminal.');
+    if (origin !== undefined && origin !== 'http://' + own) return refuse(403, 'Refused: another site asked.');
+    if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'Pelote only reads.');
+    const [, given, name, ...more] = request.url.split('?')[0].split('/');
+    if (name === undefined || more.length || !same(given, key)) return refuse(403, 'Refused: this address is out of date. Open the one printed in the terminal.');
+    if (name === '') return answer(200, 'text/html', page);
+    if (name !== 'state.json') return refuse(404, 'Nothing here.');
+    // The page may be opened from another site or from a mail, but only the page itself reads the state.
+    if (site !== undefined && site !== 'same-origin') return refuse(403, 'Refused: another site asked.');
+    try { answer(200, 'application/json', JSON.stringify(await state())); } catch { refuse(500, 'Pelote could not read the sessions.'); }
+  });
+  server.keepAliveTimeout = 5000;
+  return { server, key, address: () => `http://127.0.0.1:${server.address().port}/${key}/` };
+}
+
+export async function listen(server, port) {
+  const attempt = wanted => new Promise((done, failed) => {
+    const wrong = error => failed(error);
+    server.once('error', wrong);
+    server.listen({ port: wanted, host: '127.0.0.1', exclusive: true }, () => { server.off('error', wrong); done(); });
+  });
+  if (port !== undefined) return attempt(port);
+  try { await attempt(usualPort); } catch (error) {
+    if (!['EADDRINUSE', 'EACCES'].includes(error.code)) throw error;
+    await attempt(0);
+  }
+}
+
+function openBrowser(address, failed) {
+  const [command, usable] = process.platform === 'darwin' ? ['/usr/bin/open', true] : ['xdg-open', Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY || process.env.WSL_DISTRO_NAME)];
+  if (!usable) return failed();
+  const child = spawn(command, [address], { stdio: 'ignore', detached: true });
+  child.once('error', failed);
+  child.once('exit', code => { if (code) failed(); });
+  child.unref();
+}
+
+const rest = ms => new Promise(done => setTimeout(done, ms));
+
+export async function open({ browser = true, port, command, say = console.log }) {
+  const folders = everyFolder(), reader = createReader({ folders });
+  let working;
+  // By slices, so that a page which asks meanwhile gets what is already known.
+  // Forgotten only once it was noted: a reading may end before the first "await".
+  const work = () => working ??= (async () => { while (!reader.step(150)) await rest(5); })().finally(() => { working = undefined; });
+  const state = async () => {
+    if (reader.due()) await Promise.race([work(), rest(1500)]);
+    const { waits, hooks } = readHooks();
+    return snapshot({ read: reader.sessions(), waits, hooks, command, folders });
+  };
+  const app = createApp({ state });
+  await listen(app.server, port);
+  work().catch(() => {});
+  const address = app.address();
+  // Before the address is shown: the signal may come right after.
+  const stop = () => { app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
+  say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes nothing. Press Ctrl C to stop.`);
+  if (browser) openBrowser(address, () => say('No browser could be started from here. Open the address above yourself.'));
+  return app;
+}

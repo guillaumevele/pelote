@@ -1,0 +1,349 @@
+/* The screens of "pelote open". They use the page of the demo, with only what the sessions prove. */
+;(() => {
+  'use strict';
+  const langs = ['fr', 'en', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'es', 'it'];
+  const words = {
+    home: ['Accueil', 'Home', 'ホーム', '홈', '主页', '首頁', 'Inicio', 'Home'],
+    projects: ['Projets', 'Projects', 'プロジェクト', '프로젝트', '项目', '專案', 'Proyectos', 'Progetti'],
+    settings: ['Réglages', 'Settings', '設定', '설정', '设置', '設定', 'Ajustes', 'Impostazioni'],
+    find: ['Chercher un projet', 'Find a project', 'プロジェクトを探す', '프로젝트 찾기', '查找项目', '尋找專案', 'Buscar un proyecto', 'Cerca un progetto'],
+    none: ['Aucun projet ne porte ce nom.', 'No project has this name.', 'この名前のプロジェクトはありません。', '이 이름의 프로젝트가 없습니다.', '没有叫这个名字的项目。', '沒有叫這個名稱的專案。', 'Ningún proyecto tiene ese nombre.', 'Nessun progetto ha questo nome.'],
+    recent: ['Projets récents', 'Recent projects', '最近のプロジェクト', '최근 프로젝트', '最近的项目', '最近的專案', 'Proyectos recientes', 'Progetti recenti'],
+    all: ['Tous les projets', 'All projects', 'すべてのプロジェクト', '모든 프로젝트', '所有项目', '所有專案', 'Todos los proyectos', 'Tutti i progetti'],
+    title: ['Le fil du jour', 'Today’s thread', '今日の流れ', '오늘의 흐름', '今日动态', '今日動態', 'El hilo de hoy', 'Il filo di oggi'],
+    waits: ['T’attend', 'Waiting for you', 'あなた待ち', '내 답변 대기', '等你处理', '等你處理', 'Te espera', 'Ti aspetta'],
+    active: ['Activité récente', 'Recently active', '直近に動きあり', '방금 활동', '刚有动静', '剛有動靜', 'Actividad reciente', 'Attività recente'],
+    activeOne: ['Actif {t}', 'Active {t}', '{t}に活動', '{t} 활동', '{t}有动静', '{t}有動靜', 'Activo {t}', 'Attivo {t}'],
+    day: ['Dernières 24 heures', 'Last 24 hours', '過去24時間', '지난 24시간', '过去 24 小时', '過去 24 小時', 'Últimas 24 horas', 'Ultime 24 ore'],
+    before: ['Plus anciens', 'Older', 'それ以前', '이전', '更早', '更早', 'Anteriores', 'Meno recenti'],
+    everything: ['Tous', 'All', 'すべて', '전체', '全部', '全部', 'Todos', 'Tutti'],
+    ended: ['Tour terminé {t}', 'Turn ended {t}', '{t}にターン終了', '{t} 턴 종료', '{t}结束一轮', '{t}結束一輪', 'Turno terminado {t}', 'Turno finito {t}'],
+    unknown: ['État inconnu', 'State unknown', '状態不明', '상태 알 수 없음', '状态未知', '狀態未知', 'Estado desconocido', 'Stato sconosciuto'],
+    unknownLast: ['État inconnu, dernière trace {t}', 'State unknown, last trace {t}', '状態不明、最後の記録は{t}', '상태 알 수 없음, 마지막 기록 {t}', '状态未知，最后记录于{t}', '狀態未知，最後記錄於{t}', 'Estado desconocido, última señal {t}', 'Stato sconosciuto, ultima traccia {t}'],
+    unknownWhy: ['Inconnu veut dire que la session n’a rien écrit depuis plus de cinq minutes au milieu d’un tour. Elle peut travailler, être bloquée ou avoir été fermée.', 'Unknown means that the session wrote nothing for more than five minutes in the middle of a turn. It may be working, blocked or closed.', '「不明」とは、ターンの途中で5分以上何も記録されていないことを指します。作業中、停止中、終了済みのいずれもありえます。', '‘알 수 없음’은 턴 도중 5분 넘게 아무 기록이 없다는 뜻입니다. 작업 중이거나, 막혔거나, 닫혔을 수 있습니다.', '“未知”表示会话在一轮进行中超过五分钟没有写入任何内容。它可能在工作、被卡住或已关闭。', '「未知」表示工作階段在一輪進行中超過五分鐘沒有寫入任何內容。它可能在工作、被卡住或已關閉。', 'Desconocido significa que la sesión no ha escrito nada durante más de cinco minutos en mitad de un turno. Puede estar trabajando, bloqueada o cerrada.', 'Sconosciuto significa che la sessione non ha scritto nulla per più di cinque minuti a metà di un turno. Può essere al lavoro, bloccata o chiusa.'],
+    reading: ['Lecture en cours', 'Reading', '読み込み中', '읽는 중', '正在读取', '正在讀取', 'Leyendo', 'Lettura in corso'],
+    readingAll: ['Pelote lit encore tes sessions. Les chiffres vont se compléter.', 'Pelote is still reading your sessions. The numbers will fill in.', 'Pelote はまだセッションを読み込んでいます。数字はこれから揃います。', 'Pelote가 아직 세션을 읽고 있습니다. 숫자가 곧 채워집니다.', 'Pelote 仍在读取你的会话，数字会陆续补全。', 'Pelote 仍在讀取你的工作階段，數字會陸續補全。', 'Pelote sigue leyendo tus sesiones. Las cifras se irán completando.', 'Pelote sta ancora leggendo le tue sessioni. I numeri si completeranno.'],
+    sessions: ['{n} session|{n} sessions', '{n} session|{n} sessions', 'セッション {n} 件', '세션 {n}개', '{n} 个会话', '{n} 個工作階段', '{n} sesión|{n} sesiones', '{n} sessione|{n} sessioni'],
+    sessionsTitle: ['Sessions', 'Sessions', 'セッション', '세션', '会话', '工作階段', 'Sesiones', 'Sessioni'],
+    shown: ['Les {n} plus récentes sont affichées.', 'The latest {n} are shown.', '新しい順に {n} 件を表示しています。', '최근 {n}개만 표시합니다.', '仅显示最近 {n} 个。', '僅顯示最近 {n} 個。', 'Se muestran las {n} más recientes.', 'Sono mostrate le {n} più recenti.'],
+    began: ['Commencée {t}', 'Started {t}', '{t}に開始', '{t} 시작', '{t}开始', '{t}開始', 'Empezó {t}', 'Iniziata {t}'],
+    helpers: ['{n} agent auxiliaire actif|{n} agents auxiliaires actifs', '{n} helper agent active|{n} helper agents active', '補助エージェント {n} 件が活動中', '보조 에이전트 {n}개 활동 중', '{n} 个辅助代理有动静', '{n} 個輔助代理有動靜', '{n} agente auxiliar activo|{n} agentes auxiliares activos', '{n} agente ausiliario attivo|{n} agenti ausiliari attivi'],
+    in24: ['sur 24 h', 'in 24 h', '/ 24時間', '/ 24시간', '/ 24 小时', '/ 24 小時', 'en 24 h', 'in 24 ore'],
+    atLeast: ['au moins {t}', 'at least {t}', '{t}以上', '최소 {t}', '至少 {t}', '至少 {t}', 'al menos {t}', 'almeno {t}'],
+    quietDay: ['Aucune trace sur 24 h', 'No trace in 24 h', '24時間の記録なし', '24시간 동안 기록 없음', '24 小时内无记录', '24 小時內無記錄', 'Sin señales en 24 h', 'Nessuna traccia in 24 ore'],
+    measure: ['Une minute compte quand une session y a écrit quelque chose. Les temps d’attente sans écriture ne sont pas comptés.', 'A minute counts when a session wrote something in it. Silent waiting is not counted.', 'セッションが何か書き込んだ分だけを数えます。書き込みのない待ち時間は含みません。', '세션이 무언가를 기록한 1분만 셉니다. 기록 없는 대기 시간은 세지 않습니다.', '只有会话写入过内容的分钟才计入。没有写入的等待不计算。', '只有工作階段寫入過內容的分鐘才計入。沒有寫入的等待不計算。', 'Un minuto cuenta cuando una sesión escribió algo en él. La espera en silencio no se cuenta.', 'Un minuto conta quando una sessione vi ha scritto qualcosa. L’attesa in silenzio non è contata.'],
+    partial: ['Une partie des 24 heures est trop volumineuse pour être lue en entier. Ces durées sont des minimums.', 'Part of the last 24 hours is too large to be read whole. These durations are minimums.', '過去24時間の一部は大きすぎて全体を読めません。この時間は最小値です。', '지난 24시간의 일부는 너무 커서 전부 읽을 수 없습니다. 이 시간은 최솟값입니다.', '过去 24 小时的部分内容过大，无法完整读取。这些时长为最小值。', '過去 24 小時的部分內容過大，無法完整讀取。這些時長為最小值。', 'Parte de las últimas 24 horas es demasiado grande para leerla entera. Estas duraciones son mínimos.', 'Una parte delle ultime 24 ore è troppo grande per essere letta tutta. Queste durate sono minimi.'],
+    question: ['Une question', 'A question', '質問', '질문', '一个问题', '一個問題', 'Una pregunta', 'Una domanda'],
+    plan: ['Un plan à relire', 'A plan to review', '確認する計画', '검토할 계획', '待审阅的计划', '待審閱的計畫', 'Un plan por revisar', 'Un piano da rivedere'],
+    form: ['Un formulaire à remplir', 'A form to fill in', '入力フォーム', '작성할 양식', '待填写的表单', '待填寫的表單', 'Un formulario por rellenar', 'Un modulo da compilare'],
+    approval: ['Un accord à donner', 'Approval needed', '承認待ち', '승인 요청', '需要批准', '需要核准', 'Una aprobación pendiente', 'Un’approvazione da dare'],
+    turn: ['Une question dans la conversation', 'A question in the chat', '会話の中の質問', '대화 속 질문', '对话中的问题', '對話中的問題', 'Una pregunta en el chat', 'Una domanda nella chat'],
+    report: ['Signalé par un script', 'Reported by a script', 'スクリプトからの通知', '스크립트가 알림', '由脚本报告', '由腳本回報', 'Avisado por un script', 'Segnalato da uno script'],
+    list: ['Une décision de la liste {t}', 'A decision from the list {t}', 'リスト「{t}」の決定事項', '목록 {t}의 결정', '来自清单 {t} 的决定', '來自清單 {t} 的決定', 'Una decisión de la lista {t}', 'Una decisione dalla lista {t}'],
+    check: ['À vérifier : l’outil s’est arrêté ou s’est tu avant qu’une réponse soit vue.', 'To check: the tool stopped, or went silent, before an answer was seen.', '要確認：回答が確認される前にツールが停止、または沈黙しました。', '확인 필요: 답변이 확인되기 전에 도구가 멈췄거나 조용해졌습니다.', '待确认：在看到回答之前，工具已停止或没有动静。', '待確認：在看到回答之前，工具已停止或沒有動靜。', 'Por comprobar: la herramienta se detuvo o calló antes de que se viera una respuesta.', 'Da verificare: lo strumento si è fermato o è rimasto in silenzio prima che si vedesse una risposta.'],
+    maybe: ['Si tu as déjà donné ton accord, la ligne reste jusqu’à la fin de la commande.', 'If you already approved, the line stays until the command ends.', '承認済みの場合も、コマンドが終わるまでこの行は残ります。', '이미 승인했다면 명령이 끝날 때까지 이 줄이 남습니다.', '如果你已批准，这一行会保留到命令结束。', '如果你已核准，這一行會保留到指令結束。', 'Si ya la aprobaste, la línea sigue hasta que termine el comando.', 'Se hai già approvato, la riga resta fino alla fine del comando.'],
+    answer: ['Réponds dans {t}', 'Answer in {t}', '{t} で回答', '{t}에서 답변', '在 {t} 中回答', '在 {t} 中回答', 'Responde en {t}', 'Rispondi in {t}'],
+    since: ['depuis {t}', 'for {t}', '{t}前から', '{t}째', '已等 {t}', '已等 {t}', 'desde hace {t}', 'da {t}'],
+    calm: ['Rien de signalé pour l’instant.', 'Nothing reported right now.', '今のところ通知はありません。', '지금은 알림이 없습니다.', '目前没有收到提醒。', '目前沒有收到提醒。', 'Nada avisado por ahora.', 'Nessuna segnalazione per ora.'],
+    listen: ['Savoir quand on t’attend', 'Know when you are needed', '呼ばれたら分かるように', '내가 필요할 때 알기', '知道何时需要你', '知道何時需要你', 'Saber cuándo te esperan', 'Sapere quando serve il tuo intervento'],
+    listenWhy: ['Les fichiers de session ne disent pas si un agent t’attend. Pour le savoir, connecte tes outils : cette commande montre le changement et demande ton accord avant de l’écrire.', 'Session files do not say whether an agent is waiting for you. To know, connect your tools: this command shows the change and asks before it writes anything.', 'セッションファイルだけでは、エージェントがあなたを待っているか分かりません。知るにはツールを接続してください。このコマンドは変更内容を示し、書き込む前に確認します。', '세션 파일만으로는 에이전트가 기다리는지 알 수 없습니다. 알려면 도구를 연결하세요. 이 명령은 변경 내용을 보여 주고 쓰기 전에 묻습니다.', '会话文件不会说明代理是否在等你。要知道这一点，请连接你的工具：此命令会先显示改动，并在写入前征求同意。', '工作階段檔案不會說明代理是否在等你。要知道這一點，請連接你的工具：此指令會先顯示變更，並在寫入前徵求同意。', 'Los archivos de sesión no dicen si un agente te espera. Para saberlo, conecta tus herramientas: este comando muestra el cambio y pide permiso antes de escribirlo.', 'I file di sessione non dicono se un agente ti aspetta. Per saperlo, collega i tuoi strumenti: questo comando mostra la modifica e chiede prima di scriverla.'],
+    copy: ['Copier', 'Copy', 'コピー', '복사', '复制', '複製', 'Copiar', 'Copia'],
+    copied: ['Copié. Colle la commande dans un terminal.', 'Copied. Paste the command in a terminal.', 'コピーしました。ターミナルに貼り付けてください。', '복사했습니다. 터미널에 붙여 넣으세요.', '已复制，请粘贴到终端。', '已複製，請貼到終端機。', 'Copiado. Pega el comando en un terminal.', 'Copiato. Incolla il comando in un terminale.'],
+    selected: ['La copie est refusée ici. La commande est sélectionnée.', 'Copying is refused here. The command is selected.', 'ここではコピーできません。コマンドを選択しました。', '여기서는 복사할 수 없습니다. 명령을 선택했습니다.', '此处无法复制，已选中命令。', '此處無法複製，已選取指令。', 'Aquí no se puede copiar. El comando está seleccionado.', 'Qui la copia è rifiutata. Il comando è selezionato.'],
+    heard: ['Écouté', 'Listening', '受信中', '수신 중', '正在监听', '正在監聽', 'Escuchando', 'In ascolto'],
+    unheard: ['Connecté, rien entendu encore. Ouvre une nouvelle session.', 'Connected, nothing heard yet. Open a new session.', '接続済み、まだ受信なし。新しいセッションを開いてください。', '연결됨, 아직 수신 없음. 새 세션을 여세요.', '已连接，尚未收到消息。请打开新会话。', '已連接，尚未收到訊息。請開啟新的工作階段。', 'Conectado, aún sin señales. Abre una sesión nueva.', 'Collegato, ancora nessun segnale. Apri una nuova sessione.'],
+    trust: ['Connecté, rien entendu encore. Ouvre une nouvelle session, tape /hooks et accepte ceux de Pelote.', 'Connected, nothing heard yet. Open a new session, type /hooks and trust the ones from Pelote.', '接続済み、まだ受信なし。新しいセッションで /hooks と入力し、Pelote のフックを信頼してください。', '연결됨, 아직 수신 없음. 새 세션에서 /hooks를 입력하고 Pelote의 훅을 신뢰하도록 설정하세요.', '已连接，尚未收到消息。请打开新会话，输入 /hooks 并信任 Pelote 的钩子。', '已連接，尚未收到訊息。請開啟新的工作階段，輸入 /hooks 並信任 Pelote 的掛鉤。', 'Conectado, aún sin señales. Abre una sesión nueva, escribe /hooks y confía en los de Pelote.', 'Collegato, ancora nessun segnale. Apri una nuova sessione, scrivi /hooks e autorizza quelli di Pelote.'],
+    deaf: ['Pas connecté : ses attentes ne sont pas vues', 'Not connected: its waits are not seen', '未接続：待ち状態は分かりません', '연결 안 됨: 대기 상태를 볼 수 없음', '未连接：看不到它的等待', '未連接：看不到它的等待', 'Sin conectar: sus esperas no se ven', 'Non collegato: le sue attese non si vedono'],
+    away: ['Ses crochets répondent à un autre dossier de Pelote', 'Its hooks report to another Pelote folder', 'フックは別の Pelote フォルダに通知しています', '훅이 다른 Pelote 폴더에 알리고 있습니다', '它的钩子向另一个 Pelote 文件夹报告', '它的掛鉤向另一個 Pelote 資料夾回報', 'Sus ganchos avisan a otra carpeta de Pelote', 'I suoi hook segnalano a un’altra cartella di Pelote'],
+    broken: ['Le dossier de Pelote ne peut pas être lu. Les attentes sont inconnues.', 'Pelote’s folder cannot be read. Waits are unknown.', 'Pelote のフォルダを読めません。待ち状態は不明です。', 'Pelote 폴더를 읽을 수 없습니다. 대기 상태를 알 수 없습니다.', '无法读取 Pelote 文件夹，等待状态未知。', '無法讀取 Pelote 資料夾，等待狀態未知。', 'No se puede leer la carpeta de Pelote. Las esperas se desconocen.', 'La cartella di Pelote non si può leggere. Le attese sono sconosciute.'],
+    doubtful: ['Une partie des attentes n’est pas lue. Cette commande dit pourquoi et quoi faire.', 'Some waits are not read. This command says why and what to do.', '読み取れていない待ち状態があります。理由と対処はこのコマンドで確認できます。', '일부 대기를 읽지 못했습니다. 이유와 해결 방법은 이 명령이 알려 줍니다.', '有些等待未被读取。此命令会说明原因和处理办法。', '有些等待未被讀取。此指令會說明原因和處理辦法。', 'Algunas esperas no se leen. Este comando dice por qué y qué hacer.', 'Alcune attese non vengono lette. Questo comando dice perché e cosa fare.'],
+    empty: ['Aucune session trouvée', 'No session found', 'セッションが見つかりません', '세션을 찾을 수 없습니다', '未找到会话', '找不到工作階段', 'No se encontró ninguna sesión', 'Nessuna sessione trovata'],
+    emptyWhy: ['Pelote affiche les sessions que Claude Code et Codex gardent sur cet ordinateur. Ouvre un terminal dans un de tes projets, lance « claude » ou « codex », envoie un premier message : le projet apparaîtra ici tout seul.', 'Pelote shows the sessions that Claude Code and Codex keep on this computer. Open a terminal in one of your projects, run “claude” or “codex” and send a first message: the project will appear here by itself.', 'Pelote は、Claude Code と Codex がこのコンピュータに保存しているセッションを表示します。プロジェクトのフォルダでターミナルを開き、「claude」または「codex」を起動して最初のメッセージを送ると、ここに自動で表示されます。', 'Pelote는 Claude Code와 Codex가 이 컴퓨터에 보관하는 세션을 보여 줍니다. 프로젝트 폴더에서 터미널을 열고 ‘claude’ 또는 ‘codex’를 실행해 첫 메시지를 보내면 여기에 저절로 나타납니다.', 'Pelote 显示 Claude Code 和 Codex 保存在这台电脑上的会话。在你的某个项目中打开终端，运行“claude”或“codex”并发送第一条消息，项目就会自动出现在这里。', 'Pelote 顯示 Claude Code 和 Codex 保存在這台電腦上的工作階段。在你的某個專案中開啟終端機，執行「claude」或「codex」並傳送第一則訊息，專案就會自動出現在這裡。', 'Pelote muestra las sesiones que Claude Code y Codex guardan en este ordenador. Abre un terminal en uno de tus proyectos, ejecuta «claude» o «codex» y envía un primer mensaje: el proyecto aparecerá aquí solo.', 'Pelote mostra le sessioni che Claude Code e Codex conservano su questo computer. Apri un terminale in un tuo progetto, esegui «claude» o «codex» e invia un primo messaggio: il progetto apparirà qui da solo.'],
+    looked: ['Dossiers regardés', 'Folders looked at', '確認したフォルダ', '확인한 폴더', '已查看的文件夹', '已查看的資料夾', 'Carpetas consultadas', 'Cartelle consultate'],
+    absent: ['dossier introuvable', 'folder not found', 'フォルダなし', '폴더 없음', '未找到文件夹', '找不到資料夾', 'carpeta no encontrada', 'cartella non trovata'],
+    elsewhere: ['Tes sessions sont ailleurs ? Relance Pelote avec CLAUDE_CONFIG_DIR ou CODEX_HOME.', 'Are your sessions elsewhere? Start Pelote again with CLAUDE_CONFIG_DIR or CODEX_HOME.', '別の場所にある場合は、CLAUDE_CONFIG_DIR または CODEX_HOME を指定して Pelote を起動し直してください。', '세션이 다른 곳에 있나요? CLAUDE_CONFIG_DIR 또는 CODEX_HOME을 지정해 Pelote를 다시 시작하세요.', '会话在别处？请设置 CLAUDE_CONFIG_DIR 或 CODEX_HOME 后重新启动 Pelote。', '工作階段在別處？請設定 CLAUDE_CONFIG_DIR 或 CODEX_HOME 後重新啟動 Pelote。', '¿Tus sesiones están en otro sitio? Vuelve a abrir Pelote con CLAUDE_CONFIG_DIR o CODEX_HOME.', 'Le tue sessioni sono altrove? Riavvia Pelote con CLAUDE_CONFIG_DIR o CODEX_HOME.'],
+    reads: ['Ce que Pelote lit', 'What Pelote reads', 'Pelote が読むもの', 'Pelote가 읽는 것', 'Pelote 读取的内容', 'Pelote 讀取的內容', 'Qué lee Pelote', 'Cosa legge Pelote'],
+    promise: ['Tout reste sur cet ordinateur. Pelote lit les dates, les dossiers et la fin des tours. Le texte de tes conversations n’est ni affiché ni gardé, sauf les questions si tu l’as demandé avec --show-questions.', 'Everything stays on this computer. Pelote reads dates, folders and the end of turns. The text of your conversations is neither shown nor kept, except the questions if you asked for them with --show-questions.', 'すべてこのコンピュータの中に留まります。Pelote が読むのは日時、フォルダ、ターンの終わりです。会話の本文は表示も保存もしません。ただし --show-questions を指定した場合の質問は除きます。', '모든 것이 이 컴퓨터에 남습니다. Pelote는 날짜, 폴더, 턴의 끝을 읽습니다. 대화 내용은 표시하지도 보관하지도 않습니다. 단, --show-questions로 요청한 질문은 예외입니다.', '一切都留在这台电脑上。Pelote 读取日期、文件夹和每轮的结束。对话内容既不显示也不保存，除非你用 --show-questions 要求显示问题。', '一切都留在這台電腦上。Pelote 讀取日期、資料夾和每輪的結束。對話內容既不顯示也不保存，除非你用 --show-questions 要求顯示問題。', 'Todo se queda en este ordenador. Pelote lee fechas, carpetas y el final de los turnos. El texto de tus conversaciones ni se muestra ni se guarda, salvo las preguntas si lo pediste con --show-questions.', 'Tutto resta su questo computer. Pelote legge date, cartelle e fine dei turni. Il testo delle tue conversazioni non viene né mostrato né conservato, tranne le domande se lo hai chiesto con --show-questions.'],
+    older: ['{n} fichier de session plus ancien n’est pas ouvert : des projets ou des sessions peuvent manquer ici.|{n} fichiers de session plus anciens ne sont pas ouverts : des projets ou des sessions peuvent manquer ici.', '{n} older session file is not opened: projects or sessions may be missing here.|{n} older session files are not opened: projects or sessions may be missing here.', '古いセッションファイル {n} 件は開いていません。ここにないプロジェクトやセッションがあるかもしれません。', '오래된 세션 파일 {n}개는 열지 않습니다. 여기에 없는 프로젝트나 세션이 있을 수 있습니다.', '{n} 个较早的会话文件未打开，这里可能缺少部分项目或会话。', '{n} 個較早的工作階段檔案未開啟，這裡可能缺少部分專案或工作階段。', '{n} archivo de sesión más antiguo no se abre: aquí pueden faltar proyectos o sesiones.|{n} archivos de sesión más antiguos no se abren: aquí pueden faltar proyectos o sesiones.', '{n} file di sessione meno recente non viene aperto: qui possono mancare progetti o sessioni.|{n} file di sessione meno recenti non vengono aperti: qui possono mancare progetti o sessioni.'],
+    lost: ['{n} fichier illisible, ignoré.|{n} fichiers illisibles, ignorés.', '{n} unreadable file, skipped.|{n} unreadable files, skipped.', '読めないファイル {n} 件を除外しました。', '읽을 수 없는 파일 {n}개를 건너뛰었습니다.', '{n} 个文件无法读取，已跳过。', '{n} 個檔案無法讀取，已略過。', '{n} archivo ilegible, omitido.|{n} archivos ilegibles, omitidos.', '{n} file illeggibile, ignorato.|{n} file illeggibili, ignorati.'],
+    gone: ['Pelote ne répond pas. Relance-la dans le terminal, puis ouvre la nouvelle adresse.', 'Pelote does not answer. Start it again in the terminal, then open the new address.', 'Pelote が応答しません。ターミナルで起動し直し、新しいアドレスを開いてください。', 'Pelote가 응답하지 않습니다. 터미널에서 다시 시작하고 새 주소를 여세요.', 'Pelote 没有响应。请在终端重新启动它，然后打开新地址。', 'Pelote 沒有回應。請在終端機重新啟動它，然後開啟新位址。', 'Pelote no responde. Vuelve a iniciarlo en el terminal y abre la nueva dirección.', 'Pelote non risponde. Riavvialo nel terminale, poi apri il nuovo indirizzo.'],
+    stopped: ['Pelote ne répond plus. Voici l’état de {t}. Relance cette commande dans le terminal, puis ouvre la nouvelle adresse.', 'Pelote no longer answers. This is the state at {t}. Run this command again in the terminal, then open the new address.', 'Pelote が応答しません。これは {t} 時点の状態です。ターミナルで次のコマンドを実行し直し、新しいアドレスを開いてください。', 'Pelote가 응답하지 않습니다. {t} 기준 상태입니다. 터미널에서 아래 명령을 다시 실행하고 새 주소를 여세요.', 'Pelote 没有响应。这是 {t} 的状态。请在终端重新运行下面的命令，然后打开新地址。', 'Pelote 沒有回應。這是 {t} 的狀態。請在終端機重新執行下面的指令，然後開啟新位址。', 'Pelote ya no responde. Este es el estado de las {t}. Vuelve a ejecutar este comando en el terminal y abre la nueva dirección.', 'Pelote non risponde più. Questo è lo stato delle {t}. Esegui di nuovo questo comando nel terminale, poi apri il nuovo indirizzo.'],
+    nWaits: ['{n} attente|{n} attentes', '{n} waiting for you|{n} waiting for you', '待ち {n} 件', '대기 {n}건', '{n} 项等待', '{n} 項等待', '{n} espera|{n} esperas', '{n} attesa|{n} attese'],
+    nActive: ['{n} projet actif|{n} projets actifs', '{n} active project|{n} active projects', '活動中のプロジェクト {n} 件', '활동 중인 프로젝트 {n}개', '{n} 个项目有动静', '{n} 個專案有動靜', '{n} proyecto activo|{n} proyectos activos', '{n} progetto attivo|{n} progetti attivi'],
+    unseen: ['Attentes non connues', 'Waits not known', '待ち状態は不明', '대기 상태 알 수 없음', '等待状态未知', '等待狀態未知', 'Esperas desconocidas', 'Attese non note'],
+    noneRecent: ['Aucun projet récent ne porte ce nom.', 'No recent project has this name.', '最近のプロジェクトにこの名前はありません。', '최근 프로젝트 중에 이 이름은 없습니다.', '最近的项目中没有叫这个名字的。', '最近的專案中沒有叫這個名稱的。', 'Ningún proyecto reciente tiene ese nombre.', 'Nessun progetto recente ha questo nome.'],
+    sessionsRecent: ['{n} session récente|{n} sessions récentes', '{n} recent session|{n} recent sessions', '最近のセッション {n} 件', '최근 세션 {n}개', '{n} 个近期会话', '{n} 個近期工作階段', '{n} sesión reciente|{n} sesiones recientes', '{n} sessione recente|{n} sessioni recenti'],
+    unlisted: ['Il y a trop de fichiers de session pour tous les regarder : des projets ou des sessions peuvent manquer ici.', 'There are too many session files to look at them all: projects or sessions may be missing here.', 'セッションファイルが多すぎてすべては確認できません。ここにないプロジェクトやセッションがあるかもしれません。', '세션 파일이 너무 많아 모두 확인할 수 없습니다. 여기에 없는 프로젝트나 세션이 있을 수 있습니다.', '会话文件太多，无法全部查看，这里可能缺少部分项目或会话。', '工作階段檔案太多，無法全部查看，這裡可能缺少部分專案或工作階段。', 'Hay demasiados archivos de sesión para mirarlos todos: aquí pueden faltar proyectos o sesiones.', 'Ci sono troppi file di sessione per guardarli tutti: qui possono mancare progetti o sessioni.'],
+    listed: ['Dans une liste de décisions', 'In a list of decisions', '決定リストにあり', '결정 목록에 있음', '在决定清单中', '在決定清單中', 'En una lista de decisiones', 'In una lista di decisioni'],
+    lists: ['Décisions de tes listes', 'Decisions from your lists', 'リストの決定事項', '내 목록의 결정 사항', '你清单中的决定', '你清單中的決定', 'Decisiones de tus listas', 'Decisioni dalle tue liste'],
+    knownAt: ['connue au {t}', 'as of {t}', '{t} 時点', '{t} 기준', '截至 {t}', '截至 {t}', 'a fecha de {t}', 'al {t}'],
+    settled: ['Pelote ne sait pas ce qui a été réglé depuis. Ces décisions ne comptent pas parmi les attentes.', 'Pelote does not know what was settled since. These decisions are not counted as waits.', 'その後に決まったかどうかは分かりません。待ち件数には含めていません。', '그 뒤에 결정되었는지는 알 수 없습니다. 대기 건수에는 포함하지 않습니다.', 'Pelote 不知道之后是否已有决定，因此不计入等待。', 'Pelote 不知道之後是否已有決定，因此不計入等待。', 'Pelote no sabe qué se ha resuelto desde entonces. Estas decisiones no cuentan como esperas.', 'Pelote non sa cosa è stato deciso nel frattempo. Queste decisioni non contano come attese.'],
+    nReported: ['{n} attente signalée|{n} attentes signalées', '{n} reported as waiting|{n} reported as waiting', '通知された待ち {n} 件', '알려진 대기 {n}건', '已收到 {n} 项等待', '已收到 {n} 項等待', '{n} espera avisada|{n} esperas avisadas', '{n} attesa segnalata|{n} attese segnalate'],
+    notHeard: ['non écouté : {t}', 'not heard: {t}', '未受信：{t}', '수신 안 됨: {t}', '未监听：{t}', '未監聽：{t}', 'sin escuchar: {t}', 'non ascoltato: {t}'],
+    changed: ['Son branchement a changé : ses attentes peuvent manquer', 'Its connection changed: its waits may be missing', '接続が変わったため、待ち状態が漏れることがあります', '연결이 바뀌어 대기가 빠질 수 있음', '连接有变化，可能漏掉它的等待', '連接有變化，可能漏掉它的等待', 'Su conexión ha cambiado: pueden faltar sus esperas', 'Il collegamento è cambiato: possono mancare le sue attese'],
+    barred: ['lecture refusée', 'reading refused', '読み取り不可', '읽기 거부됨', '无法读取', '無法讀取', 'lectura denegada', 'lettura negata'],
+    menu: ['Réduire le menu', 'Collapse menu', 'メニューを折りたたむ', '메뉴 접기', '收起菜单', '收合選單', 'Contraer el menú', 'Comprimi il menu']
+  };
+  const lang = () => { const at = langs.indexOf(document.documentElement.lang); return at < 0 ? 1 : at; };
+  const tr = (key, with1 = {}) => {
+    const [one, many = one] = words[key][lang()].split('|'), n = with1.n;
+    return (n === undefined || n === 1 || n === 0 && lang() === 0 ? one : many).replace(/\{(\w)\}/g, (_, k) => k === 'n' ? n.toLocaleString(document.documentElement.lang) : with1[k]);
+  };
+  const locale = () => document.documentElement.lang || 'en';
+  // Text from this computer goes through here, always.
+  const safe = text => eBrut(text), say = (key, values) => safe(tr(key, values));
+
+  const number = (value, unit) => new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'short' }).format(value).replace(/\u202f/g, '\u00a0');
+  const lasts = ms => { const min = Math.max(1, Math.round(ms / 60000)); return min < 60 ? number(min, 'minute') : min < 2880 ? number(Math.floor(min / 60), 'hour') + (min < 600 && min % 60 ? ' ' + number(min % 60, 'minute') : '') : number(Math.round(min / 1440), 'day'); };
+  // The same rounding as "ago", so that one session has one age everywhere.
+  const age = at => { const min = Math.max(1, Math.round((Date.now() - at) / 60000)); return min < 60 ? number(min, 'minute') : min < 1440 ? number(Math.floor(min / 60), 'hour') : number(Math.floor(min / 1440), 'day'); };
+  const ago = at => {
+    const min = Math.max(0, Math.round((Date.now() - at) / 60000)), relative = new Intl.RelativeTimeFormat(locale(), { style: 'short', numeric: min < 1 ? 'auto' : 'always' });
+    return min < 1 ? relative.format(0, 'second') : min < 60 ? relative.format(-min, 'minute') : min < 1440 ? relative.format(-Math.floor(min / 60), 'hour') : relative.format(-Math.floor(min / 1440), 'day');
+  };
+  const clock = at => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const moment = at => new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+  const toolNames = { claude: 'Claude Code', codex: 'Codex', vibe: 'Mistral Vibe', opencode: 'OpenCode' };
+  const marks = { claude: 'claude', codex: 'gpt', vibe: 'mistral', opencode: 'opencode' };
+  const tool = id => `<span class="po-outil">${window.marquePixel?.(marks[id]) || ''}<span>${safe(toolNames[id] || '')}</span></span>`;
+
+  let S = null, stopped = false, wanted = '', filter = 'everything', copied = '';
+  const project = id => S?.projects.find(row => row.id === id);
+  const waiting = () => S.projects.flatMap(row => row.waits.map(wait => ({ ...wait, row })));
+  const dayAgo = row => row.minutes > 0;
+  const groups = [
+    ['waits', row => row.state === 'waiting'],
+    ['active', row => row.state === 'active'],
+    ['day', row => !['waiting', 'active'].includes(row.state) && dayAgo(row)],
+    ['before', row => !['waiting', 'active'].includes(row.state) && !dayAgo(row)]
+  ];
+
+  const title = row => `<b class="po-nom">${safe(row.name)}</b>${row.twin ? ` <small class="po-jumeau">${safe(row.twin)}</small>` : ''}`;
+  const state = ({ state: is, last }) => {
+    const [kind, text] = is === 'waiting' ? ['attend', tr('waits')] : is === 'active' ? ['actif', tr('activeOne', { t: ago(last) })] : is === 'ended' ? ['fini', tr('ended', { t: ago(last) })]
+      : is === 'reading' ? ['lit', tr('reading')] : is === 'listed' ? ['liste', tr('listed')] : ['inconnu', last ? tr('unknownLast', { t: ago(last) }) : tr('unknown')];
+    return `<span class="po-etat" data-etat="${kind}"><i aria-hidden="true"></i>${safe(text)}</span>`;
+  };
+  // Older files are not opened: a count is then only the count of the recent ones.
+  const some = () => S.older > 0 || S.unlisted;
+  const count = n => say(some() ? 'sessionsRecent' : 'sessions', { n });
+  const missing = () => some() ? `<p class="po-note">${S.unlisted ? say('unlisted') : say('older', { n: S.older })}</p>` : '';
+  // A project may wait in one session and work in another one.
+  const both = row => { const live = row.state === 'waiting' && row.sessions.find(one => one.state === 'active'); return state(row) + (live ? state(live) : ''); };
+  const spent = row => row.minutes ? (row.partial ? tr('atLeast', { t: lasts(row.minutes * 60000) }) : lasts(row.minutes * 60000)) : '';
+  const hours = row => Array.from({ length: 24 }, (_, hour) => row.day.slice(hour * 6, hour * 6 + 6).reduce((a, b) => a + b, 0));
+  // One bar for one hour, on the same scale of sixty minutes everywhere.
+  const bars = (row, tall = false) => {
+    const list = hours(row), high = tall ? 60 : 20;
+    const text = list.map((n, i) => n ? `${clock(S.since + i * 3600000)} : ${number(n, 'minute')}` : '').filter(Boolean).join(', ');
+    return `<svg class="po-heures" viewBox="0 0 240 ${high}" preserveAspectRatio="none" shape-rendering="crispEdges" ${tall ? `role="img" aria-label="${safe(text || tr('quietDay'))}"` : 'aria-hidden="true"'}>${list.map((n, i) =>
+      `<rect class="po-fond" x="${i * 10}" y="${high - 1}" width="8" height="1"/>${n ? `<rect x="${i * 10}" y="${high - Math.max(2, n / 60 * high)}" width="8" height="${Math.max(2, n / 60 * high)}"/>` : ''}`).join('')}</svg>`;
+  };
+
+  const card = row => {
+    const tools = [...new Set([...row.waits.map(wait => wait.tool), ...row.sessions.map(session => session.tool)])].filter(id => toolNames[id]);
+    return `<button type="button" class="po-carte" data-p="${row.id}" data-k="po${row.id}">
+      ${tuile({ id: row.id })}<span class="po-tete">${title(row)}</span><span class="po-etats">${both(row)}</span>
+      <span class="po-outils">${tools.map(tool).join('')}${row.count ? `<span class="po-n">${count(row.count)}</span>` : ''}</span>
+      ${row.count ? `<span class="po-jour">${row.minutes ? `${bars(row)}<span><b>${safe(spent(row))}</b> ${say('in24')}</span>` : `<span>${say('quietDay')}</span>`}</span>` : ''}</button>`;
+  };
+
+  const kinds = new Set(['question', 'plan', 'form', 'approval', 'turn', 'report']);
+  const wait = (one, named = true) => {
+    const what = kinds.has(one.kind) ? tr(one.kind) : one.name;
+    const where = toolNames[one.tool] ? tr('answer', { t: toolNames[one.tool] }) + (one.terminal ? ` · ${one.terminal}` : '') : '';
+    return `<li class="po-attente" data-k="${one.id}" ${one.quiet ? 'data-doute' : ''}>
+      ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
+      <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
+      ${one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
+      ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}</p>` : ''}
+      ${where ? `<p class="po-ou">${window.marquePixel?.(marks[one.tool]) || ''}${safe(where)}</p>` : ''}</li>`;
+  };
+
+  // Known as of a date, and maybe settled since: shown apart, without a duration, and never counted.
+  const decisions = (rows, named = false) => rows.length ? block('listes', say('lists'), `<ul class="po-attentes">${rows.slice(0, 20).map(one => `<li class="po-attente" data-doute data-k="${one.id}">
+      ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
+      <p class="po-quoi"><b>${safe(one.text || '')}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${say('knownAt', { t: moment(one.at) })}</time>` : ''}</p>
+      <p class="po-note">${say('list', { t: one.list || '' })}</p></li>`).join('')}</ul><p class="po-note">${say('settled')}</p>`) : '';
+
+  const orders = { connect: () => S.command, waiting: () => S.run + ' waiting', open: () => S.run + ' open' };
+  const command = what => `<div class="po-commande"><code translate="no" id="po-${what}" tabindex="0">${safe(orders[what]())}</code>
+    <button type="button" class="b" data-po-copie="${what}">${say('copy')}</button></div><p class="po-note" role="status">${copied && copied[0] === what ? say(copied[1]) : ''}</p>`;
+  const deafOnes = () => S.hooks.rows.filter(row => row.state !== 'heard');
+  const listening = () => {
+    const { rows, unreadable, doubt } = S.hooks, keys = { broken: 'changed' };
+    if (unreadable) return `<p class="po-note">${say('broken')}</p>`;
+    const list = rows.map(row => `<li data-ecoute="${row.state}">${tool(row.tool)}${row.folder ? `<code translate="no">${safe(row.folder)}</code>` : ''}<span>${say(row.state === 'unheard' && row.tool === 'codex' ? 'trust' : keys[row.state] ?? row.state)}</span></li>`).join('');
+    const needed = !rows.length || rows.some(row => row.state === 'deaf');
+    return `${needed ? `<p>${say('listenWhy')}</p>` : ''}${list ? `<ul class="po-ecoute">${list}</ul>` : ''}${needed ? command('connect') : ''}${doubt || rows.some(row => row.state === 'away') ? `<p class="po-suite">${say('doubtful')}</p>${command('waiting')}` : ''}`;
+  };
+  const folders = () => `<ul class="po-dossiers">${S.tools.map(one => `<li>${tool(one.id)}<span>${one.folders.map(folder => `<code translate="no">${safe(folder)}</code>`).join('')}</span>
+    ${one.barred ? `<b>${say('barred')}</b>` : one.found ? `<b>${count(one.sessions)}</b>` : `<span class="po-n">${say('absent')}</span>`}</li>`).join('')}</ul>`;
+  const block = (name, heading, content, action = '') => `<section class="po-bloc" data-k="po-${name}"><header><h2>${heading}</h2>${action}</header>${content}</section>`;
+  const head = (heading, under = '') => `<div class="tete po-entete" data-brut><div><h1>${heading}</h1></div>${under ? `<p class="sous">${under}</p>` : ''}</div>`;
+  const notes = () => [stopped && ['stop', tr('stopped', { t: clock(S.at) })], S.reading && !stopped && ['lit', tr('readingAll')]].filter(Boolean)
+    .map(([kind, text]) => `<p class="po-avis" data-brut data-avis="${kind}" data-k="avis-${kind}" role="status">${safe(text)}${kind === 'stop' ? ` <code translate="no">${safe(orders.open())}</code>` : ''}</p>`).join('');
+
+  const nothing = () => `${head(say('empty'))}${notes()}<div class="po-vide" data-brut><div class="po-vide-ciel" aria-hidden="true">${irisFil.ciel(false)}</div><p class="po-dire">${say('emptyWhy')}</p>
+    <div class="po-deux">${block('dossiers', say('looked'), folders() + `<p class="po-note">${say('elsewhere')}</p>`)}${block('ecoute', say('listen'), listening())}</div></div>`;
+
+  const homeView = () => {
+    if (!S.projects.length) return S.reading ? head(say('title')) + notes() : nothing();
+    const all = waiting(), open = all.filter(one => !one.quiet), active = S.projects.filter(row => row.sessions.some(one => one.state === 'active')).length;
+    const day = irisFil.projets(), series = day.length ? heuresEnsemble(day, D) : null;
+    // Zero is only said of the tools that were heard at least once.
+    const heard = S.hooks.rows.some(row => row.state === 'heard'), deaf = deafOnes().map(row => toolNames[row.tool] + (row.folder ? ` (${row.folder})` : ''));
+    const known = !heard && !open.length ? say('unseen') : say(deaf.length ? 'nReported' : 'nWaits', { n: open.length }) + (deaf.length ? ', ' + say('notHeard', { t: deaf.join(', ') }) : '');
+    const lead = `${safe(new Date(S.at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))} · ${known} · ${say('nActive', { n: active })}`;
+    const recent = S.projects.slice(0, 6);
+    const landscape = series ? `<div class="po-paysage" data-k="po-paysage">${irisFil.trame(series, '')}<p class="po-note" data-brut>${say('measure')}${S.partial ? ' ' + say('partial') : ''}</p></div>` : '';
+    const attention = all.length ? block('attentes', say('waits'), `<ul class="po-attentes">${all.slice(0, 20).map(one => wait(one)).join('')}</ul>`)
+      : heard ? block('attentes', say('waits'), `<p class="po-calme">${say('calm')}</p>`) : '';
+    const hooks = deafOnes().length || S.hooks.doubt || S.hooks.unreadable || !S.hooks.rows.length ? block('ecoute', say('listen'), listening()) : '';
+    return `${head(say('title'), lead)}${notes()}<div class="po-accueil"><div>${landscape}<div data-brut>${attention}${hooks}${decisions(S.projects.flatMap(row => (row.decisions ?? []).map(one => ({ ...one, row }))), true)}</div></div>
+      <div data-brut>${recent.length ? block('recents', say('recent'), `<div class="po-cartes po-une">${recent.map(card).join('')}</div>`, `<button type="button" class="po-lien" data-p="projets">${say('all')}${ic('dr')}</button>`) : ''}</div></div>`;
+  };
+
+  const plain = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const projectsView = () => {
+    if (!S.projects.length) return homeView();
+    const found = S.projects.filter(row => plain(row.name + ' ' + (row.twin ?? '')).includes(plain(wanted.trim())));
+    const filled = groups.map(([name, test]) => [name, found.filter(test)]).filter(([, rows]) => rows.length);
+    if (filter !== 'everything' && !filled.some(([name]) => name === filter)) filter = 'everything';
+    const chip = (name, n) => `<button type="button" data-po-filtre="${name}" data-k="po-f-${name}" aria-pressed="${filter === name}"><b>${n}</b><span>${say(name)}</span></button>`;
+    return `${head(say('projects'))}${notes()}<div data-brut data-k="po-projets"><label class="po-cherche" data-k="po-cherche">${ic('loupe')}<input id="po-q" type="search" autocomplete="off" spellcheck="false" placeholder="${say('find')}" aria-label="${say('find')}"></label>
+      ${filled.length > 1 ? `<div class="ip-filtres po-filtres" role="group" aria-label="${say('projects')}" data-k="po-filtres">${chip('everything', found.length)}${filled.map(([name, rows]) => chip(name, rows.length)).join('')}</div>` : ''}
+      ${filled.filter(([name]) => filter === 'everything' || filter === name).map(([name, rows]) => block('g-' + name, say(name), `<div class="po-cartes">${rows.map(card).join('')}</div>`)).join('') || `<p class="po-calme">${say(some() ? 'noneRecent' : 'none')}</p>`}${missing()}</div>`;
+  };
+
+  const session = one => `<li data-k="${one.id}">${tool(one.tool)}${state(one)}<span class="po-dates">${one.since ? say('began', { t: moment(one.since) }) : ''}${one.helpers ? `<span>${say('helpers', { n: one.helpers })}</span>` : ''}</span>
+    <span class="po-duree">${one.minutes ? `<b>${safe(spent(one))}</b> ${say('in24')}` : ''}</span></li>`;
+  const projectView = row => `<button type="button" class="po-retour" data-brut data-p="projets">${ic('ga')}${say('projects')}</button><div class="tete ph po-entete po-fiche" data-brut><div>${tuile({ id: row.id }, 'gd')}<h1>${safe(row.name)}</h1></div><p class="sous">${row.twin ? `<span class="po-jumeau">${safe(row.twin)}</span>` : ''}${both(row)}</p></div>${notes()}
+    <div class="po-accueil" data-brut><div>${row.waits.length ? block('attentes', say('waits'), `<ul class="po-attentes">${row.waits.map(one => wait({ ...one, row }, false)).join('')}</ul>`) : ''}
+      ${row.count ? block('sessions', say('sessionsTitle'), `<ul class="po-sessions">${row.sessions.map(session).join('')}</ul>${row.count > row.sessions.length ? `<p class="po-note">${say('shown', { n: row.sessions.length })}</p>` : ''}${row.sessions.some(one => one.state === 'unknown') ? `<p class="po-note">${say('unknownWhy')}</p>` : ''}${missing()}`, `<span class="po-n">${count(row.count)}</span>`) : ''}${decisions(row.decisions ?? [])}</div>
+      <div>${block('jour', say('day'), row.minutes ? `<p class="po-total"><b>${safe(spent(row))}</b></p>${bars(row, true)}<p class="po-reperes"><span>${safe(clock(S.since))}</span><span>${safe(clock(S.since + 43200000))}</span><span>${safe(clock(S.since + 86400000))}</span></p><p class="po-note">${say('measure')}${row.partial ? ' ' + say('partial') : ''}</p>` : `<p class="po-calme">${say('quietDay')}</p>`)}</div></div>`;
+
+  const settingsBefore = V.reglages;
+  const settingsView = () => {
+    // The look, the colour, the mascot and the language come from the page itself: they act in this browser only.
+    const kept = document.createElement('template');
+    kept.innerHTML = settingsBefore();
+    const look = kept.content.querySelector('[data-k="reg-app"]');
+    for (const row of look?.querySelectorAll('.reg-c') ?? []) if (!row.childElementCount) row.closest('.reg-l').remove();
+    return `${head(say('settings'))}${notes()}<div class="po-accueil"><div class="reg po-reg"><div>${look?.outerHTML ?? ''}</div></div><div data-brut>${block('lit', say('reads'), `<p>${say('promise').replace('--show-questions', '<span class="po-option">$&</span>')}</p>${folders()}${missing()}${S.lost ? `<p class="po-note">${say('lost', { n: S.lost })}</p>` : ''}`)}${block('ecoute', say('listen'), listening())}</div></div>`;
+  };
+
+  for (const name of Object.keys(V)) delete V[name];
+  Object.assign(V, { '': homeView, projets: projectsView, reglages: settingsView });
+  for (const name of Object.keys(ecrans)) delete ecrans[name];
+  Object.assign(ecrans, { '': ['jour', ''], projets: ['projets', ''], reglages: ['reglages', ''] });
+
+  menus = () => {
+    Object.assign(ecrans, { '': ['jour', tr('home')], projets: ['projets', tr('projects')], reglages: ['reglages', tr('settings')] });
+    const tabs = S.projects.length ? ['', 'projets', 'reglages'] : ['', 'reglages'];
+    const n = waiting().filter(one => !one.quiet).length, badge = name => !name && n ? `<span class="nb">${n}</span>` : '<span></span>';
+    const item = (name, tab = '') => `<button type="button" data-p="${name}" ${tab} ${(tab && project(page) ? 'projets' : page) === name ? 'aria-current="page"' : ''}>${ic(ecrans[name][0])}${safe(ecrans[name][1])}${badge(name)}</button>`;
+    const mark = `<button type="button" class="mel" data-p="" aria-label="Pelote · ${say('home')}">${CHAT.menu || ''}<span>pelote</span></button>`;
+    rendre($('#nav'), `${mark}<button id="en-replier" aria-label="${say('menu')}" aria-controls="nav" type="button">${ic('ga')}</button>
+      ${S.projects.length ? `<button type="button" data-cher aria-label="${say('find')}">${ic('loupe')}${say('find')}<kbd>${/Mac/.test(navigator.platform) ? '⌘K' : ''}</kbd></button>` : ''}
+      ${tabs.map(name => item(name)).join('')}${S.projects.length ? `<h2><button data-liste type="button">${say('recent')} ${ic('dr')}</button></h2>` : ''}
+      ${S.projects.slice(0, 12).map(row => `<button type="button" data-p="${row.id}" title="${safe(row.name + (row.twin ? ` (${row.twin})` : ''))}" ${page === row.id ? 'aria-current="page"' : ''}>${tuile({ id: row.id }, 'p')}<span>${safe(row.name)}${row.twin ? ` <span class="po-jumeau">${safe(row.twin)}</span>` : ''}</span><small>${row.state === 'waiting' ? '<span class="po-point" data-etat="attend"></span>' : row.state === 'active' ? '<span class="po-point" data-etat="actif"></span>' : row.last ? safe(age(row.last)) : ''}</small></button>`).join('')}`);
+    rendre($('#ir-marque'), mark);
+    rendre($('#tab'), tabs.map(name => item(name, 'data-tab data-brut')).join(''));
+    document.title = (n ? `(${n}) ` : '') + 'Pelote';
+  };
+
+  let shown = null;
+  // Only one way to draw and one way to move: those of the demo also look after teams, images and machines.
+  dessine = () => {
+    if (!S) return;
+    if (!(page in V) && !project(page)) page = '';
+    menus();
+    rendre(m, project(page) ? projectView(project(page)) : V[page](), shown !== page);
+    shown = page;
+    const input = document.getElementById('po-q');
+    if (input && input.value !== wanted) input.value = wanted;
+  };
+  va = (name, _event, back) => {
+    if (!(name in V) && !project(name)) name = '';
+    copied = '';
+    if (name === page && !back) return scrollTo(0, 0);
+    haut[page] = scrollY;
+    page = name;
+    if (!back) history.pushState(null, '', name ? '#' + name : location.pathname);
+    dessine();
+    scrollTo(0, back ? haut[name] || 0 : 0);
+  };
+  const search = () => { if (!S?.projects.length) return; if (page !== 'projets') va('projets'); document.getElementById('po-q')?.focus(); };
+
+  // Before every listener of the page: what they do for the demo has no source here.
+  const own = event => event.stopImmediatePropagation();
+  window.addEventListener('click', async event => {
+    const at = selector => event.target.closest?.(selector);
+    const go = at('[data-p]'), day = at('[data-ir-jour]'), choice = at('[data-po-filtre]');
+    if (go) { own(event); va(go.dataset.p); }
+    else if (day) { own(event); va(day.dataset.irJour); }
+    else if (at('[data-cher]')) { own(event); search(); }
+    else if (choice) { own(event); filter = choice.dataset.poFiltre; dessine(); }
+    else if (at('[data-po-copie]')) {
+      own(event);
+      const what = at('[data-po-copie]').dataset.poCopie;
+      try { await navigator.clipboard.writeText(orders[what]()); copied = [what, 'copied']; } catch {
+        copied = [what, 'selected'];
+        getSelection().selectAllChildren(document.getElementById('po-' + what));
+      }
+      dessine();
+    }
+  }, true);
+  window.addEventListener('keydown', event => {
+    if (event.target.closest?.('dialog,[popover]') || document.querySelector('dialog[open]')) return;
+    const typing = event.target.matches?.('input,textarea,select');
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' || event.key === '/' && !typing) { event.preventDefault(); own(event); search(); }
+    else if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && /^[0-9]$/.test(event.key)) own(event);
+  }, true);
+  // Nothing is received here: a file that is dropped or pasted is neither opened by the browser nor taken by the demo.
+  for (const [type, from] of [['dragenter', 'dataTransfer'], ['dragover', 'dataTransfer'], ['drop', 'dataTransfer'], ['paste', 'clipboardData']]) window.addEventListener(type, event => {
+    const data = event[from];
+    if (!data?.files?.length && !Array.from(data?.types ?? []).includes('Files')) return;
+    own(event);
+    if (type === 'paste') return;  // Its text may still go to the search field.
+    event.preventDefault();
+    data.dropEffect = 'none';
+  }, true);
+  document.addEventListener('input', event => { if (event.target.id === 'po-q') { wanted = event.target.value; dessine(); } });
+
+  // What the page of the demo needs to draw the landscape and the icons.
+  const take = state => {
+    S = state;
+    stopped = false;
+    D = { t: S.at / 1000, d0: S.since / 1000, pt: { t: S.at / 1000 }, toi: [], q: [], li: [], tv: [], rep: {}, vu: {}, notes: {},
+      p: S.projects.map(row => ({ id: row.id, n: row.name + (row.twin ? ` (${row.twin})` : ''), c: '#0055c8', sig: (row.last ?? 0) / 1000, act: row.day, now: [], nv: [], ev: [], img: [] })) };
+  };
+  const chosen = () => { const text = String(getSelection()); return text && document.activeElement?.id !== 'po-q'; };
+  let timer;
+  const ask = async () => {
+    clearTimeout(timer);
+    try {
+      const answer = await window.peloteOpen.ask();
+      if (!answer.ok) throw new Error(String(answer.status));
+      const state = await answer.json(), first = !S;
+      take(state);
+      if (first || !chosen()) dessine();
+    } catch {
+      if (S && !stopped) { stopped = true; dessine(); }
+      else if (!S) rendre(m, `<p class="po-avis" data-brut data-avis="stop" role="status">${say('gone')}</p>`);
+    }
+    clearTimeout(timer);
+    if (!document.hidden) timer = setTimeout(ask, S?.reading ? 800 : 4000);
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  lit = frais = () => Promise.resolve();
+  pose1 = entre = reveil = () => Promise.resolve();
+  // The form that writes to a team has nobody to write to.
+  ecris = () => {};
+  document.getElementById('ecr').remove();
+  document.querySelector('#ir-palette .ir-layout')?.remove();
+  for (const id of ['nav', 'tab', 'ir-marque']) document.getElementById(id).dataset.brut = '';
+  ask();
+})();

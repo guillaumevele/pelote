@@ -79,7 +79,7 @@ export function createPeloteServer({ load, loadFor = () => load(), repository, l
     throw new TypeError('Invalid repository name.');
   }
   const slug = repository && repositoryId(repository);
-  const server = new McpServer({ name: 'pelote', version: '1.2.0' }, { instructions:
+  const server = new McpServer({ name: 'pelote', version: '1.3.0' }, { instructions:
     'Pelote tells you which project is waiting for a person and how much of each AI plan is used. It only reads. ' +
     'When source is "demo", say the projects are made up, and that the user can see their own by running ' +
     '`node pelote.mjs connect` in the mcp folder of Pelote, and by taking --demo out if this server was added with it. Never run it for them. ' +

@@ -129,7 +129,16 @@ export function countHooks(data, home, id, folder) {
     .filter(hook => typeof hook?.command === 'string' && hook.command.includes(start) && hook.command.includes(` ${folder}`)).length;
 }
 
-function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
+const deaf = (home, row, paths) => broken(home, row, paths) ?? silent(home, row);
+
+// Nothing is wrong: no session was opened since connect, as far as Pelote knows.
+function silent(home, { id, folder }) {
+  if (existsSync(join(home, `heard-${id}-${folder}`))) return;
+  return id === 'codex' ? 'Codex has not reported since connect. Open it and trust the Pelote hooks when it asks, or type /hooks.'
+    : `${clientNames[id]} has not reported since connect. Sessions opened before connect may need a restart.`;
+}
+
+function broken(home, { id, folder, file, asked, hooks, damaged }, paths) {
   const name = clientNames[id];
   const place = paths ? ` in ${home}` : '';  // An agent does not need the address.
   if (damaged) return `Pelote cannot read its note about ${name}${place}, so it does not know what is waiting there. Run connect again.`;
@@ -155,10 +164,14 @@ function deaf(home, { id, folder, file, asked, hooks, damaged }, paths) {
     const node = readFileSync(join(home, 'hook.sh'), 'utf8').match(/^node='(.*)'$/m)?.[1].replaceAll("'\\''", "'");
     if (node) accessSync(node, constants.X_OK);
   } catch { return `The Node.js that Pelote used is gone, so ${name} may not be heard. Run connect again.`; }
-  if (existsSync(join(home, `heard-${id}-${folder}`))) return;
-  return id === 'codex' ? 'Codex has not reported since connect. Open it and trust the Pelote hooks when it asks, or type /hooks.'
-    : `${name} has not reported since connect. Sessions opened before connect may need a restart.`;
 }
+
+// Each settings folder that connect changed, with the addresses it goes by, and whether it is heard. For "pelote open".
+export const listening = (home = peloteHome()) => counted(home).map(row => ({ tool: row.id,
+  folders: row.damaged ? [] : [...new Set([row.asked ?? row.file, row.file])].map(file => settingsFolder(row.id, file)),
+  state: broken(home, row) ? 'broken' : silent(home, row) ? 'unheard' : 'heard' }));
+// Something that should be shown cannot be read: silentClients says what.
+export const unreadable = (home = peloteHome()) => unread(home).length > 0 || readLists(home).some(({ lost }) => lost);
 
 // Terminal only. One clock per settings folder, even when a sibling is silent.
 export function lastHeard(home = peloteHome()) {

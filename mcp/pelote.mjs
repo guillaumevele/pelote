@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pelote connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
+// pelote open | connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -33,6 +33,8 @@ function every(last, of = clientNames) { return listed(ids.map(id => of[id]), la
 
 const usage = `Usage: ${me} <command>
 
+  open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
+                                       On this computer only. It reads and changes nothing.
   connect [--yes] [--show-questions]   Listen to ${every('and')}.
                                        Shows the change and asks first.
     ${Object.keys(clientNames).map(id => '--' + id).join(' | ')}
@@ -294,7 +296,10 @@ const barred = () => {
 const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
-const allowed = { connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
+// "open" takes one value: the port.
+const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
+const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
+const allowed = { open: goodPort && ['--no-browser', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
 if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
@@ -319,7 +324,20 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
     only: ids.filter(id => rest.includes('--' + id)) });
 } else if (command === 'demo') console.log(demo());
-else if (command === 'add') {
+else if (command === 'open') {
+  // The line that the page offers to copy keeps the folders of this terminal.
+  const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(process.env[name])} `).join('');
+  // npm 12 refuses packages from Git without this option. Older versions ignore it.
+  const again = import.meta.filename.includes('/_npx/') ? 'npx --allow-git=all github:guillaumevele/pelote' : anywhere;
+  try {
+    const { open } = await import('./open.mjs');
+    await open({ browser: !rest.includes('--no-browser'), port: openPort === undefined ? undefined : +openPort, command: kept + again });
+  } catch (error) {
+    console.error(error.code === 'EADDRINUSE' ? `The port ${openPort} is already in use. Leave out --port to let Pelote choose.`
+      : error.code === 'ENOENT' ? `Part of Pelote is missing, so the app cannot open: ${error.path}` : `Pelote could not open: ${error.message}`);
+    process.exitCode = 1;
+  }
+} else if (command === 'add') {
   try {
     const { name, file, count } = addFile(rest[0], peloteHome());
     console.log(plain(`Added: ${name}, ${count === 1 ? '1 decision' : `${count} decisions`} now. Pelote reads this file each time and never changes it.`) + `\n  ${plain(file)}`);

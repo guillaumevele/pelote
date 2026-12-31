@@ -1,0 +1,122 @@
+/* The screens of "pelote open", with the colours and the types of the page. */
+:root[data-encre] #m [data-brut]{min-width:0}
+#m .po-entete{margin-bottom:22px}
+#m .po-entete h1{overflow-wrap:anywhere}
+#m .po-accueil{display:grid;grid-template-columns:minmax(0,1fr);gap:26px 36px;align-items:start}
+/* On a narrow window the projects come before the advice to connect. */
+#m .po-accueil>div,#m .po-accueil>div>[data-brut]{display:contents}
+#m .po-accueil [data-k=po-ecoute]{order:2}
+#m .po-reg{max-width:none}
+#m .po-deux{display:grid;gap:26px 36px}
+#m .po-bloc{margin:0;min-width:0}
+#m [data-k=po-projets]{display:grid;gap:22px}
+#m .po-bloc>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;min-height:32px}
+#m .po-bloc>header h2{font:640 1.06rem/1.3 var(--titre,system-ui);letter-spacing:-.02em;color:var(--ink);margin:0}
+#m .po-bloc>p{margin:0 0 12px;max-width:68ch;line-height:1.5;color:var(--ink);text-wrap:pretty}
+#m .po-bloc>p:last-child{margin-bottom:0}
+#m :is(.po-note,.po-bloc>.po-note){font-size:.84rem;line-height:1.45;color:var(--g);margin:10px 0 0;max-width:68ch;text-wrap:pretty}
+#m .po-note:empty{display:none}
+#m .po-calme{color:var(--g)}
+#m .po-avis{margin:0 0 18px;padding:12px 14px;border-radius:10px;background:var(--c2);color:var(--ink);line-height:1.45;font-size:.93rem}
+#m .po-avis code{display:block;margin-top:8px;overflow-wrap:anywhere;user-select:all}
+#m .po-avis[data-avis=stop]{background:var(--lavis);box-shadow:inset 0 0 0 1px var(--ton)}
+:root[data-encre] #m .po-bloc>header .po-lien{border:0;text-decoration:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;margin:-6px 0;color:var(--ton);font-size:.9rem;font-weight:560}
+#m .po-lien svg{width:14px;height:14px}
+#m .po-n{color:var(--g);font-size:.84rem;font-variant-numeric:tabular-nums}
+
+#m .po-outil{display:inline-flex;align-items:center;gap:6px;font-size:.87rem;font-weight:560;color:var(--ink);white-space:nowrap}
+#m .po-outil svg{width:16px;height:16px;flex:none}
+#m .po-etat{display:inline-flex;align-items:baseline;gap:7px;font-size:.87rem;line-height:1.35;color:var(--g)}
+#m .po-etat i,.po-point{width:8px;height:8px;flex:none;background:var(--g);display:inline-block}
+#m .po-etat[data-etat=attend],#m .po-etat[data-etat=actif]{color:var(--ton);font-weight:560}
+#m .po-etat[data-etat=attend] i,.po-point[data-etat=attend]{background:var(--ton)}
+#m .po-etat[data-etat=actif] i,.po-point[data-etat=actif]{background:linear-gradient(var(--ton) 0 0) center/8px 2px no-repeat,linear-gradient(var(--ton) 0 0) center/2px 8px no-repeat}
+#m .po-etats{display:flex;flex-wrap:wrap;gap:2px 14px;min-width:0}
+#m .po-etat[data-etat=liste] i{display:none}
+#m .po-etat[data-etat=inconnu] i{background:none;box-shadow:inset 0 0 0 1.5px var(--g)}
+
+#tab:not(:has(:nth-child(3))){--po-tabs:2}
+#m .po-cartes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+:root[data-encre] #m .po-carte{display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:4px 12px;align-items:start;width:100%;text-align:start;padding:14px 16px;border-radius:12px;background:var(--c1);box-shadow:0 0 0 1px var(--l);color:var(--ink);white-space:normal}
+#m .po-carte>.t{grid-row:1/span 2;width:36px;height:36px}
+#m .po-carte .po-tete{min-width:0;line-height:1.3}
+#m .po-nom{font-weight:640;overflow-wrap:anywhere;letter-spacing:-.012em}
+#m .po-jumeau{color:var(--g);font-size:.84rem;font-weight:450;overflow-wrap:anywhere}
+#nav .po-jumeau{color:var(--g);font-weight:450}
+#m .po-carte .po-outils{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:8px}
+#m .po-carte .po-jour{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end;align-self:end;font-size:.84rem;color:var(--g);font-variant-numeric:tabular-nums}
+#m .po-jour b{color:var(--ink);font-weight:620}
+#m .po-heures{display:block;width:100%;height:20px;fill:var(--ton)}
+#m .po-heures .po-fond{fill:var(--l)}
+@media(hover:hover){:root[data-encre] #m .po-carte:hover{box-shadow:0 0 0 1px var(--ton)}}
+:root[data-encre] #m .po-carte:focus-visible{outline:2px solid var(--ton);outline-offset:2px}
+
+#m :is(.po-attentes,.po-sessions,.po-ecoute,.po-dossiers){list-style:none;margin:0;padding:0}
+#m .po-attentes{display:grid;gap:10px}
+#m .po-attente{padding:14px 16px;border-radius:12px;background:var(--c1);box-shadow:0 0 0 1px var(--l)}
+#m .po-attente:not([data-doute]){box-shadow:0 0 0 1px var(--ton)}
+:root[data-encre] #m .po-attente>button{display:flex;align-items:center;gap:9px;min-height:44px;margin:-8px 0 0;text-align:start;color:var(--ink)}
+#m .po-attente p{margin:0}
+#m .po-quoi{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between}
+#m .po-quoi b{font:600 1.08rem/1.35 var(--texte,system-ui);letter-spacing:-.015em}
+#m .po-quoi time{color:var(--g);font-size:.87rem;font-variant-numeric:tabular-nums}
+#m .po-attente .po-texte{margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+#m .po-attente .po-note{margin-top:6px}
+#m .po-attente .po-ou{display:flex;align-items:center;gap:7px;margin-top:10px;color:var(--g);font-size:.9rem;font-weight:450}
+#m .po-ou svg{width:16px;height:16px;flex:none}
+
+#m .po-sessions li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:13px 0;border-top:1px solid var(--l)}
+#m .po-sessions li:first-child{border-top:0;padding-top:4px}
+#m .po-sessions .po-etat{grid-column:1/-1;grid-row:2}
+#m .po-sessions .po-dates{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--g);font-size:.84rem}
+#m .po-sessions .po-duree{grid-column:2;grid-row:1;font-size:.84rem;color:var(--g);font-variant-numeric:tabular-nums;text-align:end}
+#m .po-duree b{color:var(--ink);font-weight:620}
+#m .po-fiche>div{display:flex;align-items:center;gap:14px;min-width:0}
+#m .po-fiche>.sous{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+#m .po-total b{font:640 1.9rem/1.1 var(--titre,system-ui);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#m [data-k=po-jour] .po-heures{height:96px}
+#m .po-reperes{display:flex;justify-content:space-between;color:var(--g)!important;font-size:.8rem;font-variant-numeric:tabular-nums;margin-top:6px!important}
+
+#m .po-commande{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:stretch;margin-top:12px}
+#m .po-commande code{display:block;padding:12px 14px;border-radius:9px;background:var(--c2);color:var(--ink);font:500 .84rem/1.5 var(--chiffres,ui-monospace,monospace);overflow-wrap:anywhere;user-select:all}
+:root[data-encre] #m .po-commande .b{min-height:44px;align-self:start}
+#m :is(.po-ecoute,.po-dossiers) li{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0;border-top:1px solid var(--l);font-size:.9rem;color:var(--g)}
+#m .po-dossiers code{display:block;font:450 .82rem/1.5 var(--chiffres,ui-monospace,monospace);overflow-wrap:anywhere;color:var(--g)}
+#m .po-ecoute code{font:450 .82rem/1.5 var(--chiffres,ui-monospace,monospace);overflow-wrap:anywhere}
+#m .po-bloc>.po-suite{margin:18px 0 0}
+#m .po-dossiers b{font-weight:560;color:var(--ink);font-variant-numeric:tabular-nums}
+#m .po-ecoute li[data-ecoute=heard]>span:last-child{color:var(--ton)}
+
+#m .po-cherche{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:46px;border-radius:11px;background:var(--c1);box-shadow:0 0 0 1px var(--l)}
+#m .po-cherche:focus-within{box-shadow:0 0 0 2px var(--ton)}
+#m .po-cherche svg{width:18px;height:18px;flex:none}
+#m .po-cherche input{flex:1;min-width:0;min-height:44px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;outline:0}
+#m .po-cherche input::placeholder{color:var(--g);opacity:1}
+
+#m .po-vide{display:grid;gap:26px}
+#m .po-vide-ciel{border-radius:14px;overflow:hidden;max-width:720px}
+#m .po-vide-ciel svg{display:block;width:100%;height:auto}
+#m .po-dire{font-size:1.06rem;line-height:1.55;max-width:62ch;margin:0;text-wrap:pretty}
+#nav .po-point{vertical-align:middle}
+#nav button>span:not(.t,.nb){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:700px){#m .po-cartes:not(.po-une){grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}#m .po-deux{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){#m .po-accueil{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}#m .po-accueil>div,#m .po-accueil>div>[data-brut]{display:grid;gap:30px;min-width:0;align-content:start}#m .po-reg{grid-template-columns:minmax(0,1fr)}}
+/* Not where the page puts the tabs in a column, on a phone held sideways. */
+@media(max-width:449px),(max-width:599px) and (min-height:761px),(max-width:699px) and (pointer:fine){#tab#tab{grid-template-columns:repeat(var(--po-tabs,3),minmax(0,1fr))}}
+@media(min-width:700px){#m .po-filtres.po-filtres{display:flex;width:fit-content;margin:0;gap:4px}:root[data-encre] #m .po-filtres.po-filtres button{padding-inline:18px;min-width:0;width:auto}}
+@media(max-width:699px){#m .po-filtres.po-filtres{display:grid;grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}#m .po-filtres.po-filtres>:first-child:nth-last-child(odd){grid-column:1/-1}
+:root[data-encre] #banc#banc #ir-marque button{margin-block:0}}
+@media(min-width:560px){#m .po-dossiers li{grid-template-columns:minmax(0,1fr) auto}#m .po-dossiers li>span:nth-child(2){grid-column:1;grid-row:2}#m .po-dossiers li>:nth-child(3){grid-column:2;grid-row:1}}
+#nav button[data-cher]{white-space:nowrap}
+/* The way back is in the menu on a wide window, and out of sight on a phone. */
+#m .po-retour{display:none}
+@media(max-width:699px){:root[data-encre] #m .po-retour{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-8px 0 2px;color:var(--ton);font-size:.93rem;font-weight:560}#m .po-retour svg{width:14px;height:14px}}
+/* In one column, the day comes before a long list of sessions, and after what waits. */
+@media(max-width:1099px){#m .po-accueil:has([data-k=po-jour]) :is([data-k=po-sessions],[data-k=po-listes]){order:1}}
+/* In the dark theme the landscape of the day is dark too. */
+#m#m :is([data-if-ciel=jour],[data-if-ciel=aube]){--po-nuit:color-mix(in srgb,var(--az) 30%,var(--nuit));--if-oiseaux:light-dark(var(--nuit),#fff)}
+#m#m [data-if-ciel=jour]{--if-ciel:light-dark(color-mix(in srgb,color-mix(in srgb,var(--trace) 12%,#fff) var(--jour),color-mix(in srgb,var(--trace) 39%,white)),var(--po-nuit))}
+#m#m [data-if-ciel=aube]{--if-ciel:light-dark(color-mix(in srgb,var(--trace) 29%,#fafcff),var(--po-nuit))}
+#m#m :is([data-if-ciel=jour],[data-if-ciel=aube]) .if-paysage{color:light-dark(#101729,#f6f7ff)}
+
+.po-option { white-space: nowrap; }

@@ -97,7 +97,7 @@ function chatQuestion(message) {
   if (typeof message !== 'string') return undefined;
   // Stands for code and links. The sign after a link still ends its sentence.
   const hidden = '\uE000';
-  const last = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '')
+  const last = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '').replace(/^[ \t]*~~~[^]*?(?:^[ \t]*~~~|$(?![^]))/gm, '')
     .replace(/``[^\n]*?``|`[^`\n]*`|https?:\/\/\S*[^\s.!?…,;:)>\]"'*_]/g, hidden).trim().split(/\n\s*\n/).at(-1);
   // Plain searches, not one expression: a very long message must stay quick.
   const end = Math.max(last.lastIndexOf('?'), last.lastIndexOf('？'));
