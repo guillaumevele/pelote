@@ -166,6 +166,7 @@ export function createApp({ page = loadPage(), state, key = randomBytes(24).toSt
     'Content-Security-Policy': policy(page), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
     'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
   };
+  let launch;
   const server = createServer({ maxHeaderSize: 16_384 }, async (request, response) => {
     const answer = (code, type, body) => {
       response.writeHead(code, { ...headers, 'Content-Type': type + '; charset=utf-8', 'Content-Length': Buffer.byteLength(body), ...code === 405 && { Allow: 'GET, HEAD' } });
@@ -178,6 +179,11 @@ export function createApp({ page = loadPage(), state, key = randomBytes(24).toSt
     if (origin !== undefined && origin !== 'http://' + own) return refuse(403, 'Refused: another site asked.');
     if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'Pelote only reads.');
     const [, given, name, ...more] = request.url.split('?')[0].split('/');
+    if (launch && request.method === 'GET' && name === '' && !more.length && same(given, launch.once)) {
+      const late = Date.now() > launch.until;
+      launch = undefined;
+      if (!late) return response.writeHead(302, { ...headers, Location: `/${key}/`, 'Content-Length': 0 }).end();
+    }
     if (name === undefined || more.length || !same(given, key)) return refuse(403, 'Refused: this address is out of date. Open the one printed in the terminal.');
     if (name === '') return answer(200, 'text/html', page);
     if (name !== 'state.json') return refuse(404, 'Nothing here.');
@@ -186,7 +192,12 @@ export function createApp({ page = loadPage(), state, key = randomBytes(24).toSt
     try { answer(200, 'application/json', JSON.stringify(await state())); } catch { refuse(500, 'Pelote could not read the sessions.'); }
   });
   server.keepAliveTimeout = 5000;
-  return { server, key, address: () => `http://127.0.0.1:${server.address().port}/${key}/` };
+  const at = path => `http://127.0.0.1:${server.address().port}/${path}/`;
+  return {
+    server, key, address: () => at(key),
+    // For the program that starts the browser: everyone on this computer can read its arguments. It works once, for a minute.
+    launch: () => { launch = { once: randomBytes(24).toString('base64url'), until: Date.now() + 60_000 }; return at(launch.once); }
+  };
 }
 
 export async function listen(server, port) {
@@ -232,6 +243,6 @@ export async function open({ browser = true, port, command, say = console.log })
   const stop = () => { app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
   say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes nothing. Press Ctrl C to stop.`);
-  if (browser) openBrowser(address, () => say('No browser could be started from here. Open the address above yourself.'));
+  if (browser) openBrowser(app.launch(), () => say('No browser could be started from here. Open the address above yourself.'));
   return app;
 }

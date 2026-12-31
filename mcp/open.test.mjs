@@ -9,7 +9,7 @@ import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { add, claudeSession, codexSession, secret, spread } from './sessions.fixture.mjs';
-import { clean, loadPage, openPage, policy, snapshot } from './open.mjs';
+import { clean, createApp, loadPage, openPage, policy, snapshot } from './open.mjs';
 import { createReader } from './sessions.mjs';
 import { world } from './world.fixture.mjs';
 
@@ -69,6 +69,39 @@ test('only the exact address of this start answers: rebinding, other sites, no k
   const refused = await get(url, { path: '/', headers: { origin: 'https://evil.example' } });
   for (const answer of [refused, head, await get(url, { path: state })]) assert.equal(Object.keys(answer.headers).some(name => name.startsWith('access-control-')), false);
   assert.doesNotMatch(refused.body, new RegExp(url.pathname.slice(1, -1)));
+});
+
+test('the browser is started with an address that works once, never with the key', async t => {
+  const app = createApp({ page: '<script>1</script>', state: async () => ({}) });
+  await new Promise(done => app.server.listen(0, '127.0.0.1', done));
+  t.after(() => app.server.close());
+  const first = new URL(app.launch()), again = new URL(app.launch());
+  assert.equal([first, again].some(({ href }) => href.includes(app.key)), false);
+  assert.equal((await get(first)).code, 403);  // Only the last one counts.
+  assert.equal((await get(again, { method: 'HEAD' })).code, 403);
+  assert.equal((await get(again, { path: again.pathname + 'state.json' })).code, 403);
+  assert.equal((await get(again, { headers: { host: 'evil.example' } })).code, 403);
+  const sent = await get(again);
+  assert.deepEqual([sent.code, sent.headers.location], [302, `/${app.key}/`]);
+  assert.equal((await get(again)).code, 403);
+  assert.equal((await get(new URL(app.address()))).code, 200);
+  const late = new URL(app.launch());
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
+  assert.equal((await get(late)).code, 403);
+});
+
+test('the real command gives the browser no key, and the page still opens', { skip: process.platform === 'darwin' && 'macOS opens the real browser' }, async t => {
+  const w = world(t), bin = join(w.root, 'browser'), seen = join(w.root, 'seen');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'xdg-open'), `#!/bin/sh\nprintf %s "$1" > "$SEEN"\n`, { mode: 0o755 });
+  const child = spawn(process.execPath, [cli, 'open', '--port', '0'], { env: { ...w.env, PATH: bin + ':' + w.env.PATH, DISPLAY: ':0', SEEN: seen }, stdio: ['ignore', 'pipe', 'pipe'] });
+  t.after(() => child.kill('SIGKILL'));
+  let out = '';
+  child.stdout.on('data', data => { out += data; });
+  for (let i = 0; i < 100 && !(existsSync(seen) && readFileSync(seen, 'utf8') && /\n$/.test(out)); i++) await new Promise(done => setTimeout(done, 50));
+  const [printed] = out.match(/http:\/\/\S+/), given = readFileSync(seen, 'utf8');
+  assert.notEqual(given, printed);
+  assert.equal((await get(new URL(given))).headers.location, new URL(printed).pathname);
 });
 
 test('a request that is not HTTP does not stop the server', async t => {
