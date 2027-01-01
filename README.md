@@ -139,9 +139,9 @@ pelote waiting --watch
 
 ## License
 
-The terminal tool and MCP server in [`mcp`](mcp) use the [Apache License 2.0](mcp/LICENSE). `pelote open` also needs the demo file, `docs/index.html`, which that license does not cover.
+Pelote is open source: the terminal tool and MCP server in [`mcp`](mcp), and the code of the page in `docs/index.html`, use the [Apache License 2.0](mcp/LICENSE). Use them, change them, build on them.
 
-The demo, film, images, interface design, cat and Pelote name are © 2026 Guillaume Velé, all rights reserved. Share the link and borrow the ideas. Ask before reusing the files.
+The Pelote name, the cat, the landscapes, the images and the film are © 2026 Guillaume Velé, all rights reserved. You may share Pelote unchanged with them. In a changed version, use your own name and artwork. [The details](LICENSE.md)
 
 ## Credits
 
