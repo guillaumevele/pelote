@@ -103,6 +103,10 @@
     askSendOne: ['Envoyer {t}', 'Send {t}', '{t} を送信', '{t} 보내기', '发送 {t}', '傳送 {t}', 'Enviar {t}', 'Invia {t}'],
     askSending: ['Envoi en cours', 'Sending', '送信中', '보내는 중', '正在发送', '正在傳送', 'Enviando', 'Invio in corso'],
     askSaved: ['Réponse enregistrée : {t}', 'Answer saved: {t}', '回答を保存しました：{t}', '답변 저장됨: {t}', '已保存回答：{t}', '已儲存回答：{t}', 'Respuesta guardada: {t}', 'Risposta salvata: {t}'],
+    askNone: ['Aucune ne me convient', 'None of these', 'どれも合わない', '마음에 드는 것이 없음', '都不合适', '都不適合', 'Ninguna me convence', 'Nessuna mi convince'],
+    askNoneSend: ['Envoyer « aucune »', 'Send “none”', '「どれも合わない」を送信', '“없음” 보내기', '发送“都不合适”', '傳送「都不適合」', 'Enviar «ninguna»', 'Invia «nessuna»'],
+    askNoneSaved: ['Réponse enregistrée : aucune', 'Answer saved: none', '回答を保存しました：どれも合わない', '답변 저장됨: 없음', '已保存回答：都不合适', '已儲存回答：都不適合', 'Respuesta guardada: ninguna', 'Risposta salvata: nessuna'],
+    askNoneOnce: ['Dis dans le commentaire ce que tu cherches. L’agent recevra ta réponse une seule fois, et elle ne change plus.', 'Say in the comment what you are looking for. The agent will get your answer only once, and it cannot change.', 'どんなものがよいかをコメントに書いてください。エージェントが回答を受け取るのは一度だけで、変更はできません。', '원하는 것을 의견에 적어 주세요. 에이전트는 답변을 한 번만 받으며, 바꿀 수 없습니다.', '请在备注中写下你想要的。代理只会收到一次你的回答，之后无法更改。', '請在備註中寫下你想要的。代理只會收到一次你的回答，之後無法更改。', 'Di en el comentario qué buscas. El agente recibirá tu respuesta una sola vez y no se podrá cambiar.', 'Scrivi nel commento che cosa cerchi. L’agente riceverà la risposta una sola volta e non si potrà cambiare.'],
     askSavedWhy: ['L’agent qui attend va la lire. S’il s’est arrêté, elle l’attend pendant un jour.', 'The agent that is waiting will read it. If it stopped, the answer waits for it for a day.', '待っているエージェントが読み取ります。停止している場合も、回答は1日残ります。', '기다리는 에이전트가 읽습니다. 에이전트가 멈췄다면 답변은 하루 동안 남아 있습니다.', '正在等待的代理会读取它。如果代理已停止，回答会保留一天。', '正在等待的代理會讀取它。如果代理已停止，回答會保留一天。', 'El agente que espera la leerá. Si se detuvo, la respuesta lo espera durante un día.', 'L’agente in attesa la leggerà. Se si è fermato, la risposta lo aspetta per un giorno.'],
     askTaken: ['Une réponse était déjà enregistrée pour cette question. Celle-ci n’a rien changé.', 'An answer was already saved for this question. This one changed nothing.', 'この質問にはすでに回答が保存されています。今回の送信では何も変わっていません。', '이 질문에는 이미 저장된 답변이 있습니다. 이번 답변으로 바뀐 것은 없습니다.', '此问题已有保存的回答，这次发送没有改变任何内容。', '此問題已有儲存的回答，這次傳送沒有改變任何內容。', 'Ya había una respuesta guardada para esta pregunta. Esta no cambió nada.', 'Per questa domanda c’era già una risposta salvata. Questa non ha cambiato nulla.'],
     askChanged: ['Pelote a redémarré ou la question a changé. Regarde de nouveau les propositions, puis envoie ton choix.', 'Pelote started again or the question changed. Look at the choices again, then send yours.', 'Pelote が再起動したか、質問が変わりました。候補をもう一度確認して送信してください。', 'Pelote가 다시 시작되었거나 질문이 바뀌었습니다. 제안을 다시 보고 선택을 보내세요.', 'Pelote 已重新启动或问题已更改。请重新查看选项后再发送。', 'Pelote 已重新啟動或問題已變更。請重新查看選項後再傳送。', 'Pelote se reinició o la pregunta cambió. Vuelve a mirar las propuestas y envía tu elección.', 'Pelote è stato riavviato o la domanda è cambiata. Guarda di nuovo le proposte, poi invia la tua scelta.'],
@@ -297,27 +301,28 @@
     const { image, text } = one.options[i], seen = image === undefined ? undefined : picture(one, i);
     return image === undefined ? `<span class="po-mots" ${alone ? '' : `id="po-t-${letters[i]}"`}>${safe(text)}</span>` : seen?.url ? `<img src="${seen.url}" alt="${alone ? safe(image) : ''}">` : `<span class="po-sans">${say(seen?.bad ? 'askUnseen' : 'askLoading')}</span>`;
   };
-  const ready = (one, i) => one.options[i].image === undefined || Boolean(picture(one, i)?.url);
+  const ready = (one, option) => option === 'none' || shows(one, letters.indexOf(option));
+  const shows = (one, i) => one.options[i].image === undefined || Boolean(picture(one, i)?.url);
   const home = `<button type="button" class="b" data-p="">`;
   const askView = name => {
     const one = asked(name), mine = drafts.get(name.slice(4));
-    if (mine?.status === 'saved') return `${head(say('askSaved', { t: mine.option }), say('askSavedWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p class="po-note">${safe(mine.one.question)}</p>
-      <div class="po-pris">${face(mine.one, letters.indexOf(mine.option), true)}</div>${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}<p>${home}${say('home')}</button></p></div>`;
+    if (mine?.status === 'saved') return `${head(mine.option === 'none' ? say('askNoneSaved') : say('askSaved', { t: mine.option }), say('askSavedWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p class="po-note">${safe(mine.one.question)}</p>
+      ${mine.option === 'none' ? '' : `<div class="po-pris">${face(mine.one, letters.indexOf(mine.option), true)}</div>`}${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}<p>${home}${say('home')}</button></p></div>`;
     if (!one || ['answered', 'over'].includes(mine?.status)) return `${head(say('askOver'), say(mine?.status === 'answered' ? 'askTaken' : 'askOverWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p>${home}${say('home')}</button></p></div>`;
     const now = draft(one), sending = now.status === 'sending', high = one.options.every((option, i) => picture(one, i)?.high), words = one.options.every(option => option.image === undefined);
     one.options.forEach((option, i) => { if (option.image !== undefined) load(one, i); });
-    const status = sending ? 'askSending' : now.status === 'changed' ? 'askChanged' : now.status === 'failed' ? 'askFailed' : now.option ? 'askOnce' : 'askFirst';
+    const status = sending ? 'askSending' : now.status === 'changed' ? 'askChanged' : now.status === 'failed' ? 'askFailed' : now.option ? now.option === 'none' ? 'askNoneOnce' : 'askOnce' : 'askFirst';
     return `<div class="tete po-entete" data-brut><div><h1 id="po-demande" ${one.question.length > 90 ? 'data-long' : ''}>${safe(one.question)}</h1>${one.context ? `<p class="po-contexte" id="po-contexte"><b>${say('askSays')}</b> ${safe(one.context)}</p>` : ''}</div><p class="sous"><b>${safe(one.project)}</b> · ${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })} · ${say('askBy')}</p></div>${notes()}
       <div class="po-demande" data-brut data-k="po-${one.token}"><div class="po-choix" role="radiogroup" aria-labelledby="po-demande" ${one.context ? 'aria-describedby="po-contexte" ' : ''}data-n="${one.options.length}" data-forme="${words ? 'mots' : high ? 'haut' : 'large'}">${one.options.map((option, i) => {
         const letter = letters[i];
-        return `<label data-k="po-${letter}"><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" aria-labelledby="po-l-${letter} po-t-${letter}" ${now.option === letter ? 'checked' : ''} ${!ready(one, i) || sending ? 'disabled' : ''}><b id="po-l-${letter}">${letter}</b>${option.image === undefined ? '' : ` <span id="po-t-${letter}">${safe(option.image)}</span>`}</span></label>`;
-      }).join('')}</div>
+        return `<label data-k="po-${letter}"><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" aria-labelledby="po-l-${letter} po-t-${letter}" ${now.option === letter ? 'checked' : ''} ${!shows(one, i) || sending ? 'disabled' : ''}><b id="po-l-${letter}">${letter}</b>${option.image === undefined ? '' : ` <span id="po-t-${letter}">${safe(option.image)}</span>`}</span></label>`;
+      }).join('')}<label class="po-aucune" data-k="po-none"><span class="po-nom-choix"><input type="radio" name="po-choix" value="none" aria-labelledby="po-t-none" ${now.option === 'none' ? 'checked' : ''} ${sending ? 'disabled' : ''}><span id="po-t-none">${say('askNone')}</span></span></label></div>
       <div class="po-envoi" data-k="po-envoi"><label for="po-mot">${say('askNote')}</label><textarea id="po-mot" rows="2" maxlength="1000" ${sending ? 'readonly' : ''}>${safe(now.comment)}</textarea>
-        <p class="po-note" role="status" ${['changed', 'failed'].includes(now.status) ? 'data-grave' : ''}>${say(status)}</p><button type="button" class="b" data-po-envoi="${one.id}" ${!now.option || sending ? 'disabled' : ''}>${now.option ? say('askSendOne', { t: now.option }) : say('askSend')}</button></div></div>`;
+        <p class="po-note" role="status" ${['changed', 'failed'].includes(now.status) ? 'data-grave' : ''}>${say(status)}</p><button type="button" class="b" data-po-envoi="${one.id}" ${!now.option || sending ? 'disabled' : ''}>${now.option === 'none' ? say('askNoneSend') : now.option ? say('askSendOne', { t: now.option }) : say('askSend')}</button></div></div>`;
   };
   const send = async one => {
     const mine = drafts.get(one.id), { option, comment } = mine;
-    if (!option || mine.status === 'sending' || !ready(one, letters.indexOf(option))) return;
+    if (!option || mine.status === 'sending' || !ready(one, option)) return;
     mine.status = 'sending';
     dessine();
     try {

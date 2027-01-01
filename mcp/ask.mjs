@@ -9,6 +9,8 @@ const mark = value => createHash('sha256').update(value).digest('hex');
 const nameOf = id => mark(id).slice(0, 24);
 const isName = /^[0-9a-f]{24}$/, folderName = /^[0-9a-f]{24}(\.read|\.new-[0-9a-f]{8})?$/, fileName = /^(ask\.json|answer\.json|answer-[0-9a-f]{8}\.new|[1-4])$/;
 export const letters = ['A', 'B', 'C', 'D'];
+// The person wants none of the choices. Then the answer names no image and no text: there is nothing in it to apply.
+const none = 'none';
 export const asksFolder = home => join(home, 'asks');
 
 const day = 86_400_000, most = 20, mega = 1_000_000;
@@ -97,7 +99,7 @@ const isAsk = note => ['question,project,place,at,options', 'question,context,pr
 // An answer holds what was on the screen: nothing that happens to the question later can change what was chosen.
 function isAnswer(note) {
   const { question, option, comment, at, ...chosen } = note ?? {}, kind = Object.keys(chosen).join();
-  return words(question) && letters.includes(option) && typeof comment === 'string' && Number.isFinite(Date.parse(at)) && (kind === 'text' ? words(chosen.text) : kind === 'image,sha256' && words(chosen.image) && /^[0-9a-f]{64}$/.test(chosen.sha256));
+  return words(question) && (letters.includes(option) || option === none) && typeof comment === 'string' && Number.isFinite(Date.parse(at)) && (option === none ? kind === '' : kind === 'text' ? words(chosen.text) : kind === 'image,sha256' && words(chosen.image) && /^[0-9a-f]{64}$/.test(chosen.sha256));
 }
 
 // "raw" is what the page was shown, sign by sign: its token is made from it.
@@ -206,7 +208,7 @@ export function saveAnswer(home, name, { option, comment }, shown) {
     if (old(Date.parse(at))) return 'over';
     if (!shown(raw)) return 'changed';
     const { type, ...chosen } = options[letters.indexOf(option)] ?? {};
-    if (!Object.keys(chosen).length) return 'absent';
+    if (option !== none && !Object.keys(chosen).length) return 'absent';
     if (readAnswer(folder)) return 'answered';
     try {
       writeFileSync(file, JSON.stringify({ question, option, ...chosen, comment: lines(comment), at: new Date().toISOString() }), { mode: 0o600, flag: 'wx', flush: true });
@@ -222,7 +224,7 @@ export function saveAnswer(home, name, { option, comment }, shown) {
 }
 // What a page may send, and nothing around it.
 export const isReply = sent => Object.keys(sent ?? {}).sort().join() === 'ask,comment,option,token' && typeof sent.ask === 'string' && isName.test(sent.ask) && typeof sent.token === 'string' &&
-  letters.includes(sent.option) && typeof sent.comment === 'string' && size(sent.comment) <= limit.comment;
+  (letters.includes(sent.option) || sent.option === none) && typeof sent.comment === 'string' && size(sent.comment) <= limit.comment;
 
 // The answer, taken by the first one that asks. The others find no folder of that name any more.
 // "give" prints it. If nothing of it went out, the answer is put back. If a part did, someone may have read it: then it is never given again.

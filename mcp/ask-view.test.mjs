@@ -58,7 +58,7 @@ test('the words of an agent are never read as a page, and the page says who asks
   await view.go(name);
   assert.match(view.text, /Asked by an agent or a script, not by Pelote/);
   assert.doesNotMatch(view.html, /<b>or|<img src=x/);
-  assert.equal(view.html.match(/type="radio"/g).length, 2);
+  assert.deepEqual([...view.html.matchAll(/type="radio"[^>]* value="(\w+)"/g)].map(([, value]) => value), ['A', 'B', 'none']);
 });
 
 test('the context is under the question, said by the agent, and never read as a page', async () => {
@@ -88,6 +88,19 @@ test('nothing is sent before a choice, nor by a click that a script made', async
   assert.doesNotMatch(view.text, /received|has read/);
   await view.look(state());
   assert.match(view.text, /Answer saved: B/, 'still there once the question is gone');
+});
+
+test('"none of these" can be sent, with or without a comment, and even when an image cannot be seen', async () => {
+  const view = await screen(state([images]), { image: async () => ({ ok: false }) });
+  await view.go(name);
+  assert.match(view.html, /value="none"[^>]*aria-labelledby="po-t-none"\s*>/);
+  await view.pick('none');
+  assert.match(button(view), /Send “none”$/);
+  assert.match(view.text, /Say in the comment what you are looking for/);
+  await view.send();
+  assert.deepEqual(JSON.parse(JSON.stringify(view.sent)), [{ ask: id, token: 'T1', option: 'none', comment: '' }]);
+  assert.match(view.text, /Answer saved: none/);
+  assert.doesNotMatch(view.html, /po-pris|<img/);
 });
 
 test('two clicks send once', async () => {

@@ -134,6 +134,9 @@
 #m [data-forme=mots] .po-vue{background:none;min-height:88px}
 #m .po-sans{padding:24px;color:var(--g);font-size:.93rem;line-height:1.45;text-align:center;text-wrap:balance}
 #m .po-nom-choix{display:flex;align-items:center;gap:10px;min-width:0;min-height:52px;padding:8px 16px;border-top:1px solid var(--l)}
+:root[data-encre] #m .po-choix .po-aucune{grid-column:1/-1;grid-template-rows:auto}
+#m .po-aucune .po-nom-choix{border-top:0}
+#m .po-aucune .po-nom-choix span{color:var(--ink);font-size:1rem}
 #m .po-nom-choix input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--ton)}
 #m .po-nom-choix b{font:640 1.2rem/1 var(--titre,system-ui);color:var(--ink)}
 #m .po-nom-choix span{min-width:0;overflow-wrap:anywhere;color:var(--g);font-size:.87rem;line-height:1.3}

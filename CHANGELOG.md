@@ -8,7 +8,7 @@ Close the `pelote open` that still runs, and start it again: the page of 1.4 or 
 
 New:
 
-- `pelote ask`: an agent shows 2 to 4 images or texts side by side on the page of `pelote open`, and gets back the one that you click, with your comment. `--context` says what it was doing, and why it stopped. Pelote never answers for you: no answer is never a yes, and an answer is given only once.
+- `pelote ask`: an agent shows 2 to 4 images or texts side by side on the page of `pelote open`, and gets back the one that you click, or `none`, with your comment. `--context` says what it was doing, and why it stopped. Pelote never answers for you: no answer is never a yes, and an answer is given only once.
 - The page could only read. It now saves that choice, in the Pelote folder only.
 - In tmux, `pelote next` goes to the next session that waits. When it is not sure which pane that is, it opens nothing and shows the choices. It never types. Codex does not say which of its windows asks, so there you choose.
 

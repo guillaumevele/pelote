@@ -234,6 +234,17 @@ test('a question that changed after it was shown takes no answer', async t => {
   assert.deepEqual([now.question, now.token === one.token], ['Erase all?', false]);
 });
 
+test('"none" is an answer: the agent gets the comment, and no image nor text that it could apply', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app);
+  assert.equal(await click(app, one, 'NONE'), 400);
+  assert.equal(await click(app, one, 'none', 'Warmer, please'), 200);
+  assert.equal(await click(app, one, 'A'), 409);  // The first click wins, this one too.
+  const { status, out } = wait(w, id);
+  assert.equal(status, 0);
+  assert.deepEqual([Object.keys(out).sort().join(), out.status, out.option, out.comment], ['at,comment,option,question,status', 'answered', 'none', 'Warmer, please']);
+  assert.equal(wait(w, id).status, 4);
+});
+
 test('a double click, two tabs or two windows of Pelote give one answer: the first', async t => {
   const w = world(t), id = two(w), app = await open(t, w), other = await open(t, w), one = await shown(app), two2 = await shown(other);
   assert.equal(one.token, (await shown(app)).token);  // Reading again does not cancel the first tab.

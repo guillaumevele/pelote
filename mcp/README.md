@@ -254,7 +254,7 @@ It waits for 90 seconds at most, or for `--timeout SECONDS`, up to 3600, and pri
 
 | `status` | What it means | Ends with |
 | --- | --- | --- |
-| `answered` | `option` is the letter, `A` for the first choice that you gave. `image` or `text` says what it was, `sha256` is the fingerprint of the image that was shown, and `comment` holds the words of the person. | 0 |
+| `answered` | `option` is the letter, `A` for the first choice that you gave. `image` or `text` says what it was, `sha256` is the fingerprint of the image that was shown, and `comment` holds the words of the person. When `option` is `none`, the person wants none of them: there is no `image` nor `text`. | 0 |
 | `waiting` | **No answer yet. This is not a yes.** Run the same line again: nothing is lost. | 3 |
 | `already_read` | An agent took the answer before, and it is given only once. If that agent was killed at that moment, the answer may be lost: ask again. | 4 |
 | `unknown` | No question has this identifier, or it is over | 4 |
@@ -274,7 +274,7 @@ When I have to choose between 2 to 4 images or texts, show them to me with Pelot
 
 1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text "..."` for words. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
 2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
-3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else.
+3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else. When `option` is `none`, none of them suits me: apply none of them. Read `comment`, then show me something else, or ask me.
 4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.
 5. Anything else: you have no answer. Ask again, or ask me here.
 

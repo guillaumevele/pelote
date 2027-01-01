@@ -139,6 +139,7 @@ What `pelote ask` accepts, and what it does in rare cases.
 - SVG, GIF, and PNG or WebP files that move are refused: an SVG can hold a program, and an animation is not one image.
 - Signs that hide or turn text are taken out. A control character becomes a space.
 - A question never changes. If its words or its list of choices were changed on the disk after the page showed them, the page refuses the click and shows it again. The answer holds what was on the screen at the click, with the fingerprint of the image.
+- "None of these" can be sent even when an image cannot be shown. Like a letter, it ends the question: what the agent proposes next is a new one.
 - The first click that is saved is the only one, with two tabs, two windows or two `pelote open`. The others are told that it was too late.
 - If an agent is killed at the very moment it takes the answer, nobody can know whether it had the time to show it. The next `--wait` says `already_read` when its time is over, and that the answer may be lost: ask again. It is never given twice. If nothing of the answer could be printed, it is put back. If a part was printed, it is not given again.
 - If the disk is full, the page says that the answer was not saved, and keeps your choice and your comment on the screen.
