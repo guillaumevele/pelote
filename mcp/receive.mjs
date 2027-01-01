@@ -96,12 +96,19 @@ function record() {
 // The last paragraph, or the one that asks just before a list of choices: "Which one?", an empty line, then "1. Blue".
 // Only a paragraph that ends with the question mark: a list often follows an explanation too.
 function lastPart(text) {
-  const parts = text.split(/\n\s*\n/), asks = part => /[?？]/.test(part);
-  if (asks(parts.at(-1))) return parts.at(-1);
+  const parts = text.split(/\n\s*\n/), last = parts.at(-1), asked = part => /[?？][*_"'”’»)\]]*\s*$/.test(part);
   const choice = /^\s*(?:[-*+•]\s|[*_]{0,2}\(?(?:\d{1,2}|[A-Za-z])[.):][*_]{0,2}\s|\|)/;
+  // The list may start on the very next line: then only what comes before it asks.
+  const intro = part => {
+    const lines = part.split('\n'), from = lines.findIndex(line => choice.test(line));
+    return from > 0 && lines.slice(from).every(line => choice.test(line) || /^\s/.test(line)) ? lines.slice(0, from).join('\n') : part;
+  };
+  if (asked(intro(last))) return intro(last);
+  if (/[?？]/.test(last)) return last;
   let i = parts.length - 1;
   while (i > 0 && choice.test(parts[i])) i--;
-  return i < parts.length - 1 && /[?？][*_"'”’»)\]]*\s*$/.test(parts[i]) ? parts[i] : parts.at(-1);
+  const before = intro(parts[i]);
+  return i < parts.length - 1 && asked(before) ? before : last;
 }
 
 // The question an agent leaves in its last paragraph, or just before its last list, outside code and links. Without one, it only finished.

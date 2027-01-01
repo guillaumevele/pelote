@@ -30,7 +30,7 @@ Nothing to set up to see your projects. To see who is waiting, [connect your age
 
 You answer in the tool that asked. Pelote never answers for you. Once the tool reports that the wait is over, the line goes away.
 
-**You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts five seconds, even with the page closed. It names the project and the tool, never the question. Codex approvals send none, because Codex can review them itself. [Notifications, and their limits](mcp/README.md#notifications)
+**You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts five seconds, even with the page closed. It names the project and the tool, never the question. Codex approvals send none, because Codex can review them itself. Once the command is [installed](#connect-your-own-agents), `pelote notify` shows one right away. [Notifications, and their limits](mcp/README.md#notifications)
 
 ## The page it opens
 

@@ -54,6 +54,18 @@ test('notes that cannot be read for a moment make nothing new, and a start in th
   now = before;
   pass(20);
   assert.deepEqual(sent, ['Pelote · second']);
+  // One damaged note is a doubt: what was seen before is not new when it can be read again.
+  now = { waits: [row('first')], hooks: { doubt: true } };
+  pass(4);
+  now = before;
+  pass(20);
+  assert.deepEqual(sent, ['Pelote · second']);
+  // Six seconds are enough, whenever the wait came.
+  now = { waits: [...before.waits, row('short')], hooks: {} };
+  t.mock.timers.tick(1000);
+  for (let i = 0; i < 5; i++) t.mock.timers.tick(1000);
+  assert.deepEqual(sent, ['Pelote · second', 'Pelote · short']);
+  sent.pop();
   stop();
   now = { waits: [row('third')], hooks: {} };
   pass(20);
@@ -89,6 +101,10 @@ test('what came together makes one notification, and what is not sure is said', 
   assert.match(wording([row('site', 'claude', 'approval')]).body, /approval in Claude Code, unless it is already running\.$/);
   assert.match(wording([row('site', 'opencode', 'approval')]).body, /approval in OpenCode\.$/);
   assert.equal(wording([row('site', 'report', 'report')]).body, 'A script reported that it is waiting.');
+  // A damaged note never stops the server, and two long names stay two projects.
+  for (const kind of ['__proto__', 'constructor', 'toString', undefined]) assert.match(wording([row('site', 'claude', kind)]).body, /waiting in Claude Code\.$/);
+  const long = 'n'.repeat(45);
+  assert.equal(wording([row(long + 'a', 'claude', 'plan'), row(long + 'b', 'claude', 'plan')]).title.match(/…/g).length, 2);
   for (const kind of ['question', 'plan', 'form', 'turn', 'report', 'approval']) assert.doesNotMatch(JSON.stringify(wording([row('x\u202e\n\u001b[31m' + 'y'.repeat(200), 'claude', kind)])), /Private|\\u|\\n|y{60}/);
 });
 
@@ -129,9 +145,17 @@ test('the real command uses the one of the desktop, says it, and --no-notify tur
     for (let i = 0; i < 200 && !/otification/.test(out); i++) await rest(50);
     return out;
   };
-  if (!existsSync('/usr/bin/notify-send')) assert.match(await begin(), /No notification will come/);
+  const tried = () => { const { status, stdout, stderr } = spawnSync(process.execPath, [cli, 'notify'], { env: { ...w.env, PATH: bin + ':' + w.env.PATH, SEEN: seen + '-try' }, encoding: 'utf8' }); return [status, stdout + stderr]; };
+  if (!existsSync('/usr/bin/notify-send')) {
+    assert.match(await begin(), /No notification will come/);
+    assert.match(tried().join(), /^1,No notification can be shown/);
+  }
   mkdirSync(bin);
+  writeFileSync(join(bin, 'notify-send'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.match(tried().join(), /^1,.*failed/);
   writeFileSync(join(bin, 'notify-send'), '#!/bin/sh\nprintf "%s\\n" "$@" >> "$SEEN"\n', { mode: 0o755 });
+  assert.match(tried().join(), /^0,A made-up notification was sent/);
+  assert.match(readFileSync(seen + '-try', 'utf8'), /only a test/);
   assert.equal(w.run('connect', '--yes', '--claude').status, 0);
   assert.match(await begin('--no-notify'), /Notifications are off/);
   assert.match(await begin(), /A notification comes/);

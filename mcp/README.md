@@ -56,9 +56,13 @@ It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` 
 
 ### Notifications
 
-While `pelote open` runs, your computer shows a notification when a new wait is still there after five seconds. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools).
+While `pelote open` runs, your computer shows a notification when a new wait is still there after about five seconds. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools), or a script that uses [`pelote report`](#from-a-script-or-another-agent). To check that yours can be seen:
 
-- **What it says.** The project, the tool and the kind of wait. Never the text of a question, even with `--show-questions`. The name of the project may then be seen on your lock screen, as your system decides. Waits that arrive together make one notification.
+```sh
+pelote notify
+```
+
+- **What it says.** The project, the tool and the kind of wait, or only how many when several arrive together. Never the text of a question, even with `--show-questions`. The name of the project may then be seen on your lock screen, as your system decides.
 - **What sends none.** Waits that were there before `open`, your lists, a turn that only ended, and the approvals of Codex, because its own reviewer may handle them. Those of Codex are still on the page.
 - **A notification may be late news.** Only OpenCode says at once that you approved. In Claude Code and Mistral Vibe, a command that you approved and that runs for more than five seconds sends one too. A question in chat is a guess.
 - **On macOS** it uses `osascript`, so it comes under the name Script Editor. Nothing shows? Look for that name in System Settings, Notifications, and check your Focus. macOS does not tell Pelote whether it was shown.

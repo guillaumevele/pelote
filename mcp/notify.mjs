@@ -15,12 +15,15 @@ const lines = {
 
 // One notification for everything that came together. The names go in the title alone: on Linux, some desktops read signs of HTML in the rest.
 export function wording(rows) {
-  const names = [...new Set(rows.map(row => clean(row.title, 40)))], tools = [...new Set(rows.map(row => clientNames[row.client] ?? 'a script'))];
+  const names = [...new Set(rows.map(row => row.title))].map(name => clean(name, 40)), tools = [...new Set(rows.map(row => clientNames[row.client] ?? 'a script'))];
   return {
     title: 'Pelote · ' + (names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : listed(names)),
-    body: rows.length > 1 ? `${rows.length} requests are waiting in ${listed(tools)}.` : (lines[rows[0].kind] ?? lines.question)(tools[0])
+    body: rows.length > 1 ? `${rows.length} requests are waiting in ${listed(tools)}.` : (Object.hasOwn(lines, rows[0].kind) ? lines[rows[0].kind] : lines.question)(tools[0])
   };
 }
+
+// For "pelote notify": macOS never tells whether a notification was really shown, so the person looks.
+export const example = { title: 'Pelote · pottery-shop', body: 'A question is waiting in Claude Code. This is only a test.' };
 
 // The names are arguments, never a part of the script: a folder may have any name, even the one of an option.
 const script = 'on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run';

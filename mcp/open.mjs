@@ -236,14 +236,15 @@ const rest = ms => new Promise(done => setTimeout(done, ms));
 
 // Looks at the waits from this process, whatever the page does. "send" gets a title and a body.
 // The same rule as the bell of "waiting --watch": new, still open after five seconds, and surely for a person.
-export function watchWaits({ send, read = readHooks, every = 2000 }) {
+export function watchWaits({ send, read = readHooks, every = 1000 }) {
   let seen;
   const look = () => {
     const { waits, hooks } = read();
     // What was seen is kept: otherwise everything would be new again once the notes can be read.
     if (hooks.unreadable) return;
     const next = newCalls(waits, seen);
-    seen = next.seen;
+    // The same for one damaged note: what is missing may only be unread.
+    seen = hooks.doubt && seen ? new Map([...seen, ...next.seen]) : next.seen;
     if (next.fresh.length) send(wording(next.fresh));
   };
   look();
