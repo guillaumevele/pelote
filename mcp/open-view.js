@@ -42,6 +42,7 @@
     list: ['Une décision de la liste {t}', 'A decision from the list {t}', 'リスト「{t}」の決定事項', '목록 {t}의 결정', '来自清单 {t} 的决定', '來自清單 {t} 的決定', 'Una decisión de la lista {t}', 'Una decisione dalla lista {t}'],
     more: ['Et {n} de plus, pas affichées ici.', 'And {n} more, not shown here.', 'ほかに {n} 件あります（ここには表示していません）。', '이 밖에 {n}개가 더 있습니다(여기에는 표시되지 않음).', '还有 {n} 个未在此显示。', '還有 {n} 個未在此顯示。', 'Y {n} más, que no se muestran aquí.', 'E altre {n}, non mostrate qui.'],
     check: ['À vérifier : l’outil s’est arrêté ou s’est tu avant qu’une réponse soit vue.', 'To check: the tool stopped, or went silent, before an answer was seen.', '要確認：回答が確認される前にツールが停止、または沈黙しました。', '확인 필요: 답변이 확인되기 전에 도구가 멈췄거나 조용해졌습니다.', '待确认：在看到回答之前，工具已停止或没有动静。', '待確認：在看到回答之前，工具已停止或沒有動靜。', 'Por comprobar: la herramienta se detuvo o calló antes de que se viera una respuesta.', 'Da verificare: lo strumento si è fermato o è rimasto in silenzio prima che si vedesse una risposta.'],
+    maybeCodex: ['Codex peut aussi examiner cette demande lui-même.', 'Codex may also review this request by itself.', 'Codex が自らこの要求を審査する場合もあります。', 'Codex가 이 요청을 스스로 검토할 수도 있습니다.', 'Codex 也可能会自行审查此请求。', 'Codex 也可能會自行審查此請求。', 'Codex también puede revisar esta solicitud por su cuenta.', 'Codex può anche esaminare da solo questa richiesta.'],
     maybe: ['Si tu as déjà donné ton accord, la ligne reste jusqu’à la fin de la commande.', 'If you already approved, the line stays until the command ends.', '承認済みの場合も、コマンドが終わるまでこの行は残ります。', '이미 승인했다면 명령이 끝날 때까지 이 줄이 남습니다.', '如果你已批准，这一行会保留到命令结束。', '如果你已核准，這一行會保留到指令結束。', 'Si ya la aprobaste, la línea sigue hasta que termine el comando.', 'Se hai già approvato, la riga resta fino alla fine del comando.'],
     answer: ['Réponds dans {t}', 'Answer in {t}', '{t} で回答', '{t}에서 답변', '在 {t} 中回答', '在 {t} 中回答', 'Responde en {t}', 'Rispondi in {t}'],
     since: ['depuis {t}', 'for {t}', '{t}前から', '{t}째', '已等 {t}', '已等 {t}', 'desde hace {t}', 'da {t}'],
@@ -162,15 +163,15 @@
       ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
       <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
       ${one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
-      ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}</p>` : ''}
+      ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}${one.tool === 'codex' ? ' ' + say('maybeCodex') : ''}</p>` : ''}
       ${where ? `<p class="po-ou">${window.marquePixel?.(marks[one.tool]) || ''}${safe(where)}</p>` : ''}</li>`;
   };
 
   // Known as of a date, and maybe settled since: shown apart, without a duration, and never counted.
-  const decisions = (rows, named = false) => rows.length ? block('listes', say('lists'), `<ul class="po-attentes">${rows.slice(0, 20).map(one => `<li class="po-attente" data-doute data-k="${one.id}">
+  const decisions = (rows, more, named = false) => rows.length ? block('listes', say('lists'), `<ul class="po-attentes">${rows.slice(0, 20).map(one => `<li class="po-attente" data-doute data-k="${one.id}">
       ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
       <p class="po-quoi"><b>${safe(one.text || '')}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${say('knownAt', { t: moment(one.at) })}</time>` : ''}</p>
-      <p class="po-note">${say('list', { t: one.list || '' })}</p></li>`).join('')}</ul><p class="po-note">${say('settled')}</p>`) : '';
+      <p class="po-note">${say('list', { t: one.list || '' })}</p></li>`).join('')}</ul>${cut(rows.length - 20 + more)}<p class="po-note">${say('settled')}</p>`) : '';
 
   const orders = { connect: () => S.command, waiting: () => S.run + ' waiting', open: () => S.run + ' open' };
   const command = what => `<div class="po-commande"><code translate="no" id="po-${what}" tabindex="0">${safe(orders[what]())}</code>
@@ -199,14 +200,16 @@
     const day = irisFil.projets(), series = day.length ? heuresEnsemble(day, D) : null;
     // Zero is only said of the tools that were heard at least once.
     const heard = S.hooks.rows.some(row => row.state === 'heard'), deaf = deafOnes().map(row => toolNames[row.tool] + (row.folder ? ` (${row.folder})` : ''));
-    const known = !heard && !open ? say('unseen') : say(deaf.length ? 'nReported' : 'nWaits', { n: open }) + (deaf.length ? ', ' + say('notHeard', { t: deaf.join(', ') }) : '');
+    // What cannot be read may hide a wait: then no zero, and no calm.
+    const unsure = S.hooks.doubt || S.hooks.unreadable;
+    const known = (!heard || unsure) && !open ? say('unseen') : say(deaf.length || unsure ? 'nReported' : 'nWaits', { n: open }) + (deaf.length ? ', ' + say('notHeard', { t: deaf.join(', ') }) : '');
     const lead = `${safe(new Date(S.at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))} · ${known} · ${say('nActive', { n: active })}`;
     const recent = S.projects.slice(0, 6);
     const landscape = series ? `<div class="po-paysage" data-k="po-paysage">${irisFil.trame(series, '')}<p class="po-note" data-brut>${say('measure')}${S.partial ? ' ' + say('partial') : ''}</p></div>` : '';
     const attention = all.length ? block('attentes', say('waits'), `<ul class="po-attentes">${all.slice(0, 20).map(one => wait(one)).join('')}</ul>${cut(all.length - 20 + S.projects.reduce((n, row) => n + (row.more ?? 0), 0))}`)
-      : heard ? block('attentes', say('waits'), `<p class="po-calme">${say('calm')}</p>`) : '';
+      : heard && !unsure ? block('attentes', say('waits'), `<p class="po-calme">${say('calm')}</p>`) : '';
     const hooks = deafOnes().length || S.hooks.doubt || S.hooks.unreadable || !S.hooks.rows.length ? block('ecoute', say('listen'), listening()) : '';
-    return `${head(say('title'), lead)}${notes()}<div class="po-accueil"><div>${landscape}<div data-brut>${attention}${hooks}${decisions(S.projects.flatMap(row => (row.decisions ?? []).map(one => ({ ...one, row }))), true)}</div></div>
+    return `${head(say('title'), lead)}${notes()}<div class="po-accueil"><div>${landscape}<div data-brut>${attention}${hooks}${decisions(S.projects.flatMap(row => (row.decisions ?? []).map(one => ({ ...one, row }))), S.projects.reduce((n, row) => n + (row.moreDecisions ?? 0), 0), true)}</div></div>
       <div data-brut>${recent.length ? block('recents', say('recent'), `<div class="po-cartes po-une">${recent.map(card).join('')}</div>`, `<button type="button" class="po-lien" data-p="projets">${say('all')}${ic('dr')}</button>`) : ''}</div></div>`;
   };
 
@@ -226,7 +229,7 @@
     <span class="po-duree">${one.minutes ? `<b>${safe(spent(one))}</b> ${say('in24')}` : ''}</span></li>`;
   const projectView = row => `<button type="button" class="po-retour" data-brut data-p="projets">${ic('ga')}${say('projects')}</button><div class="tete ph po-entete po-fiche" data-brut><div>${tuile({ id: row.id }, 'gd')}<h1>${safe(row.name)}</h1></div><p class="sous">${row.twin ? `<span class="po-jumeau">${safe(row.twin)}</span>` : ''}${both(row)}</p></div>${notes()}
     <div class="po-accueil" data-brut><div>${row.waits.length ? block('attentes', say('waits'), `<ul class="po-attentes">${row.waits.map(one => wait({ ...one, row }, false)).join('')}</ul>${cut(row.more ?? 0)}`) : ''}
-      ${row.count ? block('sessions', say('sessionsTitle'), `<ul class="po-sessions">${row.sessions.map(session).join('')}</ul>${row.count > row.sessions.length ? `<p class="po-note">${say('shown', { n: row.sessions.length })}</p>` : ''}${row.sessions.some(one => one.state === 'unknown') ? `<p class="po-note">${say('unknownWhy')}</p>` : ''}${missing()}`, `<span class="po-n">${count(row.count)}</span>`) : ''}${decisions(row.decisions ?? [])}</div>
+      ${row.count ? block('sessions', say('sessionsTitle'), `<ul class="po-sessions">${row.sessions.map(session).join('')}</ul>${row.count > row.sessions.length ? `<p class="po-note">${say('shown', { n: row.sessions.length })}</p>` : ''}${row.sessions.some(one => one.state === 'unknown') ? `<p class="po-note">${say('unknownWhy')}</p>` : ''}${missing()}`, `<span class="po-n">${count(row.count)}</span>`) : ''}${decisions(row.decisions ?? [], row.moreDecisions ?? 0)}</div>
       <div>${block('jour', say('day'), row.minutes ? `<p class="po-total"><b>${safe(spent(row))}</b></p>${bars(row, true)}<p class="po-reperes"><span>${safe(clock(S.since))}</span><span>${safe(clock(S.since + 43200000))}</span><span>${safe(clock(S.since + 86400000))}</span></p><p class="po-note">${say('measure')}${row.partial ? ' ' + say('partial') : ''}</p>` : `<p class="po-calme">${say('quietDay')}</p>`)}</div></div>`;
 
   const settingsBefore = V.reglages;
@@ -256,7 +259,7 @@
       ${S.projects.slice(0, 12).map(row => `<button type="button" data-p="${row.id}" title="${safe(row.name + (row.twin ? ` (${row.twin})` : ''))}" ${page === row.id ? 'aria-current="page"' : ''}>${tuile({ id: row.id }, 'p')}<span>${safe(row.name)}${row.twin ? ` <span class="po-jumeau">${safe(row.twin)}</span>` : ''}</span><small>${row.state === 'waiting' ? '<span class="po-point" data-etat="attend"></span>' : row.state === 'active' ? '<span class="po-point" data-etat="actif"></span>' : row.last ? safe(age(row.last)) : ''}</small></button>`).join('')}`);
     rendre($('#ir-marque'), mark);
     rendre($('#tab'), tabs.map(name => item(name, 'data-tab data-brut')).join(''));
-    document.title = (n ? `(${n}) ` : '') + 'Pelote';
+    document.title = (n ? `(${n}) ` : S.hooks.doubt || S.hooks.unreadable ? '(?) ' : '') + 'Pelote';
   };
 
   let shown = null;
@@ -336,13 +339,14 @@
       if (!answer.ok) throw new Error(String(answer.status));
       const state = await answer.json(), first = !S;
       take(state);
-      if (first || !chosen() || calls() !== drawn) { dessine(); drawn = calls(); }
+      if (first || !chosen() && !document.hidden || calls() !== drawn) { dessine(); drawn = calls(); }
     } catch {
       if (S && !stopped) { stopped = true; dessine(); drawn = calls(); }
       else if (!S) rendre(m, `<p class="po-avis" data-brut data-avis="stop" role="status">${say('gone')}</p>`);
     }
     clearTimeout(timer);
-    if (!document.hidden) timer = setTimeout(ask, S?.reading ? 800 : 4000);
+    // Behind another tab, the count in the title still follows, less often.
+    timer = setTimeout(ask, document.hidden ? 15000 : S?.reading ? 800 : 4000);
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
   lit = frais = () => Promise.resolve();

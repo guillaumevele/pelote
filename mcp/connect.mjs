@@ -297,7 +297,7 @@ function plan(id, home, asked) {
     // A new name for each connection: hooks that were moved away and missed by disconnect never speak for a later one.
     // A note that cannot be read is written again under the name that these settings still give.
     // The same when the hooks are gone from here: they may live on in a folder that was renamed.
-    if (record && !mentions(text)) step.drop = record.folder;
+    if (record && !mentions(text)) step.drop = record;
     step.folder = (step.drop ? undefined : record?.folder) ?? damaged(home).find(row => row.id === id && text.includes(` ${row.folder}`))?.folder ?? randomBytes(6).toString('hex');
     // Pelote does not guess which settings are which once an address changed. Disconnect takes everything out first.
     if (record && (!step.before || strayed(record)) ||
@@ -382,6 +382,7 @@ cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
 # Events of Grok and Cursor carry these keys: the receiver looks closer and leaves them out.
 case $input in *'"hookEventName"'*|*'"cursor_version"'*) ;; *) ( : >"$home/heard-$1-$3" ) 2>/dev/null ;; esac
 session=$(printf '%.2000s' "$input")
+case $session in *'"session_id"'*) ;; *) session=$(printf '%s' "$input" | grep -oE '"session_id" *: *"[^"]*"' | head -n 1) ;; esac  # Rare: it comes late.
 session=\${session#*'"session_id"'}
 session=\${session#*'"'}
 session=\${session%%'"'*}
@@ -459,12 +460,24 @@ export function apply(step, { home = peloteHome() } = {}) {
   try { save(step.target, step.after, mode, step.before); } catch (error) {
     // Another connect wrote the very same settings meanwhile: its note must stay.
     if (error instanceof Changed && read(step.target)?.equals(step.after)) return showQuestions || dropTexts(home, step.id, step.folder);
+    // The same, under the name that the other one gave to this folder.
+    if (error instanceof Changed && connections(home).some(row => row.id === step.id && row.file === step.target && row.folder !== step.folder && row.texts === showQuestions && names(step.target, row.folder))) {
+      forgetRecord(home, step.id, step.folder);
+      return true;
+    }
     if (earlier) save(file, earlier, 0o600);
     else remove(file);
     if (earlier && !showQuestions) mute({ id: step.id, mute: [step.folder] }, home);
     throw error;
   }
-  if (step.drop) forgetRecord(home, step.id, step.drop);
+  if (step.drop) {
+    // It may be the only copy of settings whose folder was renamed.
+    const original = typeof step.drop.original === 'string' ? Buffer.from(step.drop.original, 'base64') : null;
+    if (original && !original.equals(step.before)) save(step.copy = keptFile(home, step.id, original), original, 0o600);
+    forgetRecord(home, step.id, step.drop.folder);
+  }
+  // Two connects at the same instant: one note for one file, the one that the file names.
+  for (const row of connections(home)) if (row.id === step.id && row.file === step.target && !names(step.target, row.folder)) forgetRecord(home, row.id, row.folder);
   remove(heardFile(home, step.id, step.folder));  // Said by earlier hooks. The new ones may have to be trusted again.
   return showQuestions || dropTexts(home, step.id, step.folder);
 }

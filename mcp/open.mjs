@@ -129,7 +129,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
       id: row.id, name: row.name, ...twins.get(row.name).length > 1 && { twin: apart(row, twins.get(row.name), home) },
       state: open ? 'waiting' : live ? 'active' : row.waits.length ? 'unknown' : row.sessions[0]?.state ?? (row.decisions.length ? 'listed' : 'unknown'),
       ...last && { last }, day, minutes: row.minutes.size, ...row.partial && { partial: true },
-      count: row.sessions.length, sessions: row.sessions.slice(0, 30), waits: row.waits.slice(0, 50), ...row.waits.length > 50 && { more: row.waits.length - 50, moreSure: row.waits.slice(50).filter(wait => !wait.quiet).length }, ...row.decisions.length && { decisions: row.decisions.slice(0, 50) }
+      count: row.sessions.length, sessions: row.sessions.slice(0, 30), waits: row.waits.slice(0, 50), ...row.waits.length > 50 && { more: row.waits.length - 50, moreSure: row.waits.slice(50).filter(wait => !wait.quiet).length }, ...row.decisions.length && { decisions: row.decisions.slice(0, 50), moreDecisions: Math.max(0, row.decisions.length - 50) }
     };
   }).sort((a, b) => (b.last ?? b.waits[0]?.at ?? 0) - (a.last ?? a.waits[0]?.at ?? 0));
   const heard = earshot(read.sessions, hooks, home);

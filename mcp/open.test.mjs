@@ -267,6 +267,40 @@ test('a question is never pushed out by many approvals, and what is left out is 
   assert.ok(old.text.indexOf('Sure') < old.text.indexOf('Old 0'));
 });
 
+test('a long list of decisions says how many are not shown', async t => {
+  const waits = Array.from({ length: 60 }, (_, i) => ({ key: 'd' + i, client: 'list', kind: 'list', place: 'one', project: 'Atlas', name: 'Your file', text: 'Decision ' + i, at: new Date(Date.now() - 1e7 + i * 1000).toISOString() }));
+  const state = snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), waits, folders: {}, command: 'x', run: 'x' }), view = await screen(state);
+  assert.match(view.text, /Et 40 de plus, pas affichées ici/);
+  assert.match(view.go(state.projects[0].id), /Et 40 de plus, pas affichées ici/);
+});
+
+test('a wait that cannot be read is never shown as calm', async t => {
+  const w = world(t);
+  claudeSession(w.env.CLAUDE_CONFIG_DIR, w.project, spread(9, 6));
+  w.run('connect', '--yes', '--claude');
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+  const app = await start(t, w), folder = join(w.state, 'waits'), [name] = readdirSync(folder);
+  assert.match((await screen((await settled(app)).state)).text, /1 attente/);
+  writeFileSync(join(folder, name), '{');
+  const view = await screen((await settled(app)).state);
+  assert.match(view.text, /Attentes non connues/);
+  assert.doesNotMatch(view.text, /0 attente|Rien de signalé/);
+  assert.match(view.page.document.title, /^\(\?\) /);
+});
+
+test('behind another tab, the count in the title still follows', async t => {
+  const w = world(t), state = waits => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), waits, hooks: { listening: [{ tool: 'claude', folders: [w.root], state: 'heard' }] }, folders: {}, command: 'x', run: 'x' });
+  const view = await screen(state([])), later = [];
+  view.page.setTimeout = (act, time) => { later.push([act, time]); };
+  view.page.peloteOpen.ask = async () => ({ ok: true, json: async () => state([{ key: 'a', client: 'claude', kind: 'question', place: 'a', project: 'Atlas', name: 'Claude Code', at: new Date().toISOString() }]) });
+  view.page.document.hidden = false;
+  view.fire('visibilitychange', {});
+  view.page.document.hidden = true;
+  for (let i = 0; i < 9; i++) await new Promise(setImmediate);
+  assert.match(view.page.document.title, /^\(1\) /);
+  assert.deepEqual(later.map(([, time]) => time), [15000]);
+});
+
 test('projects of the same name show the folders that tell them apart', t => {
   const w = world(t), folders = { claude: [w.env.CLAUDE_CONFIG_DIR], codex: [] };
   const made = ['lyon/clients/site', 'nice/clients/site', 'alone'].map(path => { const dir = join(w.root, 'dev', path); mkdirSync(join(dir, '.git'), { recursive: true }); return dir; });

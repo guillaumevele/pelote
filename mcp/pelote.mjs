@@ -267,7 +267,7 @@ async function connect(options) {
   }
   const done = [];
   for (const step of todo) {
-    try { const gone = apply(step, options); done.push(step.id); console.log(`${step.name}: connected.`); erased(step, gone); } catch (error) {
+    try { const gone = apply(step, options); done.push(step.id); console.log(`${step.name}: connected.` + (step.copy ? `\n  Its settings from before the earlier connect: ${step.copy}\n  They may hold a key: delete this copy when you no longer need it.` : '')); erased(step, gone); } catch (error) {
       failed++;
       console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'this file cannot be written' : error.message}.${kept(step)} Run connect again.\n  ${step.file}`);
     }
@@ -360,7 +360,8 @@ else if (command === 'open') {
   // The only command that needs the packages, like the import itself.
   try { all = (await import('./refresh.mjs')).refresh(peloteHome()); } catch (error) {
     if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-    console.error(`Nothing was refreshed: run "npm ci --ignore-scripts" in ${import.meta.dirname} first.`);
+    console.error('Nothing was refreshed: ' + (existsSync(join(import.meta.dirname, 'package-lock.json')) ? `run "npm ci --ignore-scripts" in ${import.meta.dirname} first.`
+      : `this command needs a copy of the code. See ${guide}#your-other-decisions-in-the-same-list.`));
     process.exitCode = 1;
   }
   let none = true;

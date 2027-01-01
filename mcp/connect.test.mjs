@@ -489,6 +489,8 @@ test('three connects at the same instant leave Pelote connected', async t => {
   await Promise.all([1, 2, 3].map(() => new Promise(done => spawn(process.execPath,
     [join(import.meta.dirname, 'pelote.mjs'), 'connect', '--yes'], { env: w.env, stdio: 'ignore' }).on('close', done))));
   assert.doesNotMatch(w.run('waiting').stdout, /not connected|cannot|missing/);
+  assert.equal(readdirSync(w.state).filter(name => name.startsWith('settings-')).length, 2, 'one note for each tool');
+  assert.match(w.run('connect', '--yes').stdout, /Claude Code: already connected[^]*Codex: already connected/);
   assert.equal(w.run('disconnect').status, 0);
   assert.ok(!existsSync(w.file('claude')) && !existsSync(w.state));
 });
@@ -512,7 +514,10 @@ test('settings that moved are given back at their new address, never to another 
   assert.equal(w.run('disconnect').status, 0);
   assert.equal(readFileSync(join(first, 'settings.json'), 'utf8'), '{}');
   assert.deepEqual(JSON.parse(readFileSync(w.file('claude'), 'utf8')), JSON.parse(original));
-  assert.ok(!existsSync(w.state));
+  // Only the first settings are left: they had moved, so nobody could tell where they belong.
+  const [kept, ...others] = readdirSync(w.state);
+  assert.deepEqual([readFileSync(join(w.state, kept), 'utf8'), others], [original, []]);
+  unlinkSync(join(w.state, kept));
   // Only renamed: the first bytes come back.
   writeFileSync(w.file('claude'), original);
   w.run('connect', '--yes');
@@ -535,7 +540,9 @@ for (const leaves of [true, false]) test(`hooks that moved away never speak for 
     assert.match(stdout, /Claude Code: this file has no hook of Pelote any more/);
     assert.equal(readFileSync(stdout.match(/Your settings from before connect: (.+)/)[1], 'utf8'), '{"model":"opus"}');
   }
-  assert.equal(w.run('connect', '--yes', '--show-questions').status, 0);
+  const again = w.run('connect', '--yes', '--show-questions');
+  assert.equal(again.status, 0);
+  if (!leaves) assert.equal(readFileSync(again.stdout.match(/Its settings from before the earlier connect: (.+)/)[1], 'utf8'), '{"model":"opus"}');
   const all = () => readdirSync(join(w.state, 'waits')).map(name => readFileSync(join(w.state, 'waits', name), 'utf8')).join();
   for (const [name, dir] of Object.entries(first)) w.env[name] = dir + '-moved';
   for (const id of ['claude', 'codex']) w.fire(id, 'Stop', { last_assistant_message: 'Is the private name Zelda?', background_tasks: [] });

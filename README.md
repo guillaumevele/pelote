@@ -100,10 +100,10 @@ To leave Pelote, run `pelote disconnect`, then `npm uninstall -g pelote`. Discon
 
 | Tool | Choices | Approval | Chat |
 | --- | :---: | :---: | :---: |
-| Claude Code | Yes | Yes | Yes |
-| Codex | In Plan mode | Yes | Yes |
-| Mistral Vibe | Yes | Yes | No |
-| OpenCode | Yes | Yes | No |
+| Claude Code 2.1.335 or later | Yes | Yes | Yes |
+| Codex 0.180.0 or later | In Plan mode | Yes | Yes |
+| Mistral Vibe 3.2.9 or later | Yes | Yes | No |
+| OpenCode 1.16.2 or later | Yes | Yes | No |
 
 **Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, outside code and links. It misses the others.
 

@@ -1179,6 +1179,27 @@ test('one session open in two terminals: neither ends the wait of the other', as
   }
 });
 
+test('one session open in two terminals: a question in chat is never hidden by the other one that is done', async t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  for (const name of ['claude', 'codex']) {
+    const first = terminal(t, w, name), second = terminal(t, w, name), says = text => ['Stop', { last_assistant_message: text, background_tasks: [] }];
+    const asked = () => w.run('waiting').stdout.split('Asked you in chat')[1]?.match(/Reply to a question/g)?.length ?? 0;
+    await first.fire(...says('Done.'));
+    await second.fire(...says('Blue or green?'));
+    assert.equal(asked(), 1, name);
+    await first.fire(...says('And which size?'));
+    assert.equal(asked(), 2, name);
+    await second.fire('UserPromptSubmit');
+    assert.equal(asked(), 1, name);
+    await second.fire(...says('Left or right?'));
+    await second.fire('PostToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
+    assert.equal(asked(), 1, name);
+    await first.fire('UserPromptSubmit');
+    assert.deepEqual(readdirSync(join(w.state, 'waits')), [], name);
+  }
+});
+
 test('the second terminal of a session is heard when it asks without an event of its own', async t => {
   const w = world(t);
   w.run('connect', '--yes', '--claude');

@@ -40,6 +40,8 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
 
 // The same request, when another terminal of the session already waits for it.
 const twin = () => short(call(event) + '\n' + asker.pid);
+// The end of a turn, in the same way: one terminal may be done while the other one asks.
+const turns = () => [turn, short(turn + '\n' + asker.pid)];
 
 // A request to call Pelote itself: its server recognizes it by this, and leaves it out of its own answer.
 function asksPelote({ tool_name: tool, tool_input: input }) {
@@ -97,7 +99,13 @@ function chatQuestion(message) {
   if (typeof message !== 'string') return undefined;
   // Stands for code and links. The sign after a link still ends its sentence.
   const hidden = '\uE000';
-  const last = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '').replace(/^[ \t]*~~~[^]*?(?:^[ \t]*~~~|$(?![^]))/gm, '')
+  const text = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '').replace(/^[ \t]*~~~[^]*?(?:^[ \t]*~~~|$(?![^]))/gm, '');
+  // Lines set back by four spaces are code, unless they belong to a list or end with a question mark.
+  const listed = /^ {0,3}(?:[-*+]|\d+[.)])\s/m.test(text);
+  const last = (listed ? text : text.split('\n').filter(line => !/^(?: {4}|\t)/.test(line) || /[?？!][*_"'”’»)\]]*$/.test(line.trimEnd())).join('\n'))
+    .replace(/\]\([^()\n]*\)/g, ']' + hidden)
+    // A mark inside an address or an expression ends no sentence: "page.html?mode=1", "a?.b".
+    .replace(/(?<!\?)\?+(?=[\w=&%#/$+{]|\.\w)/g, hidden)
     .replace(/``[^\n]*?``|`[^`\n]*`|https?:\/\/\S*[^\s.!?…,;:)>\]"'*_]/g, hidden).trim().split(/\n\s*\n/).at(-1);
   // Plain searches, not one expression: a very long message must stay quick.
   const end = Math.max(last.lastIndexOf('?'), last.lastIndexOf('？'));
@@ -234,15 +242,17 @@ if (mode === 'open' && !known()) {
   if (show === 'text' && settings?.texts === true && kind === 'question') wait.text = questionText(event);
   if (!skip && settings) put(file, wait);
   // It asks for something, so it is at work again.
-  const ended = join(waits, mine + turn + '.json');
-  if (!newer(noted(ended)) && !another(noted(ended))) remove(ended);
+  for (const kind of turns()) {
+    const ended = join(waits, mine + kind + '.json');
+    if (!newer(noted(ended)) && !another(noted(ended))) remove(ended);
+  }
 } else if (mode === 'close') {
   await settled();
   // Claude Code lists what still runs when a turn ends: without a helper, no helper can be asking.
   const alone = name === 'Stop' && Array.isArray(event.background_tasks) &&
     !event.background_tasks.some(task => !['shell', 'monitor', 'MCP task'].includes(task?.type));
   const ended = ['SessionEnd', 'session_end'].includes(name) || alone ? [session]
-    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? [mine + call(event), mine + twin(), mine + turn] : [mine];
+    : ['PostToolUse', 'PostToolUseFailure', 'ElicitationResult', 'permission.replied', 'question.replied', 'question.rejected'].includes(name) ? [mine + call(event), mine + twin(), ...turns().map(kind => mine + kind)] : [mine];
   for (const row of readdirSync(waits)) {
     if (!row.startsWith(session)) continue;
     const file = join(waits, row);
@@ -260,10 +270,10 @@ if (mode === 'open' && !known()) {
   // While a helper still works, the agent will go on by itself.
   const helped = Array.isArray(event.background_tasks) && !alone;
   if (name === 'Stop' && ['claude', 'codex'].includes(client) && !helped) {
-    const file = join(waits, mine + turn + '.json'), asked = chatQuestion(event.last_assistant_message), root = projectRoot(event.cwd);
-    let before = {};
-    try { before = JSON.parse(readFileSync(file)); } catch { /* the first one */ }
-    const settings = record();
+    const asked = chatQuestion(event.last_assistant_message), root = projectRoot(event.cwd), noted = file => { try { return JSON.parse(readFileSync(file)); } catch { return {}; } };
+    let [file, other] = turns().map(kind => join(waits, mine + kind + '.json'));
+    if (another(noted(file))) file = other;
+    const before = noted(file), settings = record();
     if (settings && !newer(before) && !another(before)) put(file, { client, folder, kind: turn, asks: asked !== undefined, session: String(event.session_id),
       project: basename(root).trim() || 'Computer', place: short(root), at: new Date(at).toISOString(), ...asker,
       // The hook of an ended turn never says "text": the choice made at connect decides.

@@ -22,7 +22,7 @@ Every command below starts with `pelote`. This installs it, and updates it later
 npm install -g --allow-git=all github:guillaumevele/pelote
 ```
 
-After an update, run `pelote connect` again. Before you uninstall it, run `pelote disconnect`.
+After an update, run `pelote connect` again, with `--show-questions` if you use it: without the option, question text is turned off. Before you uninstall it, run `pelote disconnect`.
 
 ### From a copy of the code
 
@@ -130,10 +130,10 @@ gh issue list --repo "$REPO" --label needs-decision --state open --limit 1000 \
   node from-issues.mjs owner-repo "$REPO" active --add
 ```
 
-Later, to read all your imported repositories again:
+Later, in that same folder, to read all your imported repositories again:
 
 ```sh
-pelote refresh
+node pelote.mjs refresh
 ```
 
 To add a `pelote.v1` file, described in [Write your own snapshot](#write-your-own-snapshot), with `local` as its `source`:
@@ -257,7 +257,7 @@ If you added `pelote-issues`, remove it the same way. Remove the command with `n
 
 ## Add it to a client
 
-The terminal list works without MCP. To let a client read your list, run the [setup and sample check](#try-it) first. The client can share results with its model provider. In `pelote/mcp`, choose the command for your client.
+The terminal list works without MCP. To let a client read your list, run the [setup and sample check](#try-it) first. The client can share results with its model provider. These commands run in the `mcp` folder of [a copy of the code](#from-a-copy-of-the-code), after `npm ci --ignore-scripts`: the installed command does not hold the server's packages.
 
 Claude Code
 
@@ -291,7 +291,7 @@ Use `--live` for your own projects or `--demo` for sample projects. In every mod
 
 A snapshot passed to the server replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list).
 
-You can [import GitHub issues](#import-github-issues) labeled `needs-decision` or [write a snapshot](#write-your-own-snapshot). The issue titles are saved locally. Each line shows the import time. For issues added to the list, run `pelote refresh` to update them. For a standalone snapshot, import again. See the [guide for agents](../AGENTS.md) for reading rules.
+You can [import GitHub issues](#import-github-issues) labeled `needs-decision` or [write a snapshot](#write-your-own-snapshot). The issue titles are saved locally. Each line shows the import time. For issues added to the list, run `node pelote.mjs refresh` in the same folder to update them. For a standalone snapshot, import again. See the [guide for agents](../AGENTS.md) for reading rules.
 
 ### JSON configuration
 
