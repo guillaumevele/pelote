@@ -69,7 +69,7 @@ export function choose(rows, find, here, asked) {
 }
 
 // "moved": the client now shows the pane. "said": what to print otherwise, or nothing when no session waits.
-export function next(rows, { asked, me, ago }) {
+export function next(rows, { asked, go, ago }) {
   const file = program('tmux'), inside = Boolean(process.env.TMUX);
   const tmux = (...args) => execFileSync(file, args, { ...limit, ...outside(), stdio: ['ignore', 'pipe', 'pipe'] });
   const ask = (...args) => { try { return tmux(...args); } catch { return ''; } };
@@ -96,6 +96,6 @@ export function next(rows, { asked, me, ago }) {
   return { said: [
     asked ? `Nothing was opened: no session surely waits in pane ${asked}.` : 'Nothing was opened, because Pelote is not sure where the next session is.',
     ...sessions.map(line),
-    ...found.length ? ['To go to one of them:', ...found.map(pane => `  ${me} next ${pane}`)] : []
+    ...found.length ? ['To go to one of them:', ...found.map(pane => '  ' + go(pane))] : []
   ].join('\n') };
 }

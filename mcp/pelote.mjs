@@ -405,7 +405,7 @@ else if (command === 'open') {
 } else if (command === 'next') {
   let rows;
   try { rows = readWaits(); } catch { /* view says why */ }
-  const { moved, said } = rows ? (await import('./next.mjs')).next(rows, { asked: rest[0], me, ago }) : {};
+  const { moved, said } = rows ? (await import('./next.mjs')).next(rows, { asked: rest[0], go: pane => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : ''}${me} next ${pane}`), ago }) : {};
   if (!moved) { console.log(said ?? view().text); process.exitCode = 1; }
 } else if (command === 'add') {
   try {

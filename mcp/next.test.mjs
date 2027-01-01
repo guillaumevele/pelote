@@ -1,7 +1,7 @@
 // pelote next: to the session that waits, and only when it is surely the right one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { program } from './programs.mjs';
@@ -251,6 +251,8 @@ test('in a real tmux, next goes to the pane that waits and types nothing', { ski
   const said = next();
   assert.match(said, /^Nothing was opened/);
   assert.ok(said.includes(pane[1]) && said.includes('another program'), said);
+  // Copied in a terminal that does not know this folder, the line still reads the same waits.
+  assert.ok(said.split('\n').some(line => line.trim().startsWith(`PELOTE_HOME=${single(realpathSync(w.state))} `) && line.endsWith(` next ${pane[1]}`)), said);
   assert.equal(seen(), pane[1]);
   assert.equal(existsSync(trap) || names.some(name => existsSync(join(w.root, name, 'trapped'))), false, 'a name was obeyed');
   assert.equal(existsSync(typed), false, 'something was typed');
