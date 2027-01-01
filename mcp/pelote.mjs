@@ -86,6 +86,7 @@ const usage = `Usage: ${me} <command>
   ask "Which cover?" --image a.png --image b.png
                                        For an agent or a script: 2 to 4 choices, --image FILE or --text WORDS,
                                        shown side by side on the page of "open". Prints an identifier.
+                                       --context WORDS says what you were doing, and why you stopped.
   ask --wait IDENTIFIER [--timeout SECONDS]
                                        The choice that the person clicked, as JSON, once. 90 seconds at most
                                        without --timeout. Ends with 3 when there is no answer yet: that is not a yes.

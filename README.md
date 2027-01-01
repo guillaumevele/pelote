@@ -128,7 +128,7 @@ pelote disconnect && npm uninstall -g pelote-cli pelote
 Two covers, four colors, three first lines: an agent can put them side by side on the page, as large as it can, and get back the one you click with your comment.
 
 ```sh
-pelote ask "Which poster?" --image dawn.png --image chart.png --image cut.png
+pelote ask "Which poster?" --context "The page is ready, only its poster is missing." --image dawn.png --image chart.png --image cut.png
 ```
 
 <p>

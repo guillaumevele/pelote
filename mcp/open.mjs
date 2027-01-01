@@ -180,7 +180,7 @@ const same = (a, b) => { const [x, y] = [a, b].map(text => createHash('sha256').
 export function askDesk(home) {
   const secret = randomBytes(32), token = (name, raw) => createHmac('sha256', secret).update(name + '\n' + raw).digest('base64url');
   return {
-    list: () => readAsks(home()).map(({ name, raw, question, project, at, options }) => ({ id: name, token: token(name, raw), question, project: clean(project), at: Date.parse(at),
+    list: () => readAsks(home()).map(({ name, raw, question, context, project, at, options }) => ({ id: name, token: token(name, raw), question, ...context && { context }, project: clean(project), at: Date.parse(at),
       options: options.map(({ image, text }) => image === undefined ? { text } : { image }) })),
     image: (name, number) => askedImage(home(), name, number),
     answer: sent => saveAnswer(home(), sent.ask, sent, raw => same(sent.token, token(sent.ask, raw)))

@@ -241,10 +241,10 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 An agent or a script shows 2 to 4 images or texts, and gets back the one that the person clicked. It works without `connect`.
 
 ```sh
-pelote ask "Which cover?" --image blue.png --image green.png
+pelote ask "Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --image green.png
 ```
 
-It prints an identifier. The choices are on the page of `pelote open`, side by side, with a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. Then, with that identifier:
+It prints an identifier. The choices are on the page of `pelote open`, side by side, with a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
 
 ```sh
 pelote ask --wait IDENTIFIER
@@ -270,7 +270,7 @@ Put these lines in the `CLAUDE.md` or the `AGENTS.md` of your project:
 
 When I have to choose between 2 to 4 images or texts, show them to me with Pelote. Never choose for me.
 
-1. Run `pelote ask "Your question" --image a.png --image b.png`, or `--text "..."` for words. In the question, say what you were doing, why you stopped and what I choose, in 300 characters at most: I may come from another project. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
+1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text "..."` for words. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
 2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
 3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else.
 4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.

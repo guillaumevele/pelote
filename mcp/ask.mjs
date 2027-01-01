@@ -12,7 +12,7 @@ export const letters = ['A', 'B', 'C', 'D'];
 export const asksFolder = home => join(home, 'asks');
 
 const day = 86_400_000, most = 20, mega = 1_000_000;
-const limit = { question: 300, text: 2000, lines: 40, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
+const limit = { question: 300, context: 400, text: 2000, lines: 40, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
 const old = (at, span = day) => !(Math.abs(Date.now() - at) < span);  // Also when the clock was moved, or is not a date.
 const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 
@@ -31,13 +31,16 @@ export function parseAsk(words) {
     return /^\d{1,4}$/.test(seconds) && +seconds > 0 && +seconds <= 3600 ? { wait, seconds: +seconds } : undefined;
   }
   const [question = '', ...rest] = words, options = [];
+  let context;
   if (question.startsWith('--') || !line(question)) return;
   for (let i = 0; i < rest.length; i += 2) {
     const [kind, value] = [rest[i], rest[i + 1]];
-    if (!['--image', '--text'].includes(kind) || !value || !lines(value)) return;
-    options.push({ [kind.slice(2)]: value });
+    if (!['--image', '--text', '--context'].includes(kind) || !value || !lines(value)) return;
+    if (kind !== '--context') options.push({ [kind.slice(2)]: value });
+    else if (context === undefined) context = value;
+    else return;
   }
-  return options.length >= 2 && options.length <= 4 ? { question, options } : undefined;
+  return options.length >= 2 && options.length <= 4 ? { question, context, options } : undefined;
 }
 
 // The type and the size in points, from the first bytes. Never from the name: a page or a drawing with a script is none of these.
@@ -89,7 +92,7 @@ const words = value => typeof value === 'string' && /\S/.test(value);
 const isOption = one => Object.keys(one ?? {}).join() === 'text' ? words(one.text)
   : Object.keys(one ?? {}).join() === 'image,type,sha256' && words(one.image) && ['image/png', 'image/jpeg', 'image/webp'].includes(one.type) && /^[0-9a-f]{64}$/.test(one.sha256);
 // What "pelote ask" writes, and nothing else.
-const isAsk = note => Object.keys(note ?? {}).join() === 'question,project,place,at,options' && [note.question, note.project].every(words) && /^[0-9a-f]{12}$/.test(note.place) &&
+const isAsk = note => ['question,project,place,at,options', 'question,context,project,place,at,options'].includes(Object.keys(note ?? {}).join()) && [note.question, note.project, note.context ?? 'none'].every(words) && /^[0-9a-f]{12}$/.test(note.place) &&
   Number.isFinite(Date.parse(note.at)) && Array.isArray(note.options) && note.options.length >= 2 && note.options.length <= 4 && note.options.every(isOption);
 // An answer holds what was on the screen: nothing that happens to the question later can change what was chosen.
 function isAnswer(note) {
@@ -151,9 +154,10 @@ export function sweepAsks(home) {
 }
 
 // Gives the identifier. The images are copied now: what the person sees is what was there at this moment.
-export function openAsk({ question, options }, home, { project, place }) {
-  const asked = line(question);
+export function openAsk({ question, context, options }, home, { project, place }) {
+  const asked = line(question), why = context && line(context);
   if (size(asked) > limit.question) throw refuse('the question is longer than 300 characters');
+  if (why && size(why) > limit.context) throw refuse('the context is longer than 400 characters');
   const rows = options.map(({ image, text }) => {
     if (image !== undefined) {
       const { name, data, type } = readImage(image);
@@ -175,7 +179,7 @@ export function openAsk({ question, options }, home, { project, place }) {
     mkdirSync(asksFolder(home), { recursive: true, mode: 0o700 });
     mkdirSync(draft, { mode: 0o700 });
     rows.forEach(({ data }, i) => { if (data) writeFileSync(join(draft, String(i + 1)), data, { mode: 0o600, flag: 'wx' }); });
-    writeFileSync(join(draft, 'ask.json'), JSON.stringify({ question: asked, project, place, at: new Date().toISOString(), options: rows.map(({ row }) => row) }), { mode: 0o600, flag: 'wx' });
+    writeFileSync(join(draft, 'ask.json'), JSON.stringify({ question: asked, ...why && { context: why }, project, place, at: new Date().toISOString(), options: rows.map(({ row }) => row) }), { mode: 0o600, flag: 'wx' });
     renameSync(draft, folder);
   } catch (error) { try { erase(draft); } catch { /* after a day */ } throw error; }
   return id;

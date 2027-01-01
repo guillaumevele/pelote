@@ -61,6 +61,16 @@ test('the words of an agent are never read as a page, and the page says who asks
   assert.equal(view.html.match(/type="radio"/g).length, 2);
 });
 
+test('the context is under the question, said by the agent, and never read as a page', async () => {
+  const view = await screen(state([{ ...texts, context: 'I was <i>drawing</i> the map.' }]));
+  await view.go(name);
+  assert.match(view.html, /<h1[^>]*>Blue [^<]*<\/h1><p class="po-contexte" id="po-contexte"><b>The agent says:<\/b> I was &#60;i&#62;drawing/);
+  assert.match(view.html, /role="radiogroup" aria-labelledby="po-demande" aria-describedby="po-contexte"/);
+  const plain = await screen(state([texts]));
+  await plain.go(name);
+  assert.doesNotMatch(plain.html, /po-contexte|The agent says/);
+});
+
 test('nothing is sent before a choice, nor by a click that a script made', async () => {
   const view = await screen(state([texts]));
   await view.go(name);

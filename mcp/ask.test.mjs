@@ -93,12 +93,13 @@ test('texts keep their lines, and come back whole', async t => {
 test('from 2 to 4 choices, a real question, and nothing else on the line', t => {
   const w = world(t), a = put(w, 'a.png'), image = ['--image', a], many = n => Array.from({ length: n }, () => image).flat();
   for (const args of [[], ['Which?'], ['Which?', ...many(1)], ['Which?', ...many(5)], [...many(2)], ['   ', ...many(2)], ['Which?', ...many(2), '--text'], ['Which?', ...many(2), '--html', 'x'], ['Which?', ...image, '--text', ' \n '],
+    ['Which?', ...many(2), '--context'], ['Which?', ...many(2), '--context', ' \n '], ['Which?', ...many(2), '--context', 'a', '--context', 'b'], ['Which?', ...many(1), '--context', 'a'], ['--context', 'a', ...many(2)],
     ['--wait'], ['--wait', 'x'], ['--wait', 'a'.repeat(24), '--timeout'], ['--wait', 'a'.repeat(24), '--timeout', '0'], ['--wait', 'a'.repeat(24), '--timeout', '99999'], ['--wait', 'a'.repeat(24), '--answer', 'A'], ['--answer', 'a'.repeat(24), 'A']]) {
     const { status, stdout } = run(w, args);
     assert.deepEqual([status, stdout], [2, ''], args.join(' '));
   }
   assert.equal(existsSync(w.state), false);
-  for (const [args, why] of [[['x'.repeat(301), ...many(2)], /longer than 300/], [['Which?', ...image, '--text', 'x'.repeat(2001)], /longer than 2,000/], [['Which?', ...image, '--text', 'x\n'.repeat(41) + 'x'], /40 lines/]]) {
+  for (const [args, why] of [[['x'.repeat(301), ...many(2)], /longer than 300/], [['Which?', ...many(2), '--context', 'x'.repeat(401)], /context is longer than 400/], [['Which?', ...image, '--text', 'x'.repeat(2001)], /longer than 2,000/], [['Which?', ...image, '--text', 'x\n'.repeat(41) + 'x'], /40 lines/]]) {
     const { status, stdout, stderr } = run(w, args);
     assert.deepEqual([status, stdout], [1, '']);
     assert.match(stderr, why);
@@ -139,6 +140,21 @@ test('only a PNG, a JPEG or a WebP, known by its content, and never through a li
   // The name does not matter, and a folder above may be a link.
   symlinkSync(w.project, join(w.root, 'there'));
   ask(w, 'Which?', '--image', join(w.root, 'there', 'photo'), '--image', 'light');
+});
+
+test('the context goes to the page beside the question, on one line, and is part of what was shown', async t => {
+  const w = world(t), id = ask(w, 'Which one?', '--context', 'I was drawing the map.\n\u202eThe colour\tis yours.', '--text', 'Blue', '--text', 'Green'), app = await open(t, w), one = await shown(app);
+  assert.deepEqual([one.question, one.context], ['Which one?', 'I was drawing the map. The colour is yours.']);
+  const file = join(folder(w, id), 'ask.json'), note = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...note, context: 'Something else.' }));
+  assert.equal(await click(app, one), 409);  // Not what the person read.
+  const now = await shown(app);
+  assert.equal(now.context, 'Something else.');
+  assert.equal(await click(app, now), 200);
+  assert.equal(wait(w, id).out.question, 'Which one?');
+  // Without a context, nothing is made up.
+  ask(w, 'And now?', '--text', 'Blue', '--text', 'Green');
+  assert.equal('context' in await shown(app), false);
 });
 
 test('the image that is shown is the one of the moment of the question', async t => {

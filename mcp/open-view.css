@@ -124,10 +124,12 @@
 /* The choices of "pelote ask": side by side, as large as the window allows, and never cropped. */
 #m .po-demande{display:grid;gap:18px}
 #m h1[data-long]{font-size:1.5rem;line-height:1.25;letter-spacing:-.02em}
+#m .po-contexte{margin:8px 0 0;max-width:92ch;font-size:1rem;line-height:1.5;color:var(--ink);overflow-wrap:anywhere;text-wrap:pretty}
+#m .po-contexte b{font-weight:620}
 #m .po-choix{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 :root[data-encre] #m .po-choix label{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:0;min-width:0;border-radius:12px;overflow:hidden;background:var(--c1);box-shadow:0 0 0 1px var(--l);cursor:pointer}
 #m .po-vue{display:grid;place-items:center;min-height:160px;background:var(--c2)}
-#m .po-vue img{display:block;max-width:100%;max-height:max(340px,100dvh - 440px);width:auto;height:auto;object-fit:contain}
+#m .po-vue img{display:block;max-width:100%;max-height:max(310px,100dvh - 480px);width:auto;height:auto;object-fit:contain}
 #m .po-mots{display:block;justify-self:stretch;align-self:start;padding:18px 20px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.06rem;line-height:1.55;color:var(--ink)}
 #m [data-forme=mots] .po-vue{background:none;min-height:88px}
 #m .po-sans{padding:24px;color:var(--g);font-size:.93rem;line-height:1.45;text-align:center;text-wrap:balance}
@@ -155,4 +157,5 @@
 #m .po-demande>.po-texte{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-width:68ch}
 @media(max-width:699px){#m .po-choix[data-forme=haut]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#m [data-forme=haut] .po-nom-choix{padding:8px 10px}:root[data-encre] #m .po-envoi .b{justify-self:stretch;justify-content:center;text-align:center}}
 @media(min-width:700px){#m .po-choix{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}#m .po-choix[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}#m .po-choix[data-n="4"][data-forme=haut]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:900px){#m .po-envoi{grid-template:"nom nom" "mot bouton" "note note"/minmax(0,760px) auto;column-gap:14px;justify-content:start;max-width:none}#m .po-envoi label{grid-area:nom}#m .po-envoi textarea{grid-area:mot}#m .po-envoi .po-note{grid-area:note}:root[data-encre] #m .po-envoi .b{grid-area:bouton;align-self:end}}
 @media(forced-colors:active){#m .po-choix label{border:1px solid}#m .po-choix label:has(:checked){border:4px solid Highlight}}
