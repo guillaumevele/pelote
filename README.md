@@ -1,9 +1,9 @@
 <h1 align="center">
 <picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/banner-phone-dark.webp">
-<source media="(max-width: 600px)" srcset="assets/readme/banner-phone-light.webp">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/banner-dark.webp">
-<img src="assets/readme/banner-light.webp" width="100%" alt="Pelote. See which agent is waiting for you. Beside it, a piece of the app: Waiting for you. pottery-shop, approval needed, for 6 min, answer in Codex. harbor-map, a question, Blue or green for the ferry lines?, for 14 min, answer in Claude Code.">
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/banner-phone-dark.webp">
+<source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/banner-phone-light.webp">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/banner-dark.webp">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/banner-light.webp" width="100%" alt="Pelote. See which agent is waiting for you. Beside it, a piece of the app: Waiting for you. pottery-shop, approval needed, for 6 min, answer in Codex. harbor-map, a question, Blue or green for the ferry lines?, for 14 min, answer in Claude Code.">
 </picture>
 </h1>
 
@@ -25,10 +25,10 @@ This shows your Claude Code and Codex projects, with nothing to set up. To see w
 
 <p>
 <picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/app-phone-dark.webp">
-<source media="(max-width: 600px)" srcset="assets/readme/app-phone-light.webp">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/app-dark.webp">
-<img src="assets/readme/app-light.webp" width="100%" alt="The home page of Pelote. The activity of the last 24 hours is drawn as a landscape. Below, two projects wait for an answer. Beside them, the recent projects with their tool, their state and their active minutes.">
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/app-phone-dark.webp">
+<source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/app-phone-light.webp">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/app-dark.webp">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/app-light.webp" width="100%" alt="The home page of Pelote. The activity of the last 24 hours is drawn as a landscape. Below, two projects wait for an answer. Beside them, the recent projects with their tool, their state and their active minutes.">
 </picture>
 </p>
 
@@ -44,10 +44,10 @@ Pelote opens the latest 400 session files, and says so when older ones are left 
 
 <p>
 <picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/trip-phone-dark.webp">
-<source media="(max-width: 600px)" srcset="assets/readme/trip-phone-light.webp">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/trip-dark.webp">
-<img src="assets/readme/trip-light.webp" width="100%" alt="Four steps. 1, your agent asks. 2, a small file lands on your computer. 3, Pelote shows it. 4, you answer in the agent.">
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/trip-phone-dark.webp">
+<source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/trip-phone-light.webp">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/trip-dark.webp">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/trip-light.webp" width="100%" alt="Four steps. 1, your agent asks. 2, a small file lands on your computer. 3, Pelote shows it. 4, you answer in the agent.">
 </picture>
 </p>
 
@@ -112,10 +112,10 @@ pelote disconnect && npm uninstall -g pelote
 
 <p>
 <picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/stays-phone-dark.webp">
-<source media="(max-width: 600px)" srcset="assets/readme/stays-phone-light.webp">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/stays-dark.webp">
-<img src="assets/readme/stays-light.webp" width="100%" alt="Two rows. pelote open: reads your session files, shows your projects on this computer only, changes no settings. pelote connect: asks you first, adds hooks to the settings of your agents, keeps waits in the folder .pelote of your home.">
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/stays-phone-dark.webp">
+<source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/stays-phone-light.webp">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/stays-dark.webp">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/stays-light.webp" width="100%" alt="Two rows. pelote open: reads your session files, shows your projects on this computer only, changes no settings. pelote connect: asks you first, adds hooks to the settings of your agents, keeps waits in the folder .pelote of your home.">
 </picture>
 </p>
 
@@ -133,10 +133,10 @@ pelote waiting --watch
 
 <p>
 <picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/waiting-phone-dark.png">
-<source media="(max-width: 600px)" srcset="assets/readme/waiting-phone-light.png">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/waiting-dark.png">
-<img src="assets/readme/waiting-light.png" width="100%" alt="What pelote waiting prints. Needs your answer: website, Answer in Claude Code: Blue or green?, 14 min ago. Asked you in chat: choir-app, Reply in Codex: Update the tests too?, 6 min ago. Needs an approval: podcast, Approve or refuse an action in OpenCode, 2 min ago. Turn ended: shop, 3 min ago.">
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/waiting-phone-dark.png">
+<source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/waiting-phone-light.png">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/waiting-dark.png">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/waiting-light.png" width="100%" alt="What pelote waiting prints. Needs your answer: website, Answer in Claude Code: Blue or green?, 14 min ago. Asked you in chat: choir-app, Reply in Codex: Update the tests too?, 6 min ago. Needs an approval: podcast, Approve or refuse an action in OpenCode, 2 min ago. Turn ended: shop, 3 min ago.">
 </picture>
 </p>
 
