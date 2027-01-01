@@ -4,7 +4,7 @@
 
 What you can use today:
 
-- **[The public tool](README.md#connect-your-own-agents)**, which shows your own agents on your computer, in your browser or in a terminal: `cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.1" open`
+- **[The public tool](README.md#connect-your-own-agents)**, which shows your own agents on your computer, in your browser or in a terminal: `cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.2" open`
 - **[The demo](https://guillaumevele.github.io/pelote/)** of the phone app, in any browser. Its projects are made up. It cannot read your sessions or send answers to your agents.
 
 <p align="center"><img src="assets/hero.png" alt="Pelote on a phone: teams at work, projects, today's thread and media" width="100%"></p>
