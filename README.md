@@ -60,7 +60,7 @@ The line goes away once the tool reports that the wait is over.
 **1. Install the `pelote` command.** On npm, its package is named `pelote-cli`. If you installed Pelote from GitHub, first run `npm uninstall -g pelote`. To update it later, come back here: this line always names the latest version. Then run step 2 again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
 ```sh
-npm install -g pelote-cli@1.4.2
+npm install -g pelote-cli@1.5.0
 ```
 
 **2. Connect.** This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--show-questions` to read each question in Pelote too: its text is then [kept on your disk](#what-stays-on-your-computer) until you answer. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.

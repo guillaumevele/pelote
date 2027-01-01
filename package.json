@@ -1,6 +1,6 @@
 {
   "name": "pelote-cli",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "See which of your AI tools is waiting for you",
   "license": "SEE LICENSE IN LICENSE.md",
   "author": "Guillaume Velé (https://github.com/guillaumevele)",

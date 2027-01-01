@@ -210,7 +210,7 @@ test('another site, another start or an older question never creates an answer',
 });
 
 test('started by npx, the line to go on waiting leaves the project first, and keeps the Pelote folder', t => {
-  const w = world(t, { codex: null }), copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote');
+  const w = world(t, { codex: null }), copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote-cli');
   cpSync(join(import.meta.dirname, '..'), copy, { recursive: true, filter: file => !/\/(?:node_modules|\.git|assets)(?:\/|$)/.test(file.slice(join(import.meta.dirname, '..').length)) });
   const fetched = (...args) => spawnSync(process.execPath, [join(copy, 'mcp/pelote.mjs'), 'ask', ...args], { env: w.env, cwd: w.project, encoding: 'utf8' });
   const asked = fetched('Which cover?', '--text', 'Blue', '--text', 'Green'), id = asked.stdout.trim();
@@ -219,7 +219,7 @@ test('started by npx, the line to go on waiting leaves the project first, and ke
   for (const { stderr } of [asked, fetched('--wait', id, '--timeout', '1')]) {
     const line = stderr.match(/run: (.+)$/m)[1];
     assert.match(line, /^cd && PELOTE_HOME='.+' npx /);
-    const there = spawnSync('/bin/sh', ['-c', line.replace(/npx --allow-git=all "[^"]+"/, () => `'${process.execPath}' "$COPY"`) + ' --timeout 1'], { env: { ...w.env, PELOTE_HOME: '', COPY: join(copy, 'mcp/pelote.mjs') }, cwd: w.project, encoding: 'utf8' });
+    const there = spawnSync('/bin/sh', ['-c', line.replace(/npx pelote-cli@[\d.]+/, () => `'${process.execPath}' "$COPY"`) + ' --timeout 1'], { env: { ...w.env, PELOTE_HOME: '', COPY: join(copy, 'mcp/pelote.mjs') }, cwd: w.project, encoding: 'utf8' });
     assert.deepEqual([there.status, there.stdout], [3, '{"status":"waiting"}\n'], there.stderr);
   }
 });

@@ -2,9 +2,9 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
-## 1.5.0, not released yet
+## 1.5.0
 
-Close the `pelote open` that still runs, and start it again: the page of 1.4 or earlier does not show the choices of `pelote ask`.
+The hooks are the same as in 1.4.2: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again: the page of 1.4 or earlier does not show the choices of `pelote ask`.
 
 New:
 
