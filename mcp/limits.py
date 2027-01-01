@@ -59,13 +59,55 @@ def run(argv, timeout=30):
         except OSError: pass
 
 
-def screen(argv, command, pattern):
+def programs():
+    """Every program that runs: its number, then its parent and its start time."""
+    rows = {}
+    if os.path.exists("/proc/self/stat"):  # Linux, where the start time of "ps" can move by a second
+        for p in filter(str.isdigit, os.listdir("/proc")):
+            try: part = open("/proc/" + p + "/stat", errors="replace").read().rpartition(")")[2].split()
+            except OSError: continue
+            if len(part) > 19: rows[int(p)] = int(part[1]), part[19]
+        return rows
+    try: text = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,lstart="], env=dict(os.environ, PATH=PATH, LC_ALL="C"), stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError): return rows
+    for line in text.splitlines():
+        part = line.split(None, 2)
+        if len(part) == 3 and part[0].isdigit() and part[1].isdigit(): rows[int(part[0])] = int(part[1]), part[2].strip()
+    return rows
+
+
+def below(pid):
+    """What a program started, and what those started in turn."""
+    rows, found, new = programs(), {}, {pid}
+    while new:
+        new = {p for p, (parent, _) in rows.items() if parent in new and p not in found}
+        found.update((p, rows[p][1]) for p in new)
+    return found
+
+
+def close(left):
+    """Close what a client left behind, once it had time to finish by itself: an update cut short could stay half done.
+    The start time tells each program from another one that took its number."""
+    for s, seconds in (None, 3), (signal.SIGTERM, 2), (signal.SIGKILL, .5):
+        end, told = time.time() + seconds, False
+        while time.time() < end:
+            rows = programs()
+            still = [p for p, start in left.items() if p in rows and rows[p][1] == start]
+            if not still: return
+            for p in still if s and not told else []:
+                try: os.kill(p, s)
+                except OSError: pass
+            told = True; time.sleep(.2)
+
+
+def screen(argv, command, pattern, **more):
     """Open a client, type one command, and return the first match on its screen."""
     pid, fd = pty.fork()
     if pid == 0:
         try:
             os.chdir(EMPTY)
-            os.execve(argv[0], argv, dict(os.environ, PATH=PATH, TERM="xterm-256color"))
+            os.execve(argv[0], argv, dict(os.environ, PATH=PATH, TERM="xterm-256color", **more))
         finally:
             os._exit(127)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 140, 0, 0))
@@ -96,6 +138,7 @@ def screen(argv, command, pattern):
         if not found and not gone: raise Late()
         return found
     finally:
+        started = below(pid)  # before it closes: a server in a group of its own would stay, with no parent to find it by
         for s in (signal.SIGTERM, signal.SIGKILL):
             try: os.killpg(pid, s)
             except OSError: pass
@@ -106,6 +149,7 @@ def screen(argv, command, pattern):
                 if os.waitpid(pid, os.WNOHANG)[0]: break
             except OSError: break
             time.sleep(.1)
+        close(started)
 
 
 def claude(path):
@@ -155,7 +199,9 @@ def gemini(path):
 
 def grok(path):
     if not os.path.exists(HOME + "/.grok/auth.json"): raise SignIn()
-    m = screen([path, "--minimal"], "/usage", r"(Weekly|Monthly) limit.*?[█░]\s*(\d{1,3})%\s*│.*?Resets:\s*([A-Z][a-z]+)\s+(\d+),\s*(\d+):(\d\d)")
+    # Grok also starts the MCP servers set up for Claude Code and Cursor: this reading needs none of them.
+    m = screen([path, "--minimal"], "/usage", r"(Weekly|Monthly) limit.*?[█░]\s*(\d{1,3})%\s*│.*?Resets:\s*([A-Z][a-z]+)\s+(\d+),\s*(\d+):(\d\d)",
+               GROK_CLAUDE_MCPS_ENABLED="false", GROK_CURSOR_MCPS_ENABLED="false")
     return [limit("Week" if m[1] == "Weekly" else "Month", int(m[2]), when(m[3], m[4], None, m[5], m[6]))] if m else []
 
 

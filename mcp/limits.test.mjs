@@ -103,7 +103,7 @@ week = 'Current week (all models): 8% used · resets Jan 5, 2027 at 5pm (Europe/
 print(read('Current session: 99.5% used\\n' + week), read('Current session: 62% left\\n' + week))
 def grok(line):
     import re
-    g['screen'] = lambda argv, command, pattern: re.search(pattern, 'Weekly limit │ ██░░ ' + line + ' │ Resets: December 30, 01:21', re.S)
+    g['screen'] = lambda argv, command, pattern, **more: re.search(pattern, 'Weekly limit │ ██░░ ' + line + ' │ Resets: December 30, 01:21', re.S)
     g['os'].path.exists = lambda path: True
     return [l['used'] for l in m['grok']('grok')]
 print(grok('33%'), grok('73% left'))
@@ -168,4 +168,43 @@ test('limits: another Claude profile does not bring back an old measure of Codex
   assert.equal(read('/a', 94), 94);
   assert.equal(read('/b', 7, '--fresh'), 7);
   assert.equal(read('/a', 50), 7);
+});
+
+test('limits: Grok starts no server of another tool, and what it leaves behind may finish, then is closed', t => {
+  const code = `
+import fcntl, json, os, runpy, subprocess, sys
+m = runpy.run_path(sys.argv[1]); home = os.environ['HOME']; os.makedirs(m['EMPTY'], exist_ok=True); os.makedirs(home + '/.grok')
+open(home + '/.grok/auth.json', 'w').close()
+# Holds a lock while it lives. In a session of its own, deaf to the end of Grok and to a polite stop.
+server = '''import fcntl, signal, sys, time
+signal.signal(signal.SIGHUP, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN)
+f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); print('ready', flush=True); time.sleep(60)'''
+client = '''import json, os, subprocess, sys, tty
+tty.setraw(0)
+p = subprocess.Popen([sys.executable, '-c', SERVER, os.environ['HOME'] + '/left'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, start_new_session=True)
+p.stdout.readline()
+json.dump([os.environ.get('GROK_' + x + '_MCPS_ENABLED') for x in ('CLAUDE', 'CURSOR')], open(os.environ['HOME'] + '/seen', 'w'))
+print('.' * 500, flush=True)
+seen = b''
+while not seen.endswith(bytes([13])):
+    k = os.read(0, 1); seen += k; os.write(1, k)
+# An update that needs a moment: cut, it could leave its work half done.
+subprocess.Popen([sys.executable, '-c', 'import os,time; time.sleep(1.5); open(os.environ["HOME"] + "/updated", "w")'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, start_new_session=True)
+print('Weekly limit \\u2502 \\u2588\\u2591 33% \\u2502 Resets: December 30, 01:21', flush=True); os.read(0, 1)'''
+path = home + '/grok'
+with open(path, 'w', encoding='utf-8') as f: f.write('#!' + sys.executable + '\\n' + client.replace('SERVER', repr(server)))
+os.chmod(path, 0o700)
+def alive(name):
+    try: fcntl.flock(open(home + '/' + name, 'a'), fcntl.LOCK_EX | fcntl.LOCK_NB); return False
+    except OSError: return True
+near = subprocess.Popen([sys.executable, '-c', server, home + '/near'], stdout=subprocess.PIPE, start_new_session=True); near.stdout.readline()
+try:
+    m['close']({near.pid: 'the start time of another program'})
+    print([l['used'] for l in m['grok'](path)], json.load(open(home + '/seen')), alive('left'), alive('near'), os.path.exists(home + '/updated'))
+finally: near.kill()`;
+  const home = mkdtempSync(join(tmpdir(), 'pelote-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const out = execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')],
+    { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH, PYTHONIOENCODING: 'utf-8' } });
+  assert.equal(out.trim(), "[33] ['false', 'false'] False True True");
 });
