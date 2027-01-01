@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pelote open | notify | connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
+// pelote open | notify | connect | disconnect | waiting | next | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -69,6 +69,8 @@ const usage = `Usage: ${me} <command>
     --short                            One line for a status bar. Empty only when nothing waits
                                        and every connected tool was heard.
     --json                             For a script. Doubts go to standard error.
+  next [PANE]                          In tmux, go to the next session that waits. It types nothing.
+                                       If Pelote is not sure which one it is, it shows the choices.
   demo                                 What it looks like, with made-up projects.
   add FILE                             Show the decisions of a pelote.v1 file in the same list.
                                        For GitHub issues, see ${guide}.
@@ -330,12 +332,13 @@ const report = command === 'report' ? parseReport(rest) : undefined;
 // "open" takes one value: the port.
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
-const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
+const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, demo: [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
 // What is wrong in the line that was typed, in words. '' when only the help can answer.
 function wrong() {
-  const known = ['open', 'connect', 'waiting', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report'];
+  const known = ['open', 'connect', 'waiting', 'next', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report'];
   if (!known.includes(command)) return command === undefined ? '' : plain(`Unknown command: ${command}`);
   if (!goodPort) return 'After --port, give a number from 0 to 65535.';
+  if (command === 'next' && !allowed) return 'After next, give a tmux pane such as %5, or nothing.';
   if (!allowed) return '';
   const other = rest.find(option => !allowed.includes(option));
   if (other !== undefined) return plain(`Unknown option for ${command}: ${other}`);
@@ -390,6 +393,11 @@ else if (command === 'open') {
     console.error(send ? 'The notification command of this system failed, so nothing was shown.' : 'No notification can be shown: this computer has no notify-send command.');
     process.exitCode = 1;
   }
+} else if (command === 'next') {
+  let rows;
+  try { rows = readWaits(); } catch { /* view says why */ }
+  const { moved, said } = rows ? (await import('./next.mjs')).next(rows, { asked: rest[0], me, ago }) : {};
+  if (!moved) { console.log(said ?? view().text); process.exitCode = 1; }
 } else if (command === 'add') {
   try {
     const { name, file, count } = addFile(rest[0], peloteHome());

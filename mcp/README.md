@@ -149,6 +149,22 @@ The line that starts with "Connected" names the tools and folders: Pelote knows 
 
 If you set `PELOTE_HOME`, save the full `waiting --watch` line that `connect` prints: it keeps the same Pelote folder when you open a new terminal.
 
+### Go to the next one, in tmux
+
+```sh
+pelote next
+```
+
+It shows the pane of the session that has waited longest. To do the same with a key, here the tmux prefix then `N`, add this to `~/.tmux.conf`, then run `tmux source-file ~/.tmux.conf`:
+
+```tmux
+bind-key N run-shell 'pelote next'
+```
+
+With the key, you can press it again from a session that waits: it goes to the one after it. tmux must find the [installed command](#install-the-command): if it says `returned 127`, write its full address there.
+
+Pelote only changes what tmux shows. It never types, answers or approves. If it is not sure where the next session is, it opens nothing, lists the sessions with the place to look, and gives the line for each pane it is sure of, such as `pelote next %5`. Outside tmux, it opens nothing and gives the line to attach. [What it checks, and what it cannot do](LIMITS.md#going-to-a-session)
+
 ### Which terminal?
 
 `waiting` shows a label like `[pts/3]` or `[ttys001]` for the terminal of the process that reported the wait. Treat it as a hint, and check the request in your tool before answering. [When it can be wrong or missing](LIMITS.md#terminal-labels)

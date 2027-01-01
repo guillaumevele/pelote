@@ -2,6 +2,12 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
+## 1.5.0, not released yet
+
+New:
+
+- In tmux, `pelote next` goes to the next session that waits. When it is not sure which pane that is, it opens nothing and shows the choices. It never types.
+
 ## 1.4.2
 
 Run `pelote connect` again after this update, with the options you chose: two corrections are in the files that your tools start. Until then, the hooks of the version before go on as they were. The lines in your settings stay the same, so Codex should not ask you to review them again.

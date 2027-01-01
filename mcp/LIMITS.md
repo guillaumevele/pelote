@@ -3,7 +3,7 @@
 The [guide](README.md) has what you need every day. This page says what Pelote cannot see, and what it does when something unusual happens.
 
 - [What Pelote cannot see](#what-pelote-cannot-see) and [when a tool stops before an answer](#when-a-tool-stops-before-an-answer)
-- [The page](#the-page), [several settings folders](#several-settings-folders), [terminal labels](#terminal-labels)
+- [The page](#the-page), [several settings folders](#several-settings-folders), [terminal labels](#terminal-labels), [going to a session](#going-to-a-session)
 - [Your lists](#your-lists), [reports](#reports)
 - [What is kept](#what-is-kept), [settings files](#settings-files)
 - [The MCP server](#the-mcp-server), [plan limits](#plan-limits)
@@ -98,7 +98,19 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 ## Terminal labels
 
 - A shared server can serve several sessions. If two sessions in the same project share a terminal or a label is missing, check both sessions.
-- Pelote never opens a tab. It reads these labels on demand, saves none and leaves them out of `--short`, `--json` and MCP.
+- Pelote never opens a tab because of a label. It reads them on demand, saves none and leaves them out of `--short`, `--json` and MCP.
+
+## Going to a session
+
+- `pelote next` works in tmux only. For Terminal, iTerm2, Ghostty, an editor or the app of a tool, it says what it knows of the place, and you go there yourself.
+- It goes to a pane only if the process that reported the wait still runs with the same start time, was started in that pane, and its tool is in front there. A tool that you suspended with Ctrl-Z is not in front.
+- It knows the pane, not the question: answer what you read on the screen. If you already approved an action, the line may still be there ([why](#what-pelote-cannot-see)), and `next` may take you to a session that needs nothing.
+- It sees the tmux server of this terminal only. A tmux inside another one, or started with `-L` or `-S`, is another server.
+- Two windows of Codex or OpenCode may share one server: Pelote then opens nothing when the wait was reported by that server.
+- If two terminals show the same tmux session, tmux chooses which one moves: the one used last.
+- Lists, reports of a script, ended turns and lines under "No news" are never a place to go to.
+- On Linux, a correction of the clock may change the start time that the system gives. Pelote then opens nothing.
+- Tried with tmux 3.4 on Linux, with made-up tools that report through the real hooks. Not yet tried with a real agent inside tmux, nor in a tmux on macOS.
 
 ## Your lists
 
