@@ -54,6 +54,9 @@ test('the weekly workflow tries one latest version at a time, and only reads', (
   assert.deepEqual(workflow.match(/cron: '(.+)'/)[1].split(' ').slice(2), ['*', '*', '1']);
   assert.deepEqual(workflow.match(/permissions:\n(?:\s+\S+: \w+\n)+/g), ['permissions:\n  contents: read\n']);
   assert.doesNotMatch(workflow, /secrets|github\.token|GITHUB_TOKEN/);
+  // A hang must leave time for the last step, which names the tool.
+  const [job, path] = [...workflow.matchAll(/timeout-minutes: (\d+)/g)].map(([, minutes]) => +minutes);
+  assert.ok(path < job);
   for (const newest of Object.keys(versions)) {
     const installed = `${tools({}, 'npm', newest).stdout} ${tools({}, 'vibe', newest).stdout}`.trim().split(/\s+/);
     const latest = { claude: '@anthropic-ai/claude-code@latest', codex: '@openai/codex@latest', vibe: 'mistral-vibe', opencode: 'opencode-ai@latest' };

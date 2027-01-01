@@ -37,7 +37,9 @@ jobs:
       - run: pipx install uv && uv tool install --python 3.12 "$(node .github/e2e/tools.mjs vibe "$TOOL")" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
         working-directory: mcp
+      # Shorter than the job: a path that hangs is then a failure, and the last step still says which tool.
       - run: .github/e2e/newcomer.sh
+        timeout-minutes: 14
       - if: always()
         env:
           RESULT: ${{ job.status }}
