@@ -1,0 +1,44 @@
+# Once a week, the guide is followed again with the latest version of each tool. The newcomer workflow keeps the versions already tried.
+# One tool at a time: the name of the red job is the tool that changed. Four red jobs at once point to something else.
+# A failure is told by GitHub only, as it tells any failed run: to the person who last changed the cron line below, if that person kept these mails on.
+#   https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs
+# GitHub stops this schedule, without a failure, after 60 days without activity in a public repository. Then turn it on again in the Actions tab.
+#   https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
+name: Latest versions
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  latest:
+    name: ${{ matrix.name }}, latest version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tool: claude, name: Claude Code }
+          - { tool: codex, name: Codex }
+          - { tool: vibe, name: Mistral Vibe }
+          - { tool: opencode, name: OpenCode }
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TOOL: ${{ matrix.tool }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --global $(node .github/e2e/tools.mjs npm "$TOOL")
+      - run: pipx install uv && uv tool install --python 3.12 "$(node .github/e2e/tools.mjs vibe "$TOOL")" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts
+        working-directory: mcp
+      - run: .github/e2e/newcomer.sh
+      - if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: node .github/e2e/tools.mjs report "$TOOL" "$RESULT"

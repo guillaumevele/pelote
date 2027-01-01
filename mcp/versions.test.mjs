@@ -44,3 +44,33 @@ test('the diagnostic puts each tool next to the last version tried', t => {
     { id: 'claude', version: '99.0.0', tried: versions.claude.tried, state: 'newer' }, { id: 'codex', version: '0.1.0', tried: versions.codex.tried, state: 'too-old' },
     { id: 'vibe', version: versions.vibe.tried, tried: versions.vibe.tried, state: 'known' }, { id: 'opencode', version: null, tried: versions.opencode.tried, state: 'missing' }]);
 });
+
+const tools = (env, ...args) => spawnSync(process.execPath, [join(import.meta.dirname, '..', '.github', 'e2e', 'tools.mjs'), ...args], { env, encoding: 'utf8' });
+
+test('the weekly workflow tries one latest version at a time, and only reads', () => {
+  const workflow = read('.github/workflows/latest.yml').replace(/^\s*#.*$/gm, '');
+  assert.deepEqual([...workflow.matchAll(/tool: (\w+), name: ([^}]+?) }/g)].map(([, id, name]) => [id, name]), Object.entries(clientNames));
+  assert.deepEqual(workflow.match(/^on:\n(?: .*\n)+/m)[0].match(/^  \w+/gm).map(name => name.trim()), ['schedule', 'workflow_dispatch']);
+  assert.deepEqual(workflow.match(/cron: '(.+)'/)[1].split(' ').slice(2), ['*', '*', '1']);
+  assert.deepEqual(workflow.match(/permissions:\n(?:\s+\S+: \w+\n)+/g), ['permissions:\n  contents: read\n']);
+  assert.doesNotMatch(workflow, /secrets|github\.token|GITHUB_TOKEN/);
+  for (const newest of Object.keys(versions)) {
+    const installed = `${tools({}, 'npm', newest).stdout} ${tools({}, 'vibe', newest).stdout}`.trim().split(/\s+/);
+    const latest = { claude: '@anthropic-ai/claude-code@latest', codex: '@openai/codex@latest', vibe: 'mistral-vibe', opencode: 'opencode-ai@latest' };
+    const tried = { claude: '@anthropic-ai/claude-code@' + versions.claude.tried, codex: '@openai/codex@' + versions.codex.tried, vibe: 'mistral-vibe==' + versions.vibe.tried, opencode: 'opencode-ai@' + versions.opencode.tried };
+    assert.deepEqual(installed.sort(), Object.keys(versions).map(id => (id === newest ? latest : tried)[id]).sort());
+  }
+});
+
+test('a failed weekly run names the tool that changed, with both versions', t => {
+  const w = world(t, { codex: 'codex-cli 9.1.0', vibe: `vibe ${versions.vibe.tried}`, opencode: versions.opencode.tried });
+  const summary = join(w.root, 'summary.md'), env = { ...w.env, GITHUB_STEP_SUMMARY: summary };
+  assert.match(tools(env, 'report', 'codex', 'failure').stdout, new RegExp(`^::error title=Codex::Codex 9\\.1\\.0: .* It passed with ${versions.codex.tried}\\.`, 'm'));
+  assert.match(readFileSync(summary, 'utf8'), /\| Codex \| 9\.1\.0 \|/);
+  // Stopped after its 20 minutes.
+  assert.match(tools(env, 'report', 'codex', 'cancelled').stdout, /^::error title=Codex::/m);
+  assert.match(tools(env, 'report', 'codex', 'success').stdout, /^::notice title=Codex::Codex 9\.1\.0: passes\./m);
+  assert.match(tools(env, 'report', 'vibe', 'failure').stdout, /^::error title=Mistral Vibe::.*look at the machine or the network first/m);
+  const none = world(t, { codex: null });
+  assert.match(tools(none.env, 'report', 'codex', 'failure').stdout, /^::error title=Codex::Codex, not installed/m);
+});
