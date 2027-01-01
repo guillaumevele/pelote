@@ -56,7 +56,23 @@ test('one doubt is enough to open nothing', () => {
   no('two panes give the same terminal', wait(101), (p, t) => { t[1].tty = '/dev/pts/1'; t[1].pid = 50; });
   no('a parent of itself', wait(101), p => { p.get(101).parent = 101; });
   for (const [client, ...words] of [['codex', '/usr/bin/codex', 'app-server'], ['opencode', 'opencode', 'serve', '--port', '4096']])
-    assert.match(no('one server answers several windows', wait(101, { client, name: client }), undefined, words), /server/);
+    no('one server answers several windows', wait(101, { client, name: client }), undefined, words);
+});
+
+test('Codex answers through one server for all its windows: they are named, and never opened without being chosen', () => {
+  // Seen with Codex 0.180: the process that reports has no terminal, and each window is another process.
+  const codex = wait(300, { client: 'codex', name: 'Codex', kind: 'approval' }), p = processes(), words = pid => pid === 300 ? ['codex', 'app-server'] : ['codex'];
+  p.set(300, { parent: 1, started: born, tty: '?', front: false, name: 'codex' });
+  Object.assign(p.get(201), { name: 'codex' });
+  const found = locate(codex, p, panes(), words);
+  assert.deepEqual([found.pane, found.maybe], [undefined, ['%2']]);
+  assert.match(found.where, /%2/);
+  const go = (here, asked) => choose([codex, wait(101)], row => row === codex ? found : { pane: '%1' }, here, asked);
+  assert.equal(go().pane, undefined);
+  assert.equal(go('%7', '%2').pane, '%2', 'the person chose it');
+  assert.equal(go('%2').pane, '%1', 'already in front of it');
+  p.get(201).front = false;
+  assert.equal(locate(codex, p, panes(), words).maybe, undefined);
 });
 
 const pick = (rows, here, asked) => choose(rows, row => ({ 101: { pane: '%1' }, 201: { pane: '%2' } })[row.pid] ?? { where: 'somewhere' }, here, asked);

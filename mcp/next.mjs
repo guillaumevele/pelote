@@ -17,14 +17,19 @@ export const panesOf = text => text.split('\n').flatMap(line => {
   return m ? [{ id: m[1], tty: m[2], pid: +m[3], dead: m[4] === '1' }] : [];
 });
 
-// Such a process answers for windows that are elsewhere.
+// Such a process answers for windows that are elsewhere. Codex starts one for all its windows, and none of them is named in the note.
 const servers = { codex: ['app-server', 'mcp-server'], opencode: ['serve', 'web', 'acp'] };
 
 // The pane of a wait, or only the place to look at. The note names a process: each of these must agree, because its number may belong to another one since.
 export function locate({ pid, started, client, process: name = client }, processes, panes, wordsOf) {
   const owner = processes.get(pid);
   if (!owner || !started || owner.started !== started) return { where: 'terminal not known' };
-  if (servers[client]?.some(word => wordsOf(pid).includes(word))) return { where: `a shared server of ${clientNames[client]}, so look in its windows` };
+  const serves = at => servers[client]?.some(word => wordsOf(at).includes(word));
+  if (serves(pid)) {
+    const fronts = [...processes].filter(([at, { front, name: seen }]) => front && seen.includes(name) && !serves(at)).map(([, { tty }]) => '/dev/' + tty);
+    const maybe = panes.filter(pane => !pane.dead && fronts.includes(pane.tty)).map(pane => pane.id);
+    return maybe.length ? { where: `maybe tmux pane ${maybe.join(' or ')}`, maybe } : { where: 'window not known' };
+  }
   if (!/^(?:pts\/\d+|tty\w+)$/.test(owner.tty)) return { where: 'not in a terminal' };
   const mine = panes.filter(pane => pane.tty === '/dev/' + owner.tty);
   if (!mine.length) return { where: `terminal ${owner.tty}` };
@@ -47,9 +52,10 @@ export function choose(rows, find, here, asked) {
     if (!sessions.has(key)) sessions.set(key, { row, ...find(row) });
   }
   const all = [...sessions.values()];
-  if (asked) return all.some(({ pane }) => pane === asked) ? { pane: asked } : { sessions: all };
-  const last = all.findLastIndex(({ pane }) => here && pane === here);
-  const next = [...all.slice(last + 1), ...all.slice(0, last + 1)].find(({ pane }) => !here || pane !== here);
+  const at = (wanted, { pane, maybe }) => Boolean(wanted) && (pane === wanted || Boolean(maybe?.includes(wanted)));
+  if (asked) return all.some(one => at(asked, one)) ? { pane: asked } : { sessions: all };
+  const last = all.findLastIndex(one => at(here, one));
+  const next = [...all.slice(last + 1), ...all.slice(0, last + 1)].find(one => !at(here, one));
   if (!next) return all.length ? { already: true } : { sessions: all };
   return next.pane ? { pane: next.pane } : { sessions: all };
 }
@@ -78,10 +84,10 @@ export function next(rows, { asked, me, ago }) {
     }
   }
   if (pane) return { said: `Nothing was opened, because this terminal is not inside tmux. The session is in tmux pane ${pane}. To see it here:\n  tmux attach -t '${pane}'` };
-  const found = sessions.filter(({ pane }) => pane);
+  const found = [...new Set(sessions.flatMap(({ pane, maybe }) => pane ?? maybe ?? []))];
   return { said: [
     asked ? `Nothing was opened: no session surely waits in pane ${asked}.` : 'Nothing was opened, because Pelote is not sure where the next session is.',
     ...sessions.map(line),
-    ...found.length ? ['To go to one of them:', ...found.map(({ pane }) => `  ${me} next ${pane}`)] : []
+    ...found.length ? ['To go to one of them:', ...found.map(pane => `  ${me} next ${pane}`)] : []
   ].join('\n') };
 }

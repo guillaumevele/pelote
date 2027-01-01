@@ -6,7 +6,7 @@ After each update, run `pelote connect` again with the options you chose: until 
 
 New:
 
-- In tmux, `pelote next` goes to the next session that waits. When it is not sure which pane that is, it opens nothing and shows the choices. It never types.
+- In tmux, `pelote next` goes to the next session that waits. When it is not sure which pane that is, it opens nothing and shows the choices. It never types. Codex does not say which of its windows asks, so there you choose.
 
 ## 1.4.2
 

@@ -163,7 +163,7 @@ bind-key N run-shell 'pelote next'
 
 With the key, you can press it again from a session that waits: it goes to the one after it. tmux must find the [installed command](#install-the-command): if it says `returned 127`, write its full address there.
 
-Pelote only changes what tmux shows. It never types, answers or approves. If it is not sure where the next session is, it opens nothing, lists the sessions with the place to look, and gives the line for each pane it is sure of, such as `pelote next %5`. Outside tmux, it opens nothing and gives the line to attach. [What it checks, and what it cannot do](LIMITS.md#going-to-a-session)
+Pelote only changes what tmux shows. It never types, answers or approves. If it is not sure where the next session is, it opens nothing, lists the sessions with the place to look, and gives a line for each pane you can choose, such as `pelote next %5`. That is always so for Codex, which does not say which of its windows asks. Outside tmux, it opens nothing and gives the line to attach. [What it checks, and what it cannot do](LIMITS.md#going-to-a-session)
 
 ### Which terminal?
 
