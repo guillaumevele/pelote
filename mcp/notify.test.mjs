@@ -310,6 +310,22 @@ test('a file of the person that has the name of a note of Pelote is never replac
   assert.equal(readFileSync(file, 'utf8'), mine);
 });
 
+// A full disk, or a stop in the middle: two Pelote would both notify for ever.
+test('a note of Pelote that was cut in the middle is replaced', async t => {
+  const { onlyOne } = await import('./notify.mjs');
+  const w = world(t), file = join(w.state, 'notifier.json');
+  assert.equal(w.run('connect', '--yes').status, 0);
+  for (const cut of ['{"pid":8', '{"pid":8,"started":"Fri Jan', '{"pid":8,"started":"Fri Jan 1","lev']) {
+    writeFileSync(file, cut);
+    assert.equal(onlyOne(w.state).other(), undefined);
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).pid, process.pid, cut);
+  }
+  const mine = '{"pid":8,"mine":true}';
+  writeFileSync(file, mine);
+  onlyOne(w.state).other();
+  assert.equal(readFileSync(file, 'utf8'), mine);
+});
+
 test('before "connect", "open" writes nothing at all', async t => {
   const w = world(t);
   await opened(t, w);

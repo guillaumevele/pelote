@@ -58,9 +58,9 @@ function runs(text, sure) {
 }
 // The number of the one that notifies, when it is of before.
 export const earlier = home => { const one = runs(noted(home)); return one?.old ? one.pid : undefined; };
-// Erased only when it is a note of Pelote, or nothing at all: PELOTE_HOME may be a folder that holds other things.
+// Erased only when it is a note of Pelote, even cut in the middle, or nothing at all: PELOTE_HOME may be a folder that holds other things.
 export function dropNote(home) {
-  try { if (/^(\{"pid":\d+,"started":"[^"]*"(,"level":\d+)?\})?$/.test(readFileSync(noteOf(home), 'utf8'))) unlinkSync(noteOf(home)); } catch { /* none, or out of reach */ }
+  try { if (/^(\{"pid":\d+(,"started":"[^"]*"(,"level":\d+)?\}|[^}]*))?$/.test(readFileSync(noteOf(home), 'utf8'))) unlinkSync(noteOf(home)); } catch { /* none, or out of reach */ }
 }
 export function onlyOne(home) {
   const me = { pid: process.pid, started: startOf(process.pid), level };
