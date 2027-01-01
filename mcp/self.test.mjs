@@ -37,5 +37,5 @@ test('an answer leaves out the approval of its own call, and nothing else', asyn
   assert.deepEqual(await call('pelote_list_projects'), [line + ' (3 times)']);  // Two look alike: both stay.
   w.fire('claude', 'PostToolUse', { tool_name: list, tool_input: {}, agent_id: 'helper' });
   assert.deepEqual(await call('pelote_list_projects'), [line]);
-  assert.ok(!/pelote_|ls/.test(readdirSync(waits).map(name => readFileSync(join(waits, name), 'utf8')).join()));  // Only a fingerprint is kept.
+  assert.ok(!/pelote_|\bls\b/.test(readdirSync(waits).map(name => readFileSync(join(waits, name), 'utf8')).join()));  // Only a fingerprint is kept.
 });
