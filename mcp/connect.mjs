@@ -263,6 +263,15 @@ export const toolVersions = () => Object.entries(versions).map(([id, { least, tr
   return { id, version: found ?? null, tried, state: !binary ? 'missing' : !found ? 'unknown' : older(found, least) ? 'too-old' : older(tried, found) ? 'newer' : 'known' };
 });
 
+// Said when a file is not plain JSON: nobody finds an invisible mark without being told.
+export const lookFor = 'Look for a comment, a comma too many, a repeated key, a number of more than 15 digits, an invisible mark at the start (BOM) or a missing end';
+// What the system refused, in words. "verb" is what Pelote tried to do with the file.
+const rights = verb => `this file cannot be ${verb}. Correct its rights, or those of its folder`;
+export const cannot = ({ code, message }, verb) => ({
+  EACCES: rights(verb), EPERM: rights(verb), EROFS: `this file cannot be ${verb}: its disk is read-only`, EISDIR: 'there is a folder in the place of this file',
+  ENOSPC: 'the disk is full', EDQUOT: 'the disk space that you may use is full'
+})[code] ?? (code ? `this file cannot be ${verb} (${code})` : message);
+
 // What connect would do for one client. Writes nothing.
 function plan(id, home, asked) {
   const file = formats[id], showQuestions = asked && !clients[id].silent;
@@ -316,7 +325,7 @@ function plan(id, home, asked) {
     } else step.original = isDeepStrictEqual(data, clean) ? step.before : file.write(clean, text);
     return { ...step, state: 'add', again: !isDeepStrictEqual(data, clean) };
   } catch (error) {
-    return { ...step, state: 'refused', why: error instanceof Edited ? `${byHand}, then run connect again` : id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely. Nothing was changed` };
+    return { ...step, state: 'refused', why: error.code ? cannot(error, 'read') : error instanceof Edited ? `${byHand}, then run connect again` : id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely${file === plainJSON ? `. ${lookFor}` : ''}. Nothing was changed` };
   }
 }
 

@@ -4,7 +4,7 @@ import './needs-node.mjs';
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, forgetUnread, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
+import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
@@ -266,7 +266,7 @@ async function connect(options) {
   if (!options.showQuestions) for (const step of steps.filter(step => step.state === 'already')) erased(step, dropTexts(peloteHome(), step.id, step.folder));
   if (!todo.length && !already) return 1;
   try { installReceiver(); } catch (error) {
-    console.log(`Nothing was connected: Pelote cannot write in ${peloteHome()} (${error.code ?? error.message}).`);
+    console.log(`Nothing was connected: Pelote cannot write in ${peloteHome()} (${error.code === 'ENOSPC' ? 'the disk is full' : error.code ?? error.message}).`);
     return 1;
   }
   for (const step of steps.filter(step => step.state === 'already')) forgetUnread(step);
@@ -274,7 +274,7 @@ async function connect(options) {
   for (const step of todo) {
     try { const gone = apply(step, options); done.push(step.id); console.log(`${step.name}: connected.` + (step.copy ? `\n  Its settings from before the earlier connect: ${step.copy}\n  They may hold a key: delete this copy when you no longer need it.` : '')); erased(step, gone); } catch (error) {
       failed++;
-      console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${['EACCES', 'EPERM', 'EROFS'].includes(error.code) ? 'this file cannot be written' : error.message}.${kept(step)} Run connect again.\n  ${step.file}`);
+      console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${cannot(error, 'written')}.${kept(step)} Run connect again.\n  ${step.file}`);
     }
   }
   if (!done.length && !already) { tidy(); return 1; }
@@ -430,12 +430,12 @@ else if (command === 'open') {
     lost: `file not found, so Pelote forgot it. If it moved, run disconnect again with ${folderVariable[id]} set to its new folder`,
     changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
     linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
-    locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, then run disconnect again',
+    locked: 'nothing was changed, because this file or its folder cannot be written. Correct its rights, or make room on the disk if it is full, then run disconnect again',
     elsewhere: `these settings report to another Pelote folder, so they were left as they are. To disconnect them, run:\n  ${other && inFolder(other, 'disconnect')}`,
     damaged: 'this note of Pelote cannot be read, so it was left there. It may hold your settings from before connect',
     edited: `nothing was changed, because ${whyEdited}, then run disconnect again`,
     failed: `nothing was changed, because this file is not ${id && whatFile(id)}. ` + ({ vibe: 'Take out the entries whose name starts with "pelote-"', opencode: 'Delete it if it is not yours' }[id] ??
-      'Look for a comment, a repeated key, a number of more than 15 digits or a missing end') + ', then run disconnect again'
+      lookFor) + ', then run disconnect again'
   }[state] + `${state === 'elsewhere' ? '' : '.'}\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (['lost', 'replaced'].includes(state) ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
     (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
   const clients = results.filter(({ state }) => ['restored', 'cleaned', 'untouched', 'lost', 'replaced'].includes(state)).map(({ name }) => name);
