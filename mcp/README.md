@@ -232,7 +232,7 @@ Until `--done`, and for an hour at most, the line is under "Needs your answer", 
 - `--waiting` is one line of up to 200 characters. `--project` is a name of your choice, and `--choice` may be repeated. Both are optional.
 - The text is always kept in `~/.pelote/reports`, whatever you chose with `--show-questions`.
 - In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
-- An agent that runs in a sandbox needs the right to write in `~/.pelote`.
+- An agent that runs in a sandbox needs the right to write in `~/.pelote/reports`, and nowhere else in Pelote. Make that folder once with `(umask 077; mkdir -p ~/.pelote/reports)`. Never give it the whole of `~/.pelote`: your hooks run from there, outside the sandbox.
 
 To have an agent do it, add this to its instructions: "Before you wait for me, run `pelote report --waiting` with your question in a few words. When I have answered, run `pelote report --done` with the identifier it printed." Whether it does depends on the agent. [Exit codes, long texts and old reports](LIMITS.md#reports)
 

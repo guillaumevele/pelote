@@ -19,6 +19,7 @@ Corrected:
 - A computer whose clock went back by more than a day lost the answers that still waited for their agent. The time of `--wait` no longer follows that clock either.
 - While `connect` waits for your yes, a settings file that you protect, or a link that you move, is now left alone.
 - When the folder of the waits refuses a new one, Pelote says that a wait may be missing.
+- The guide told you to let an agent in a sandbox write in all of `~/.pelote`. Your hooks run from there, outside the sandbox: [for `pelote report`](mcp/README.md#from-a-script-or-another-agent), give it `~/.pelote/reports` only. If you gave it more, take that back.
 
 ## 1.5.0
 

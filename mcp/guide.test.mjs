@@ -25,6 +25,11 @@ test('every link of the guides leads to a file and a title that exist', () => {
   for (const place of printed) assert.ok(places('mcp/README.md').includes(place), place);
 });
 
+test('no guide gives an agent in a sandbox the whole folder of Pelote, where the hooks are', () => {
+  for (const file of guides.filter(file => file !== 'CHANGELOG.md')) for (const line of read(file).split('\n')) if (/sandbox/.test(line) && /~\/\.pelote`/.test(line)) assert.match(line, /Never give it the whole of `~\/\.pelote`/, `${file}: ${line}`);
+  assert.equal(read('mcp/README.md').match(/Never give it the whole of `~\/\.pelote`/g).length, 2);
+});
+
 test('every command of the guides is one that Pelote knows', () => {
   const help = spawnSync(process.execPath, [join(import.meta.dirname, 'pelote.mjs'), '--help'], { encoding: 'utf8' }).stdout;
   let seen = 0;
