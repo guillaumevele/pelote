@@ -252,6 +252,23 @@ test('a Pelote folder that cannot be read for a moment does not stop "open"', { 
   assert.equal(one.notes.length, 1);
 });
 
+test('with a Pelote folder that cannot be read, "open" starts and never says that it could not', { skip: process.getuid?.() === 0 && 'the administrator reads everything' }, async t => {
+  const w = world(t);
+  assert.equal(w.run('connect', '--yes').status, 0);
+  chmodSync(w.state, 0o000);
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'pelote.mjs'), 'open', '--no-browser', '--no-notify', '--port', '0'], { env: w.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { out += data; });
+  for (let i = 0; i < 100 && !/Notifications are off/.test(out); i++) await rest(50);
+  await rest(1000);
+  const { exitCode } = child;
+  child.kill('SIGKILL');
+  chmodSync(w.state, 0o700);  // Now: the folder of this test could not be removed otherwise.
+  assert.match(out, /Pelote is open/);
+  assert.doesNotMatch(out, /could not|EACCES/);
+  assert.equal(exitCode, null);
+});
+
 test('a file of the person that has the name of a note of Pelote is never replaced nor erased', async t => {
   const w = world(t);
   assert.equal(w.run('connect', '--yes').status, 0);

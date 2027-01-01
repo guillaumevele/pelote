@@ -372,7 +372,8 @@ else if (command === 'open') {
   try {
     const { open } = await import('./open.mjs');
     await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere), update: () => renew(brief || anywhere) });
-    for (const line of updated()) console.log(line);
+    // A Pelote folder that cannot be read is said by the page, which is open by now.
+    try { for (const line of updated()) console.log(line); } catch { /* said there */ }
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? `The port ${openPort} is already in use. Leave out --port to let Pelote choose.`
       : error.code === 'ENOENT' ? `Part of Pelote is missing, so the app cannot open: ${error.path}` : `Pelote could not open: ${error.message}`);
