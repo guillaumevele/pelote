@@ -110,7 +110,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 - If two terminals show the same tmux session, tmux chooses which one moves: the one used last.
 - Lists, reports of a script, choices of [`pelote ask`](#choices), ended turns and lines under "No news" are never a place to go to. You make a choice on the page of `pelote open`.
 - On Linux, a correction of the clock may change the start time that the system gives. Pelote then opens nothing.
-- Tried with tmux 3.4 on Linux, with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.10 and OpenCode 1.19.6. Not yet tried in a tmux on macOS.
+- Tried with tmux 3.4 on Linux, with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.10 and OpenCode 1.19.6. Tried with tmux 3.8b on macOS 27, with Claude Code 2.1.358, Codex 0.180.0 and Mistral Vibe 3.2.9. Not yet tried there with OpenCode.
 
 ## Your lists
 

@@ -1,8 +1,8 @@
 // pelote next: to the session that waits, and only when it is surely the right one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { program } from './programs.mjs';
 import { world } from './world.fixture.mjs';
@@ -194,7 +194,8 @@ test('in a real tmux, next goes to the pane that waits and types nothing', { ski
   let stop = () => {};
   t.after(() => stop());
   const w = world(t, { codex: null }), socket = join(w.root, 's');
-  const env = { ...w.env, TERM: 'xterm-256color', LC_ALL: 'C.UTF-8', SHELL: '/bin/sh', TMUX_TMPDIR: w.root };
+  // Homebrew puts tmux outside the few folders of the made-up world.
+  const env = { ...w.env, PATH: w.env.PATH + delimiter + dirname(tmux), TERM: 'xterm-256color', LC_ALL: 'C.UTF-8', SHELL: '/bin/sh', TMUX_TMPDIR: w.root };
   const on = name => (...args) => spawnSync(tmux, ['-f', '/dev/null', '-S', name, ...args], { env, encoding: 'utf8', cwd: w.root });
   const inner = on(socket), outer = on(join(w.root, 'o')), say = (...args) => inner(...args).stdout.trim();
   stop = () => { inner('kill-server'); outer('kill-server'); };
@@ -202,14 +203,16 @@ test('in a real tmux, next goes to the pane that waits and types nothing', { ski
   const { command } = JSON.parse(readFileSync(w.file('claude'), 'utf8')).hooks.PermissionRequest[0].hooks[0];
   // Names that tmux, a shell or a terminal would obey if they ever reached them.
   const trap = join(w.root, 'trapped'), names = ['first', `#(touch ${trap.split('/').at(-1)})`, `$(touch trapped); kill-server`];
-  const client = join(w.root, 'bin/claude'), typed = join(w.root, 'typed');
+  // A shell under the name of the client: for a script, macOS gives the name of its shell, and Linux the name of the script.
+  const client = join(w.root, 'inside/claude'), script = join(w.root, 'client'), typed = join(w.root, 'typed');
+  mkdirSync(join(w.root, 'inside')); symlinkSync('/bin/sh', client);
   writeFileSync(join(w.root, 'hook'), command);
-  writeFileSync(client, `#!/bin/sh\n/bin/sh "$1/../hook" < "$2"\n[ -z "$3" ] || sleep 60\nwhile IFS= read -r line; do printf '%s\\n' "$line" >> "$1/../typed"; done\n`);
+  writeFileSync(script, `/bin/sh "$1/../hook" < "$2"\n[ -z "$3" ] || sleep 60\nwhile IFS= read -r line; do printf '%s\\n' "$line" >> "$1/../typed"; done\n`);
   const start = (name, i) => {
     const folder = join(w.root, name), input = join(w.root, `input${i}`);
     mkdirSync(join(folder, '.git'), { recursive: true });
     writeFileSync(input, JSON.stringify({ session_id: 's' + i, cwd: folder, hook_event_name: 'PermissionRequest', tool_name: 'AskUserQuestion', tool_use_id: 'q' + i, tool_input: { questions: [{ question: 'Blue?' }] } }));
-    return [client, join(w.root, 'bin'), input];
+    return [client, script, join(w.root, 'bin'), input];
   };
   const until = async (what, ok) => { for (let i = 0; i < 60; i++) { if (ok()) return; await new Promise(done => setTimeout(done, 50)); } assert.fail(`${what}\n${w.run('waiting').stdout}\n${say('list-panes', '-a')}`); };
   const count = n => () => w.run('waiting', '--short').stdout.startsWith(n > 1 ? `${n} answers` : '1 answer');
@@ -241,7 +244,7 @@ test('in a real tmux, next goes to the pane that waits and types nothing', { ski
   inner('kill-pane', '-t', pane[0]);
   next(); assert.equal(seen(), pane[1], 'nowhere else to go');
   // A third one, whose client is no longer in front of its pane.
-  pane.push(say('new-window', '-d', '-t', 'work', '-P', '-F', '#{pane_id}', '/bin/sh', '-mc', '"$0" "$@" & exec sleep 60', ...start(names[2], 2), 'away'));
+  pane.push(say('new-window', '-d', '-t', 'work', '-P', '-F', '#{pane_id}', '/bin/sh', '-c', 'set -m; "$0" "$@" & exec sleep 60', ...start(names[2], 2), 'away'));
   await until('the third wait', count(2));
   const said = next();
   assert.match(said, /^Nothing was opened/);
