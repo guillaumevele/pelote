@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
 import { onlyOne, systemNotifier, wording } from './notify.mjs';
-import { outside, program } from './programs.mjs';
+import { homeFirst, outside, program } from './programs.mjs';
 import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
 
 const usualPort = 4763;  // The same address each time, so that the browser keeps the theme and the language.
@@ -134,7 +134,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     tools: Object.keys(folders).map(id => ({ id, name: clientNames[id], found: Boolean(read.found[id]), ...read.barred[id] && { barred: true }, sessions: read.sessions.filter(session => session.tool === id).length,
       folders: folders[id].map(folder => shortPath(join(folder, id === 'claude' ? 'projects' : 'sessions'), home)) })),
     hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken'), ...hooks.update && { update: hooks.update } },
-    command: `${heard.other}${command} connect`, run: command, ...notify && { notify }, projects: rows
+    command: homeFirst(`${heard.other}${command} connect`), run: command, ...notify && { notify }, projects: rows
   };
 }
 

@@ -10,10 +10,10 @@
 **An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote shows on one page which of your agents wait for you: Claude Code, Codex, Mistral Vibe and OpenCode. In Claude Code and Codex, it also notices a question left in plain chat, and tells it from a turn that only ended.
 
 ```sh
-npx --allow-git=all "github:guillaumevele/pelote#v1.4.1" open
+cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.1" open
 ```
 
-This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
+This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. The line starts with `cd`, to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command). You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
 
 - **You answer in the tool that asked.** Pelote never answers for you.
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)

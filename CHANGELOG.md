@@ -6,6 +6,8 @@ After each update, run `pelote connect` again with the options you chose: until 
 
 The hooks are the same as in 1.4.0: if you come from that version, there is nothing to connect again.
 
+**Security: do not start Pelote with `npx` inside a project that you do not trust.** `npx` obeys the folder it starts in. With a `.npmrc` or a `node_modules/.bin` made for it, such a project could make the `npx` line of 1.4.0 and earlier run one of its own programs, before Pelote or in its place. This is how `npx` works, so Pelote cannot prevent it once the line has started. What changed is the line: in the guides and in what Pelote prints, it now begins with `cd &&`, which leaves the project first. If you saved an older line, add it. The installed `pelote` command does not have this problem.
+
 Corrected:
 
 - `connect` leaves a damaged `hooks.toml` of Mistral Vibe as it is, and gives the line to correct. 1.4.0 could add its lines to it, and Vibe would then run none of them.

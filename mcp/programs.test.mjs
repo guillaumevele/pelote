@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { homeFirst } from './programs.mjs';
 import { world } from './world.fixture.mjs';
 
 const cli = join(import.meta.dirname, 'pelote.mjs');
@@ -99,4 +100,11 @@ test('the browser, the notification, gh and the plan limits follow the same rule
     assert.ok(existsSync(join(w.root, 'opened')));
   }
   assert.deepEqual(w.caught(), []);
+});
+
+test('in a line to copy, "cd" comes before every variable, once, and no address changes', () => {
+  assert.equal(homeFirst("A='x' cd && npx p connect"), "cd && A='x' npx p connect");
+  assert.equal(homeFirst("B='y' " + homeFirst("A='x' cd && npx p")), "cd && B='y' A='x' npx p");
+  assert.equal(homeFirst("A='/it'\\''s cd && here' cd && npx p"), "cd && A='/it'\\''s cd && here' npx p");
+  for (const line of ['pelote connect', "A='/cd && here' node 'p.mjs'"]) assert.equal(homeFirst(line), line);
 });

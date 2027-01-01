@@ -64,5 +64,5 @@ test('fetched by npx, Pelote never sends anyone to the copy that npm may clear',
   const run = (...args) => spawnSync(process.execPath, [join(copy, 'mcp', 'pelote.mjs'), ...args], { cwd: w.project, env: w.env, encoding: 'utf8' }).stdout;
   const all = run('waiting') + run('connect', '--yes', '--claude') + run('waiting');
   assert.doesNotMatch(all, /_npx/);
-  assert.match(all, /\n {2}npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+" open\n/);
+  assert.match(all, /\n {2}cd && npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+" open\n/);
 });

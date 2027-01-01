@@ -2,10 +2,11 @@
 // pelote open | notify | connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, delimiter, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
+import { homeFirst } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
@@ -16,8 +17,10 @@ const linked = basename(process.argv[1]) === 'pelote' && basename(dirname(proces
 // Another terminal may find a different npm installation on PATH.
 // npm may clear the copy that npx fetched, and npm 12 refuses packages from Git without this option. Older versions ignore it.
 // Without the tag, the line would run the newest code, and not the one that the person looked at.
+// And npx obeys the folder it starts in: the .npmrc or the node_modules/.bin of a project from a stranger could make it run
+// another program. So the line goes to the home folder first.
 const version = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; } catch { /* only this folder was copied */ } })();
-const fetched = import.meta.filename.includes('/_npx/') && `npx --allow-git=all "github:guillaumevele/pelote${version ? '#v' + version : ''}"`;
+const fetched = import.meta.filename.includes('/_npx/') && `cd && npx --allow-git=all "github:guillaumevele/pelote${version ? '#v' + version : ''}"`;
 const anywhere = fetched || `${linked ? quote(process.execPath) : 'node'} ${quote(import.meta.filename)}`;
 // The short name, only while the first "pelote" that this terminal would run is this very copy.
 function named() {
@@ -32,12 +35,12 @@ const me = linked && ['--help', '-h', 'help'].includes(process.argv[2]) ? 'pelot
   !linked && dirname(import.meta.filename) === process.cwd() ? 'node pelote.mjs' : anywhere;
 const guide = 'https://github.com/guillaumevele/pelote/tree/main/mcp';
 
-const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}`;
+const inFolder = (home, command) => homeFirst(`PELOTE_HOME=${quote(home)} ${me} ${command}`);
 
 // Connects one settings folder again, from any terminal and with the same choice about texts.
 // A list that cannot be read is repaired by its owner, or taken out.
-const again = ({ id, asked, texts, list }, name = me) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') + (list !== undefined ? `${name} remove ${quote(list)}` :
-  (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${name} connect --${id}${texts === true ? ' --show-questions' : ''}`);
+const again = ({ id, asked, texts, list }, name = me) => homeFirst((process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') + (list !== undefined ? `${name} remove ${quote(list)}` :
+  (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${name} connect --${id}${texts === true ? ' --show-questions' : ''}`));
 
 // Nothing is unheard, so this is no doubt: but what the update corrected is not at work yet. Version 1.2.0 did not note "asked".
 const renew = name => { const row = fromAnotherVersion(); return row && again({ ...row, asked: row.asked ?? row.file }, name); };
@@ -213,7 +216,7 @@ async function connect(options) {
   const steps = planAll(options);
   // Keep the original folder (including a symlink), even in a shell with a different default.
   const path = askedHome(), target = peloteHome();
-  const command = `PELOTE_HOME=${quote(path)} PELOTE_EXPECT_HOME=${quote(target)} ${anywhere}`;
+  const command = homeFirst(`PELOTE_HOME=${quote(path)} PELOTE_EXPECT_HOME=${quote(target)} ${anywhere}`);
   // A folder chosen for this terminal only would be lost with the short name.
   const short = brief && !process.env.PELOTE_HOME;
   const kept = step => stillThere(step) ? ' The hooks from an earlier connect are still there.' : '';
@@ -368,10 +371,10 @@ else if (wrong() !== undefined) {
 } else if (command === 'demo') console.log(demo());
 else if (command === 'open') {
   // The line that the page offers to copy keeps the folders of this terminal.
-  const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(process.env[name])} `).join('');
+  const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(resolve(process.env[name]))} `).join('');
   try {
     const { open } = await import('./open.mjs');
-    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere), update: () => renew(brief || anywhere) });
+    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: homeFirst(kept + (brief || anywhere)), update: () => renew(brief || anywhere) });
     // A Pelote folder that cannot be read is said by the page, which is open by now.
     try { for (const line of updated()) console.log(line); } catch { /* said there */ }
   } catch (error) {

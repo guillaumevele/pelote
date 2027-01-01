@@ -32,6 +32,8 @@ test('a command or an option that does not exist is named before the help', t =>
 test('every address to install names the version of this code', () => {
   const tag = `"github:guillaumevele/pelote#v${version}"`;
   for (const [name, text] of guides) for (const [found] of text.matchAll(/"?github:guillaumevele\/pelote[^\s`]*/g)) assert.equal(found, tag, name);
+  // npx obeys the folder it starts in, and that folder may come from a stranger.
+  for (const [name, text] of guides) for (const [found] of text.matchAll(/.{0,6}npx --?[^\n]*/g)) assert.match(found, /cd && npx /, `${name}: ${found}`);
   assert.ok(guides[0][1].includes(tag) && guides[1][1].includes(tag));
   assert.ok(guides[1][1].includes(`--branch v${version} `));
   assert.match(readFileSync(join(import.meta.dirname, '../CHANGELOG.md'), 'utf8'), new RegExp(`^## ${version}$`, 'm'));
