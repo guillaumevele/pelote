@@ -12794,14 +12794,14 @@ html.film-ouvert{overflow:hidden}
 <script>
 ;(()=>{
  const banc=document.getElementById('banc');if(!banc)return;
- const T={en:['A demo with made-up projects. This phone app is private. The free tool runs in your terminal:','Close this note'],
-  fr:['Une démo, avec des projets inventés. Cette app de téléphone est privée. L’outil gratuit tourne dans ton terminal :','Fermer cette note'],
-  es:['Una demo con proyectos inventados. Esta app de móvil es privada. La herramienta gratuita funciona en tu terminal:','Cerrar esta nota'],
-  it:['Una demo con progetti inventati. Questa app per telefono è privata. Lo strumento gratuito funziona nel terminale:','Chiudi questa nota'],
-  ja:['架空のプロジェクトによるデモです。このスマートフォン用アプリは非公開です。無料のツールはターミナルで動きます：','このメモを閉じる'],
-  ko:['가상의 프로젝트로 만든 데모입니다. 이 휴대폰 앱은 비공개입니다. 무료 도구는 터미널에서 실행됩니다:','이 안내 닫기'],
-  zh:['这是使用虚构项目的演示。这款手机应用未公开。免费工具在终端中运行：','关闭提示'],
-  'zh-Hant':['這是使用虛構專案的展示。這款手機應用程式未公開。免費工具在終端機中執行：','關閉提示']};
+ const T={en:['A demo with made-up projects. This phone app is private. The free tool opens this interface on your computer:','Close this note'],
+  fr:['Une démo, avec des projets inventés. Cette app de téléphone est privée. L’outil gratuit ouvre cette interface sur ton ordinateur :','Fermer cette note'],
+  es:['Una demo con proyectos inventados. Esta app de móvil es privada. La herramienta gratuita abre esta interfaz en tu ordenador:','Cerrar esta nota'],
+  it:['Una demo con progetti inventati. Questa app per telefono è privata. Lo strumento gratuito apre questa interfaccia sul tuo computer:','Chiudi questa nota'],
+  ja:['架空のプロジェクトによるデモです。このスマートフォン用アプリは非公開です。無料のツールは、この画面をあなたのコンピュータで開きます：','このメモを閉じる'],
+  ko:['가상의 프로젝트로 만든 데모입니다. 이 휴대폰 앱은 비공개입니다. 무료 도구는 이 화면을 내 컴퓨터에서 엽니다:','이 안내 닫기'],
+  zh:['这是使用虚构项目的演示。这款手机应用未公开。免费工具会在你的电脑上打开这个界面：','关闭提示'],
+  'zh-Hant':['這是使用虛構專案的展示。這款手機應用程式未公開。免費工具會在你的電腦上開啟這個介面：','關閉提示']};
  const p=document.createElement('p');p.id='dit-demo';p.setAttribute('translate','no');
  p.innerHTML='<span></span><a href="https://github.com/guillaumevele/pelote" rel="noopener">GitHub</a><button type="button"><svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor"><path d="M1 1h2v2H1zM3 3h2v2H3zM5 5h2v2H5zM7 3h2v2H7zM9 1h2v2H9zM3 7h2v2H3zM1 9h2v2H1zM7 7h2v2H7zM9 9h2v2H9z"/></svg></button>';
  const b=p.querySelector('button');b.addEventListener('click',()=>p.remove());

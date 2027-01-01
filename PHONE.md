@@ -4,7 +4,7 @@
 
 What you can use today:
 
-- **[The public tool](README.md#connect-your-own-agents)**, which shows your own agents on your computer, in your browser or in a terminal: `npx --allow-git=all github:guillaumevele/pelote open`
+- **[The public tool](README.md#connect-your-own-agents)**, which shows your own agents on your computer, in your browser or in a terminal: `npx --allow-git=all "github:guillaumevele/pelote#v1.4.0" open`
 - **[The demo](https://guillaumevele.github.io/pelote/)** of the phone app, in any browser. Its projects are made up. It cannot read your sessions or send answers to your agents.
 
 <p align="center"><img src="assets/hero.png" alt="Pelote on a phone: teams at work, projects, today's thread and media" width="100%"></p>
@@ -47,6 +47,6 @@ You can take these six ideas without taking the code.
 
 Answer a question, compare the two covers, hand off a note. The page sends nothing. It comes in eight languages and follows the one your browser uses. The [60 animated pixel icons](https://guillaumevele.github.io/pelote/Icones.html) have their own page, where you can step through each one frame by frame. To keep a copy, clone the repository and open `docs/index.html`.
 
-This repository holds the demo, the icons and the film in `docs`, and the public tool in `mcp`. It does not hold the private app, which reads my live sessions, nor any real project, message or account.
+This repository holds the demo, the icons and the film in `docs`, and the public tool in `mcp`. It does not hold the private app, nor any real project, message or account.
 
 [License and credits](README.md#license)

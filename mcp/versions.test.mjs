@@ -19,7 +19,7 @@ test('the guides and the newcomer workflow give the same versions', () => {
     assert.ok(!older(tried, least), id);
     assert.ok(front.includes(`| ${label[id]} ${least} or later |`), `README.md, ${id}`);
     assert.ok(guide.includes(`| ${label[id]} | ${least} | ${tried} |`), `mcp/README.md, ${id}`);
-    assert.ok(guide.match(/^- Real sessions have been tried .*$/m)[0].includes(`${label[id]} ${tried}`), `the sessions tried, ${id}`);
+    assert.ok(read('mcp/LIMITS.md').match(/^- Real sessions have been tried .*$/m)[0].includes(`${label[id]} ${tried}`), `the sessions tried, ${id}`);
     assert.ok(workflow.match(/run: .*install.*/g).join(' ').split(/\s+/).includes(packages[id] + tried), `newcomer.yml, ${id}`);
   }
 });

@@ -12,6 +12,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 **In any tool**
 
+- A tool can change what it reports. When an event loses something that Pelote needs, such as its session or its folder, `waiting` says so. If a tool renames an event, or stops sending it, Pelote hears nothing and cannot know.
 - Hooks turned off in the settings of one project, or by your organization, are not noticed.
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends. `waiting` says so once, under the list, and the MCP server on each line.
 - A tool you did not open is silent too. Cloud sessions do not run the hooks of your computer.
@@ -21,7 +22,8 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 **A question in plain chat**
 
-- When Claude Code or Codex ends a turn, Pelote looks for a question mark in the last paragraph, or just before a final list of choices, outside code and links. With one, the project appears under **Asked you in chat**. Without one, it appears in the `Finished` line, which never rings and is not counted.
+- When Claude Code or Codex ends a turn, Pelote looks for a question mark in the last paragraph, or just before a final list of choices, outside code and links. With one, the project appears under **Asked you in chat**. Without one, it appears in the `Turn ended` line, which never rings and is not counted.
+- A question is missed when another paragraph follows it, such as "I will wait for your answer."
 - A request without a question mark is missed, and a rhetorical question, or one that the agent answered itself, is listed. The page says so on the line.
 - The message itself is not kept, unless you chose `--show-questions`: then the sentence that ends with that question mark is, up to 200 characters. Pelote guesses where a sentence starts, so a few words before it may be kept too.
 - Vibe and OpenCode do not report this.
@@ -85,6 +87,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 - Run `connect` once for each, with the variable of the tool set. Each has its own time in `Last heard`, and folders without a signal are marked separately.
 - To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Set the variables of the tools too, or Pelote will keep saying that your usual settings report elsewhere.
+- Two computers that share one settings file, through synchronized dotfiles for example, cannot both be connected: the last `connect` wins, and `waiting` on the other one says that the settings moved. Keep that file apart on one of them.
 - Two Pelote folders cannot share one settings folder: `connect` refuses the second. `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one.
 - If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each.
 
@@ -116,13 +119,14 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 - It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of any tool removes it. `disconnect` removes it at once.
 - The note of an ended turn also holds the identifier of its session as the tool gives it, until the next event of that session or for about a day.
 - Each run of `connect` sets the choice about question text for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once.
+- While `pelote open` runs with connected tools, `notifier.json` holds its process number and start time, so that only one Pelote notifies. It goes when `open` stops.
 - Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
 ## Settings files
 
 **What `connect` refuses, and what it rewrites**
 
-- In the settings of Claude Code and Codex, Pelote refuses comments, repeated keys, incomplete JSON, numbers with more than 15 digits and exponents that would overflow or risk losing precision. Otherwise it rewrites the file, which can change its spacing.
+- In the settings of Claude Code and Codex, Pelote refuses comments, repeated keys, incomplete JSON, an invisible mark at the start of the file (BOM), numbers with more than 15 digits and exponents that would overflow or risk losing precision. It also leaves a file that you made read-only. Otherwise it rewrites the file, which can change its spacing.
 - In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. A list written as `hooks = [...]` is refused, and so is an entry of Pelote whose `command` line was changed by hand, or to which a line was added: Pelote then changes nothing and says which entries to take out. Do not edit the entries of Pelote: a new value on one of its own lines may be put back without a word.
 - `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours.
 - If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
@@ -144,7 +148,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 - **When the examples come back.** Without options, the server reads `demo.json` only until you connect a tool, send a report or add a list. After that, a list with nothing to show stays empty. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder.
 - **Its own request.** If your agent had to ask you before calling Pelote, the answer leaves that request out: you have just approved it. If another session of the same process is asking for the same call at that moment, its request may be left out instead. `waiting` still lists it until the call ends. Pelote recognizes it by its tool, its arguments and the client that started the server. If two of them look alike, or if `ps` does not work, both stay.
-- **Is it declared?** [diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI, because it reads their settings with a tool of macOS. Ask them directly: `claude mcp list` or `gemini mcp list`. It only looks for the name `pelote`, not `pelote-issues`.
+- **Is it declared?** [diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and runs each tool with `--version` to put it next to the last version tried. It prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI, because it reads their settings with a tool of macOS. Ask them directly: `claude mcp list` or `gemini mcp list`. It only looks for the name `pelote`, not `pelote-issues`.
 
 ## Plan limits
 

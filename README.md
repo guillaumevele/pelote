@@ -7,19 +7,19 @@
 </picture>
 </h1>
 
-**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote puts your Claude Code and Codex projects on one page and shows which ones wait for you. Once connected, Mistral Vibe and OpenCode appear there too when they wait.
+**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote shows on one page which of your agents wait for you: Claude Code, Codex, Mistral Vibe and OpenCode. In Claude Code and Codex, it also notices a question left in plain chat, and tells it from a turn that only ended.
 
 ```sh
-npx --allow-git=all github:guillaumevele/pelote open
+npx --allow-git=all "github:guillaumevele/pelote#v1.4.0" open
 ```
 
-This shows your projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
+This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
 
 - **You answer in the tool that asked.** Pelote never answers for you.
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
 - **An empty list is not proof that nothing waits.** It means that nothing was reported. [What it cannot see](#what-it-can-and-cannot-see)
 
-**You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts five seconds, even with the page closed. It names the project and the tool, never the question. Codex approvals send none, because Codex can review them itself. Once the command is [installed](#connect-your-own-agents), `pelote notify` shows one right away. [Notifications, and their limits](mcp/README.md#notifications)
+**You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts, even with the page closed. It names the project and the tool, never the question. Once the command is [installed](#connect-your-own-agents), `pelote notify` shows one right away. [When they come, and their limits](mcp/README.md#notifications)
 
 ## The page it opens
 
@@ -57,10 +57,10 @@ The line goes away once the tool reports that the wait is over.
 
 <a name="try-it"></a>
 
-**1. Install the `pelote` command.** The same line updates it later: then run step 2 again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
+**1. Install the `pelote` command.** To update it later, come back here: this line always names the latest version. Then run step 2 again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
 ```sh
-npm install -g --allow-git=all github:guillaumevele/pelote
+npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.0"
 ```
 
 **2. Connect.** This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--show-questions` to read each question in Pelote too: its text is then [kept on your disk](#what-stays-on-your-computer) until you answer. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.
@@ -69,7 +69,7 @@ npm install -g --allow-git=all github:guillaumevele/pelote
 pelote connect
 ```
 
-**3. Leave it running.** You can close the page: notifications still come.
+**3. Keep this terminal open.** You can close the page: notifications still come, until this command stops. [Run it without a terminal](mcp/README.md#without-a-terminal)
 
 ```sh
 pelote open
@@ -104,7 +104,7 @@ pelote disconnect && npm uninstall -g pelote
 - **Chat** is a question left in a plain message. That is a guess, from a question mark in the last paragraph or just before a final list of choices: it misses a request without one, and lists a question that the agent answered itself.
 - Cloud sessions are not seen.
 
-[Every known limit, by tool](mcp/LIMITS.md#what-pelote-cannot-see). If you only use Claude Code and run your sessions in the background, its own `claude agents` view may be enough.
+[Every known limit, by tool](mcp/LIMITS.md#what-pelote-cannot-see). If you only use Claude Code, its own notifications, or its `claude agents` view for background sessions, may be enough.
 
 ## What stays on your computer
 
@@ -123,7 +123,7 @@ pelote disconnect && npm uninstall -g pelote
 
 ## The same list in a terminal
 
-Add `--bell` for a [sound](mcp/README.md#from-any-folder) when a new wait lasts five seconds.
+Add `--bell` for a [sound](mcp/README.md#from-any-folder) when a new wait lasts.
 
 ```sh
 pelote waiting --watch
@@ -134,7 +134,7 @@ pelote waiting --watch
 <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/waiting-phone-dark.png">
 <source media="(max-width: 600px)" srcset="assets/readme/waiting-phone-light.png">
 <source media="(prefers-color-scheme: dark)" srcset="assets/readme/waiting-dark.png">
-<img src="assets/readme/waiting-light.png" width="100%" alt="What pelote waiting prints. Needs your answer: website, Answer in Claude Code: Blue or green?, 14 min ago. Asked you in chat: choir-app, Reply in Codex: Update the tests too?, 6 min ago. Needs an approval: podcast, Approve or refuse an action in OpenCode, 2 min ago. Finished: shop, 3 min ago.">
+<img src="assets/readme/waiting-light.png" width="100%" alt="What pelote waiting prints. Needs your answer: website, Answer in Claude Code: Blue or green?, 14 min ago. Asked you in chat: choir-app, Reply in Codex: Update the tests too?, 6 min ago. Needs an approval: podcast, Approve or refuse an action in OpenCode, 2 min ago. Turn ended: shop, 3 min ago.">
 </picture>
 </p>
 
@@ -146,6 +146,8 @@ pelote waiting --watch
 - [Add GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) that wait for a decision to the same list.
 - [Let an agent read the list](mcp/README.md#add-it-to-a-client) through the optional MCP server. The client may pass what it reads to its model.
 - [See Pelote on a phone](PHONE.md): a film, and a [demo in your browser](https://guillaumevele.github.io/pelote/). That app is private, and does more than what you install here.
+
+[What changed in each version](CHANGELOG.md)
 
 ## License
 

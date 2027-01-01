@@ -9,22 +9,22 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 
 ## Install the command
 
-You need macOS or Linux, Git, and Node.js 20.19 or later. The same line updates it later. npm 12 refuses packages from GitHub without the option.
+You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub without the option.
 
 ```sh
-npm install -g --allow-git=all github:guillaumevele/pelote
+npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.0"
 ```
 
-After an update, run `pelote connect` again, with `--show-questions` if you use it.
+The line names one version, in quotes: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. Until then the hooks stay those of the version before, and Pelote says so. [What changed](../CHANGELOG.md)
 
-Without installing, `npx --allow-git=all github:guillaumevele/pelote` stands for `pelote` in every command. It takes a few seconds more each time.
+Without installing, `npx --allow-git=all "github:guillaumevele/pelote#v1.4.0"` stands for `pelote` in every command. It takes a few seconds more each time.
 
 ### From a copy of the code
 
 If your system refuses a global install, keep a copy instead. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install. `connect` prints the full line that works from any folder: keep the copy in place.
 
 ```sh
-git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
+git clone --depth 1 --branch v1.4.0 https://github.com/guillaumevele/pelote.git &&
   cd pelote/mcp &&
   node pelote.mjs connect
 ```
@@ -46,18 +46,37 @@ It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` 
 
 ### Notifications
 
-While `pelote open` runs, your computer shows a notification when a new wait is still there after about five seconds. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools), or a script that uses [`pelote report`](#from-a-script-or-another-agent). To check that yours can be seen:
+While `pelote open` runs, your computer shows a notification when a new wait lasts. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools), or a script that uses [`pelote report`](#from-a-script-or-another-agent). To check that yours can be seen:
 
 ```sh
 pelote notify
 ```
 
-- **What it says.** The project, the tool and the kind of wait, or only how many when several arrive together. Never the text of a question, even with `--show-questions`. The name of the project may then be seen on your lock screen, as your system decides.
-- **What sends none.** Waits that were there before `open`, your lists, a turn that only ended, and the approvals of Codex, because its own reviewer may handle them. Those of Codex are still on the page.
-- **A notification may be late news.** Only OpenCode says at once that you approved. In Claude Code and Mistral Vibe, a command that you approved and that runs for more than five seconds sends one too. A question in chat is a guess.
+| The wait | The notification comes |
+| --- | --- |
+| A question, a form or a plan, a `pelote report`, or an approval in OpenCode | After about five seconds |
+| An approval in Claude Code | Once Claude Code says that its prompt is still on the screen, after about ten seconds. None for a command that you already approved. |
+| An approval in Codex or Mistral Vibe | After thirty seconds, once. They do not say when you answered, so it only says that they asked. None if your Codex settings give approvals to its own reviewer. |
+
+- **What it says.** The project, the tool and the kind of wait, or only how many when several arrive together. Never the text of a question, even with `--show-questions`. The name of the project may then be seen on your lock screen, as your system decides. A question in chat is a guess, and the words say so.
+- **What sends none.** Waits that were there before `open`, your lists, and a turn that only ended.
 - **On macOS** it uses `osascript`, so it comes under the name Script Editor. Nothing shows? Look for that name in System Settings, Notifications, and check your Focus. macOS does not tell Pelote whether it was shown.
 - **On Linux** it uses `notify-send`, from the package `libnotify-bin` on Debian and Ubuntu. Without it, `open` says so when it starts.
-- It does not open the agent when you click it, and it does not go to your phone. If you run `open` twice, each one sends its own.
+- It does not open the agent when you click it, and it does not go to your phone. If you run `open` twice, only one sends them, and the other one says so.
+
+### Without a terminal
+
+Notifications stop when `pelote open` stops. This line starts it in the background. It goes on when you close the terminal, until you log out or restart:
+
+```sh
+(umask 077; nohup pelote open > ~/.pelote-open.log 2>&1 &)
+```
+
+The file holds the address of the page. To stop it:
+
+```sh
+pkill -f "pelote open$"
+```
 
 ## Connect your tools
 
@@ -114,7 +133,7 @@ The line that starts with "Connected" names the tools and folders: Pelote knows 
 | --- | --- |
 | `pelote waiting` | Prints the list once |
 | `pelote waiting --watch` | Keeps it open |
-| `pelote waiting --watch --bell` | Rings the bell of your terminal for a new wait that is still there after five seconds, once if several arrive together, and shows the count in its title. Waits that were already there, your lists and approvals of Codex stay silent: its own reviewer may handle them. What you hear or see depends on the settings of the terminal. |
+| `pelote waiting --watch --bell` | Rings the bell of your terminal for a new wait that lasts, at the same moments as a [notification](#notifications), once if several arrive together, and shows the count in its title. Waits that were already there and your lists stay silent. What you hear or see depends on the settings of the terminal. |
 | `pelote waiting --short` | One line, for [tmux, the macOS menu bar or Waybar](extras/README.md), or the script of your [Claude Code status line](https://code.claude.com/docs/en/statusline) |
 | `pelote waiting --json` | The snapshot, for a script. What Pelote cannot hear goes to standard error. |
 
@@ -212,7 +231,7 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends.
 - Codex can let its own reviewer answer a request: an approval may then be listed with nothing for you to do. With its default settings, its questions are seen only in Plan mode.
-- A question in plain chat is a guess, from a question mark in the last paragraph of a turn or just before its final list of choices. Vibe and OpenCode do not report it. An agent that finished without one appears in the `Finished` line, which is not counted.
+- A question in plain chat is a guess, from a question mark in the last paragraph of a turn or just before its final list of choices. Vibe and OpenCode do not report it. It can miss a question when more text follows it. Without one, the agent appears in the `Turn ended` line, which is not counted.
 - Cloud sessions do not run the hooks of your computer, and Pelote listens to no other tool than these four.
 
 [Every known limit, by tool](LIMITS.md#what-pelote-cannot-see)
