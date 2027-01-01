@@ -314,7 +314,7 @@
     const now = draft(one), sending = now.status === 'sending', high = one.options.every((option, i) => picture(one, i)?.high), words = one.options.every(option => option.image === undefined);
     one.options.forEach((option, i) => { if (option.image !== undefined) load(one, i); });
     const status = sending ? 'askSending' : now.status === 'changed' ? 'askChanged' : now.status === 'failed' ? 'askFailed' : now.option ? now.option === 'none' ? 'askNoneOnce' : 'askOnce' : 'askFirst';
-    return `<div class="tete po-entete" data-brut><div><h1 id="po-demande" ${one.question.length > 90 ? 'data-long' : ''}>${safe(one.question)}</h1>${one.context ? `<p class="po-contexte" id="po-contexte"><b>${say('askSays')}</b> ${safe(one.context)}</p>` : ''}</div><p class="sous"><b>${safe(one.project)}</b> · ${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })} · ${say('askBy')}</p></div>${notes()}
+    return `<div class="tete po-entete" data-brut><div><h1 id="po-demande" tabindex="-1" ${one.question.length > 90 ? 'data-long' : ''}>${safe(one.question)}</h1>${one.context ? `<p class="po-contexte" id="po-contexte"><b>${say('askSays')}</b> ${safe(one.context)}</p>` : ''}</div><p class="sous"><b>${safe(one.project)}</b> · ${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })} · ${say('askBy')}</p></div>${notes()}
       <div class="po-demande" data-brut data-k="po-${one.token}"><div class="po-choix" role="radiogroup" aria-labelledby="po-demande" ${one.context ? 'aria-describedby="po-contexte" ' : ''}data-n="${one.options.length}" data-forme="${words ? 'mots' : high ? 'haut' : 'large'}">${one.options.map((option, i) => {
         const letter = letters[i];
         return `<div class="po-un" data-k="po-${letter}"><label><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" aria-labelledby="po-l-${letter} po-t-${letter}" ${now.option === letter ? 'checked' : ''} ${!shows(one, i) || sending ? 'disabled' : ''}><b id="po-l-${letter}">${letter}</b>${option.image === undefined ? '' : ` <span id="po-t-${letter}">${safe(option.image)}</span>`}</span></label>${option.image !== undefined && shows(one, i) ? `<button type="button" class="po-loupe" data-po-loupe="${i}" aria-label="${say('askZoom')} ${letter}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>` : ''}</div>`;
@@ -409,6 +409,8 @@
     if (!back) history.pushState(null, '', name ? '#' + name : location.pathname);
     dessine();
     scrollTo(0, back ? haut[name] || 0 : 0);
+    // A screen reader starts with the question, and no choice is put forward.
+    if (isAsk(name)) document.getElementById('po-demande')?.focus({ preventScroll: true });
   };
   const search = () => { if (!S?.projects.length) return; if (page !== 'projets') va('projets'); document.getElementById('po-q')?.focus(); };
 

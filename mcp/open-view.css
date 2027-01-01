@@ -157,7 +157,7 @@
 #m .po-choix label:has(:disabled){cursor:default}
 #m .po-choix label:has(:focus-visible){outline:2px solid var(--ton);outline-offset:5px}
 #m .po-nom-choix input:focus-visible{outline:none}
-@media(hover:hover){:root[data-encre] #m .po-choix label:not(:has(:disabled,:checked)):hover{box-shadow:0 0 0 1px var(--ton)}}
+#m #po-demande:focus{outline:0}
 #m .po-envoi{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:760px}
 #m .po-envoi label{font-size:.93rem;font-weight:560;color:var(--ink)}
 :root[data-encre] #m .po-envoi textarea{background:var(--c1);box-shadow:inset 0 0 0 1px var(--l);min-height:72px}

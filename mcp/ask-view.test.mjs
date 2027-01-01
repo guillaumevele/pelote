@@ -50,6 +50,19 @@ test('the home page leads to the choices, and opens none by itself', async () =>
   assert.deepEqual(view.asked, []);
 });
 
+test('a question opens with nothing put forward: its title is read first, and no choice is picked, focused or coloured', async () => {
+  const view = await screen(state([images]));
+  await view.go(name);
+  assert.deepEqual(view.focused, ['po-demande']);
+  assert.match(view.html, /<h1 id="po-demande" tabindex="-1"/);
+  assert.doesNotMatch(view.html, /<input[^>]* (checked|autofocus)/);
+  // The button that leads here is where the first choice comes: the mouse is already on it.
+  assert.doesNotMatch(readFileSync(join(import.meta.dirname, 'open-view.css'), 'utf8'), /\.po-choix[^{}]*:hover/);
+  // Drawn again, it does not take the keyboard back from the person.
+  await view.look(state([images, later]));
+  assert.deepEqual(view.focused, ['po-demande']);
+});
+
 test('a long list of other waits never hides the button of a choice', async () => {
   const report = i => ({ key: 'r' + i, client: 'report', kind: 'report', place: 'a', project: 'Atlas', name: 'Report', at: new Date(Date.now() - 60_000).toISOString(), text: 'Report ' + i });
   const view = await screen(state([texts], Array.from({ length: 60 }, (_, i) => report(i))));
