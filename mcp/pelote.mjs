@@ -215,6 +215,8 @@ async function connect(options) {
       : `${step.name}: will ${step.again ? 'update' : 'add'} ${eventsOf(step.id).length} hooks ${step.again ? 'in' : 'to'} ${step.file}\n  ${eventsOf(step.id).join(', ')}` +
       off(step));
   }
+  // Not a refusal: most new versions change nothing here. A person should still look once.
+  for (const { name, newer } of steps.filter(step => step.newer && ['add', 'already'].includes(step.state))) console.log(`${name} ${newer.found} is newer than ${newer.tried}, the last version tried with Pelote. Ask it a first question, to see that it still reports.`);
   const missing = steps.filter(step => step.state === 'missing');
   if (missing.length) console.log(`Not on your PATH: ${missing.map(step => `${step.name} (\`${step.id}\`)`).join(', ')}.\nIf you use ${missing.length > 1 ? 'one of them' : 'it'}, add its folder to PATH. An alias does not count.`);
   const todo = steps.filter(step => step.state === 'add');

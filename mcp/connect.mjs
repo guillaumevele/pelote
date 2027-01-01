@@ -7,24 +7,22 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
 import { outside, program } from './programs.mjs';
 import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
+import { older, versions } from './versions.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
 const clients = {
   claude: {
-    least: '2.1.335',
     // A network request of a sandboxed command has no event of its own, only this notification.
     matchers: { Notification: '^permission_prompt$' },
     events: { PermissionRequest: 'open', Elicitation: 'open', Notification: 'open',
       ...Object.fromEntries([...closing, 'PostToolUseFailure', 'PostToolBatch', 'StopFailure', 'ElicitationResult'].map(e => [e, 'close'])) }
   },
   codex: {
-    least: '0.180.0',
     // A question of Codex is a tool call of its own, without a permission request.
     matchers: { PreToolUse: '^request_user_input$' },
     events: { PermissionRequest: 'open', PreToolUse: 'open', ...Object.fromEntries(closing.map(e => [e, 'close'])) }
   },
   vibe: {
-    least: '3.2.9',
     // It gives the kind of a wait, never its text.
     silent: true,
     matchers: { notification: 're:approval_requested|question_asked' },
@@ -32,7 +30,6 @@ const clients = {
     events: { notification: 'open', ...Object.fromEntries(['session_start', 'pre_agent', 'pre_llm', 'post_agent', 'session_end'].map(e => [e, 'close'])) }
   },
   opencode: {
-    least: '1.16.2',
     events: { 'permission.asked': 'open', 'question.asked': 'open',
       ...Object.fromEntries(['permission.replied', 'question.replied', 'question.rejected', 'session.idle'].map(e => [e, 'close'])) }
   }
@@ -105,12 +102,6 @@ function version(binary) {
     return execFileSync(binary, ['--version'], { ...outside(), encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] })
       .match(/\d+\.\d+\.\d+/)?.[0];
   } catch { return undefined; }
-}
-
-function older(a, b) {
-  const [x, y] = [a, b].map(v => v.split('.').map(Number));
-  const i = x.findIndex((n, k) => n !== y[k]);
-  return i >= 0 && x[i] < y[i];
 }
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -266,16 +257,23 @@ export const Pelote = async ({ directory }) => {
 };
 `;
 
+// The tools that this terminal would start, next to the last version tried. Runs each with --version, and changes nothing.
+export const toolVersions = () => Object.entries(versions).map(([id, { least, tried }]) => {
+  const binary = program(id), found = binary && version(binary);
+  return { id, version: found ?? null, tried, state: !binary ? 'missing' : !found ? 'unknown' : older(found, least) ? 'too-old' : older(tried, found) ? 'newer' : 'known' };
+});
+
 // What connect would do for one client. Writes nothing.
 function plan(id, home, asked) {
   const file = formats[id], showQuestions = asked && !clients[id].silent;
-  const { least } = clients[id];
+  const { least, tried } = versions[id];
   const step = { id, name: clientNames[id], file: settingsFile(id), texts: showQuestions };
   const binary = program(id);
   if (!binary) return { ...step, state: 'missing' };
   const found = version(binary);
   if (!found) return { ...step, state: 'refused', why: 'its version could not be read' };
   if (older(found, least)) return { ...step, state: 'refused', why: `version ${found} is too old, ${least} or later is needed` };
+  if (older(tried, found)) step.newer = { found, tried };
   try {
     let entry = null;
     try { entry = lstatSync(step.file); } catch (error) { if (error.code !== 'ENOENT') throw error; }

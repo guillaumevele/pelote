@@ -1,4 +1,5 @@
 import { isMain } from './main.mjs';
+import { toolVersions } from './connect.mjs';
 import { accessSync, constants, lstatSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -202,5 +203,5 @@ export function inspectClients({ home, claudeDir, bins, codexList } = {}) {
 if (isMain(import.meta.filename)) {
   const server = await verify();
   const clients = inspectClients();
-  console.log(JSON.stringify({ schema: 'pelote.links.v1', at: new Date().toISOString(), server, clients }));
+  console.log(JSON.stringify({ schema: 'pelote.links.v1', at: new Date().toISOString(), server, clients, versions: toolVersions() }));
 }

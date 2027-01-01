@@ -91,12 +91,14 @@ pelote disconnect
 
 `connect` looks for four tools on your PATH, and follows the variable that moves the settings of each. Pelote may start in a project that you do not know: it never runs a program from a relative folder of PATH, nor from a `node_modules/.bin`, and a tool found only there counts as missing.
 
-| Tool | From version | What `connect` writes | Follows |
-| --- | --- | --- | --- |
-| Claude Code | 2.1.335 | Hooks in `~/.claude/settings.json` | `CLAUDE_CONFIG_DIR` |
-| Codex | 0.180.0 | Hooks in `~/.codex/hooks.json` | `CODEX_HOME` |
-| Mistral Vibe | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
-| OpenCode | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
+| Tool | From version | Last tried | What `connect` writes | Follows |
+| --- | --- | --- | --- | --- |
+| Claude Code | 2.1.335 | 2.1.358 | Hooks in `~/.claude/settings.json` | `CLAUDE_CONFIG_DIR` |
+| Codex | 0.180.0 | 0.180.0 | Hooks in `~/.codex/hooks.json` | `CODEX_HOME` |
+| Mistral Vibe | 3.2.9 | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
+| OpenCode | 1.16.2 | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
+
+These tools change often. `connect` accepts a version newer than the last one tried, and says so: ask that tool a first question, to see that it still reports. After an update of a tool, run `connect` again to check: if the hooks are already there, it changes nothing in your settings.
 
 If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. `waiting`, the MCP server and `disconnect` then cover them all. In `waiting`, the line that starts with "Connected" names the tools and folders: Pelote knows nothing of the others. After you install another tool, run `connect` again. To keep work and personal apart, give each its own Pelote folder: set `PELOTE_HOME` before every Pelote command, and in the settings of its MCP server. Two Pelote folders cannot share one settings folder: `connect` refuses the second, and `waiting` and `disconnect` give the command to use when the settings of this terminal report to another one. Set the variables above too, or Pelote will keep saying that your usual settings report elsewhere. The next time you open Codex, it asks you to review the new hooks, and again if they change. Until you trust them, Codex reports nothing, and `waiting` says so. The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own. Restart the sessions that were already open.
 
@@ -381,7 +383,7 @@ Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote 
 (d="${XDG_CACHE_HOME:-$HOME/.cache}/pelote/empty"; mkdir -p "$d" && cd "$d" && grok)
 ```
 
-[diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI, because it reads their settings with a tool of macOS. Ask them directly: `claude mcp list` or `gemini mcp list`. It only looks for the name `pelote`, not `pelote-issues`.
+[diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and runs each tool with `--version` to put it next to the last version tried. It prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI, because it reads their settings with a tool of macOS. Ask them directly: `claude mcp list` or `gemini mcp list`. It only looks for the name `pelote`, not `pelote-issues`.
 
 ## Import GitHub issues
 
