@@ -9,6 +9,8 @@ import { connect as wire } from 'node:net';
 import { join } from 'node:path';
 import { jpeg, png, webp } from './ask.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
+import { readWaits } from './live.mjs';
+import { wording } from './notify.mjs';
 import { world } from './world.fixture.mjs';
 
 const cli = join(import.meta.dirname, 'pelote.mjs');
@@ -371,6 +373,12 @@ test('the question is in every list like another wait, and counts as one', async
   assert.deepEqual([project.state, project.waits.map(({ kind, ask, text }) => [kind, ask, text])], ['waiting', [['ask', nameOf(id), 'Which cover?']]]);
   await click(app, await shown(app));
   assert.match(w.run('waiting').stdout, /^Nothing reported/);
+});
+
+test('the notification says that a choice waits on the page, and never what is asked', t => {
+  const w = world(t), id = two(w), [row] = readWaits(w.state), said = wording([row]);
+  assert.deepEqual([said.project, said.body], ['Atlas', 'A choice is waiting for you on the page of Pelote.']);
+  for (const text of ['Which cover', 'calm.png', id]) assert.equal(JSON.stringify(said).includes(text), false);
 });
 
 test('a body that never ends does not hold the page', async t => {

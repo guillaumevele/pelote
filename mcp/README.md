@@ -279,7 +279,7 @@ When I have to choose between 2 to 4 images or texts, show them to me with Pelot
 Do not open the page of Pelote, and do not touch its folder. To publish, pay or delete something, ask me in your own tool.
 ```
 
-- **Claude Code** asks before it runs a command. To allow this one, add `"Bash(pelote ask:*)"` to `permissions.allow` in its settings.
+- **Claude Code** asks before it runs a command. To allow this one, add `"Bash(pelote ask:*)"` to `permissions.allow` in its settings. In the settings of a project, that counts once you have trusted the folder.
 - **Codex** runs commands in a sandbox that cannot write in your home. Make the folder of the questions once with `(umask 077; mkdir -p ~/.pelote/asks)`, then start Codex with `codex --add-dir ~/.pelote/asks`. Never give it the whole of `~/.pelote`: your hooks run from there, outside the sandbox.
 
 ### What protects an answer
