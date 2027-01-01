@@ -101,7 +101,7 @@ pelote disconnect && npm uninstall -g pelote
 
 - **Choices** are questions with options to pick.
 - **Approval**: the line can stay until the command you approved ends. Codex can also review a request itself.
-- **Chat** is a question left in a plain message. That is a guess, from a question mark at the end: it misses a request without one, and lists a question that the agent answered itself.
+- **Chat** is a question left in a plain message. That is a guess, from a question mark in the last paragraph or just before a final list of choices: it misses a request without one, and lists a question that the agent answered itself.
 - Cloud sessions are not seen.
 
 [Every known limit, by tool](mcp/LIMITS.md#what-pelote-cannot-see). If you only use Claude Code and run your sessions in the background, its own `claude agents` view may be enough.

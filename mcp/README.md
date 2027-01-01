@@ -212,7 +212,7 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends.
 - Codex can let its own reviewer answer a request: an approval may then be listed with nothing for you to do. With its default settings, its questions are seen only in Plan mode.
-- A question in plain chat is a guess, from a question mark at the end of a turn. Vibe and OpenCode do not report it. An agent that finished without one appears in the `Finished` line, which is not counted.
+- A question in plain chat is a guess, from a question mark in the last paragraph of a turn or just before its final list of choices. Vibe and OpenCode do not report it. An agent that finished without one appears in the `Finished` line, which is not counted.
 - Cloud sessions do not run the hooks of your computer, and Pelote listens to no other tool than these four.
 
 [Every known limit, by tool](LIMITS.md#what-pelote-cannot-see)

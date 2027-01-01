@@ -16,7 +16,7 @@
 | `Pelote: not connected` | No tool is connected, and no report or list waits |
 | `Pelote: cannot read` | Pelote cannot read its own folder |
 | `Pelote: error` | Written by the setups below: the command was not found, or it failed |
-| Nothing | Nothing was reported, and every connected tool was heard |
+| Nothing | No wait was reported, and every connected tool was heard |
 
 **The number is what was reported, not a proven total.** When Pelote is not sure, the line says so in words after the number, and it never prints a zero. So keep the whole line: a bar that cuts it, or a script that keeps only the number, hides the doubt.
 
