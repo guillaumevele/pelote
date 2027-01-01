@@ -86,7 +86,7 @@ pelote open
 
 Your project appears under **Waiting for you**. Pick a color in the tool, and the line goes away. Nothing there? [Check the first signal](mcp/README.md#first-signal).
 
-**To leave Pelote,** run this. It takes the hooks out of your settings, erases your Pelote lists and reports, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
+**To leave Pelote,** run this. It takes the hooks out of your settings, erases your Pelote lists, reports and choices, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
 
 ```sh
 pelote disconnect && npm uninstall -g pelote-cli pelote
@@ -133,8 +133,8 @@ pelote ask "Which poster?" --context "The page is ready, only its poster is miss
 
 <p>
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/ask-dark.webp">
-<img src="assets/readme/ask-light.webp" width="100%" alt="The page of Pelote with a question, Which poster for the spring walks? Three posters stand side by side, A, B and C. B is chosen. Under them, a comment and a button, Send B.">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/ask-dark.webp">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/ask-light.webp" width="100%" alt="The page of Pelote with a question, Which poster for the spring walks? Three posters stand side by side, A, B and C. B is chosen. Under them, a comment and a button, Send B.">
 </picture>
 </p>
 

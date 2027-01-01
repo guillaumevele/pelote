@@ -13,7 +13,7 @@
 | `Codex reports elsewhere` | Its settings belong to another Pelote folder |
 | `1 wait not read`, `plan.json not read` | Something is there, and Pelote cannot read it |
 | `3 imported` | Decisions from [your lists](../README.md#your-other-decisions-in-the-same-list), always last |
-| `Pelote: not connected` | No tool is connected, and no report or list waits |
+| `Pelote: not connected` | No tool is connected, and no report, choice or list waits |
 | `Pelote: cannot read` | Pelote cannot read its own folder |
 | `Pelote: error` | Written by the setups below: the command was not found, or it failed |
 | Nothing | No wait was reported, and every connected tool was heard |

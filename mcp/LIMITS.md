@@ -173,13 +173,13 @@ What `pelote ask` accepts, and what it does in rare cases.
 
 **Settings that moved**
 
-- When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder and erases your lists and reports, then `connect` again in each.
+- When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder and erases your lists, reports and choices, then `connect` again in each.
 - If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it.
 - If another file has taken the place of the connected one, `disconnect` leaves it alone and says so, and hooks that moved away are never heard for a profile you connect there later.
 
 ## The MCP server
 
-- **When the examples come back.** Without options, the server reads `demo.json` only until you connect a tool, send a report or add a list. After that, a list with nothing to show stays empty. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder.
+- **When the examples come back.** Without options, the server reads `demo.json` only until you connect a tool, send a report, ask for a choice or add a list. After that, a list with nothing to show stays empty. Removing the last imported list can bring back the examples if no tool is connected and there is no folder of reports or choices.
 - **Its own request.** If your agent had to ask you before calling Pelote, the answer leaves that request out: you have just approved it. If another session of the same process is asking for the same call at that moment, its request may be left out instead. `waiting` still lists it until the call ends. Pelote recognizes it by its tool, its arguments and the client that started the server. If two of them look alike, or if `ps` does not work, both stay.
 - **Is it declared?** [diagnostic.mjs](diagnostic.mjs) is optional. Run by hand, it looks in the settings of Codex, Claude Code, Vibe and Gemini CLI to tell whether Pelote is declared there, and runs each tool with `--version` to put it next to the last version tried. It prints only that. It follows `CLAUDE_CONFIG_DIR`. Outside macOS it answers `unknown` for Claude Code and Gemini CLI, because it reads their settings with a tool of macOS. Ask them directly: `claude mcp list` or `gemini mcp list`. It only looks for the name `pelote`, not `pelote-issues`.
 
