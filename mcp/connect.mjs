@@ -182,17 +182,18 @@ const formats = {
       return text;
     },
     // Only the entries of Pelote go, also when others were added between them.
+    // Git or an editor may have given the whole file other line ends since.
     // A line that someone added to one of them would fall into the hook above: then nothing is taken out.
     without(text, home) {
       const holds = part => hooksIn('vibe', part).hooks.all[0].hooks.some(({ command }) => isMine(command, home));
-      const rest = text.replace(/^\[\[hooks\]\]\n(?:(?:name|type|match|command|timeout) = (?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[\d.]+)[ \t]*(?:#.*)?\n)+\n?/gm, (entry, start) => {
+      const rest = text.replace(/^\[\[hooks\]\]\r?\n(?:(?:name|type|match|command|timeout) = (?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[\d.]+)[ \t]*(?:#.*)?\r?\n)+(?:\r?\n)?/gm, (entry, start) => {
         if (!holds(entry)) return entry;
         const next = text.slice(start + entry.length).split('\n').map(line => line.trim()).find(line => line && !line.startsWith('#')) ?? '[';
         if (!next.startsWith('[') || /^\[\[?\s*["']?hooks["']?\s*\./.test(next)) throw new Edited();
         return '';
       });
       if (holds(rest)) throw new Edited();
-      return rest === text ? text : rest.replace(/(?<=^|\n)\n?# Added by "pelote connect"\..*\n/, '').replace(/^# End of what "pelote connect" added\.\n/m, '');
+      return rest === text ? text : rest.replace(/(?<=^|\n)(?:\r?\n)?# Added by "pelote connect"\..*\r?\n/, '').replace(/^# End of what "pelote connect" added\.\r?\n/m, '');
     },
     with(text, home, id, folder) {
       const entries = Object.entries(clients.vibe.events).map(([event, mode]) => {

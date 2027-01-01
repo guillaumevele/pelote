@@ -101,3 +101,20 @@ test('with sudo in the home of a person, connect and disconnect change nothing',
   delete w.env.SUDO_UID;
   assert.equal(spawnSync(process.execPath, ['--import', 'data:text/javascript,process.getuid=()=>0', cli, 'connect', '--yes'], { env: w.env, encoding: 'utf8' }).status, 0);
 });
+
+test('hooks.toml whose line ends were changed as a whole is still left, and can be connected again', t => {
+  const mine = '# mine\r\n[[hooks]]\r\nname = "lint"\r\ntype = "post_tool"\r\ncommand = "true"\r\n';
+  for (const before of [mine, '# mine\n']) {
+    const w = world(t, { claude: null, codex: null, vibe: 'vibe 3.2.9' }), file = w.file('vibe');
+    const windows = () => writeFileSync(file, readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'));
+    put(file, before);
+    assert.equal(w.run('connect', '--yes').status, 0);
+    windows();
+    assert.equal(w.run('connect', '--yes').status, 0);
+    assert.equal(readFileSync(file, 'utf8').split('hook.sh').length, 13, 'six entries, never doubled');
+    windows();
+    const { status, stdout } = w.run('disconnect');
+    assert.equal(status, 0, stdout);
+    assert.equal(readFileSync(file, 'utf8'), before.replace(/\r?\n/g, '\r\n'));
+  }
+});
