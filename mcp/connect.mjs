@@ -281,8 +281,9 @@ function plan(id, home, asked) {
     step.target = canonical(step.file);  // Follow a link to a dotfiles folder, never replace it.
     step.before = read(step.target);
     if (step.before && statSync(step.target).nlink > 1) return { ...step, state: 'refused', why: 'this file has a second name (a hard link) that would stop following it' };
-    const text = step.before?.toString('utf8') ?? file.blank;
-    const data = file.read(step.before ?? Buffer.from(text));
+    // An empty file holds no setting: it is extended like a missing one, and disconnect empties it again.
+    const bytes = step.before?.toString('utf8').trim() ? step.before : Buffer.from(file.blank), text = bytes.toString('utf8');
+    const data = file.read(bytes);
     const other = otherHome(file.view(data), home);
     if (other) return { ...step, state: 'refused', why: `it already reports to another Pelote folder, ${other}. Run disconnect there first` };
     const clean = file.without(data, home);
