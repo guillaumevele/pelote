@@ -67,3 +67,19 @@ test('a full disk is said in words, and the settings stay whole', t => {
     assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model" : "opus"}');
   }
 });
+
+test('settings that someone made read-only are left as they are, and can still be disconnected', { skip }, t => {
+  const w = world(t, { codex: null }), file = w.file('claude');
+  put(file, '{"model":"opus"}');
+  chmodSync(file, 0o444);
+  const { status, stdout } = w.run('connect', '--yes');
+  assert.equal(status, 1);
+  assert.match(stdout, /Claude Code: not connected, this file is read-only/);
+  assert.equal(readFileSync(file, 'utf8'), '{"model":"opus"}');
+  chmodSync(file, 0o600);
+  assert.equal(w.run('connect', '--yes').status, 0);
+  chmodSync(file, 0o444);
+  assert.match(w.run('connect', '--yes').stdout, /already connected/);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(readFileSync(file, 'utf8'), '{"model":"opus"}');
+});

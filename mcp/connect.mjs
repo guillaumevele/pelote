@@ -1,7 +1,7 @@
 // Adds Pelote's hooks to the settings of Claude Code, Codex, Mistral Vibe and OpenCode, and takes them out again.
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
@@ -316,6 +316,8 @@ function plan(id, home, asked) {
     step.switched = kept !== showQuestions;
     step.off = data.disableAllHooks === true;
     if (same && record && !step.switched) return { ...step, state: 'already' };
+    // The new version takes the place of the file, so a protection that the person chose would not stop it. Disconnect still gives back what it took.
+    if (step.before) try { accessSync(step.target, constants.W_OK); } catch { return { ...step, state: 'refused', why: 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' }; }
     step.after = file.write(wanted, text);
     // Entries left by a lost Pelote folder are not part of the original.
     // What an earlier connect kept is the original, as long as nobody changed the file since.
