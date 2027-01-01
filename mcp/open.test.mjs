@@ -150,8 +150,8 @@ test('started through npx, the lines to copy work with npm 12, which refuses Git
   copyFileSync(demo, join(copy, 'docs/index.html'));
   writeFileSync(join(copy, 'package.json'), readFileSync(join(import.meta.dirname, '../package.json')));
   const { state } = await settled(await start(t, w, { cli: join(copy, 'mcp/pelote.mjs') }));
-  assert.match(state.run, / npx --allow-git=all github:guillaumevele\/pelote$/);
-  assert.match(state.command, / npx --allow-git=all github:guillaumevele\/pelote connect$/);
+  assert.match(state.run, / npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+"$/);
+  assert.match(state.command, / npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+" connect$/);
 });
 
 test('without any session: an empty list, the folders looked at and the command to connect', async t => {

@@ -133,7 +133,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     schema: 'pelote.open.v1', at: now, since: read.since, reading: read.reading, partial: read.crowded || rows.some(row => row.partial), older: read.older, unlisted: read.unlisted, lost: read.lost,
     tools: Object.keys(folders).map(id => ({ id, name: clientNames[id], found: Boolean(read.found[id]), ...read.barred[id] && { barred: true }, sessions: read.sessions.filter(session => session.tool === id).length,
       folders: folders[id].map(folder => shortPath(join(folder, id === 'claude' ? 'projects' : 'sessions'), home)) })),
-    hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken') },
+    hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken'), ...hooks.update && { update: hooks.update } },
     command: `${heard.other}${command} connect`, run: command, ...notify && { notify }, projects: rows
   };
 }
@@ -255,7 +255,8 @@ export function watchWaits({ send, read = readHooks, every = 1000, mine = () => 
 }
 
 // "notify" is false to stay silent, or what shows a notification.
-export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier() }) {
+// "update" gives the line to run when the hooks are those of another version.
+export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier(), update = () => undefined }) {
   const folders = everyFolder(), reader = createReader({ folders });
   let working, place, told = notify ? 'on' : notify === false ? 'off' : 'none', unwatch = () => {};
   // By slices, so that a page which asks meanwhile gets what is already known.
@@ -264,7 +265,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   const state = async () => {
     if (reader.due()) await Promise.race([work(), rest(1500)]);
     const { waits, hooks } = readHooks();
-    return snapshot({ read: reader.sessions(), waits, hooks, command, folders, notify: told });
+    return snapshot({ read: reader.sessions(), waits, hooks: { ...hooks, update: hooks.unreadable ? undefined : update() }, command, folders, notify: told });
   };
   const app = createApp({ state });
   await listen(app.server, port);

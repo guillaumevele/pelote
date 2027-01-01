@@ -1,0 +1,49 @@
+// The small things that a person types or reads first: the version, a mistyped option, the line to install, the screen where one says yes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { world } from './world.fixture.mjs';
+
+const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'));
+
+test('--version gives the version and nothing else', t => {
+  const w = world(t);
+  for (const option of ['--version', '-v']) {
+    const { status, stdout, stderr } = w.run(option);
+    assert.deepEqual([status, stdout, stderr], [0, version + '\n', '']);
+  }
+});
+
+test('a command or an option that does not exist is named before the help', t => {
+  const w = world(t), first = (...args) => { const { status, stdout, stderr } = w.run(...args); assert.deepEqual([status, stdout], [2, ''], args.join(' ')); return stderr.split('\n')[0]; };
+  assert.equal(first('wating'), 'Unknown command: wating');
+  assert.equal(first('waiting', '--wacth'), 'Unknown option for waiting: --wacth');
+  assert.equal(first('open', '--port', '99999'), 'After --port, give a number from 0 to 65535.');
+  assert.equal(first('waiting', '--bell'), 'Use --bell with --watch.');
+  assert.equal(first('waiting', '--short', '--json'), 'Use one of --watch, --short and --json at a time.');
+  // What was typed may hold signs that a terminal obeys.
+  assert.match(first('\x1b[2Jopen'), /^Unknown command: +\[2Jopen$/);
+  assert.match(first(), /^Usage: /);
+});
+
+test('the screen where one says yes gives a short way back once Pelote is installed', t => {
+  const w = world(t, { codex: null });
+  symlinkSync(join(import.meta.dirname, 'pelote.mjs'), join(w.root, 'bin', 'pelote'));
+  delete w.env.PELOTE_HOME;
+  const connect = () => spawnSync(process.execPath, [join(w.root, 'bin', 'pelote'), 'connect', '--yes'], { env: w.env, encoding: 'utf8' }).stdout;
+  const said = connect();
+  assert.match(said, /until "pelote disconnect" puts them back/);
+  // Each place uses its own title.
+  assert.match(said, /under "Waiting for you" in the browser, or "Needs your answer" in the terminal/);
+});
+
+test('nothing calls a turn that ended a finished work', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  w.fire('claude', 'Stop', { last_assistant_message: 'Should I push this to main?\n\nI will wait for your go-ahead.' });
+  const said = w.run('waiting').stdout + w.run('waiting', '--json').stdout + w.run('demo').stdout;
+  assert.match(said, /Turn ended {2}Atlas just now/);
+  assert.doesNotMatch(said, /finished/i);
+});

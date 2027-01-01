@@ -368,14 +368,14 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   return kept;
 }
 
-// An agent that only finished its turn waits for nothing: it is shown, and never counted.
+// An agent whose turn only ended waits for nothing: it is shown, and never counted.
 export const isDone = row => row.kind === 'turn' && !row.asks;
 
 export function describe({ kind, name, text, quiet, asks }, short = false) {
   if (kind === 'list') return `Decide: ${text}`;
   if (kind === 'report') return quiet ? `Reported more than an hour ago, and not closed: ${text}` : `Reported: ${text}`;
   if (quiet) return `Check ${name}: it stopped, or went silent, before an answer was seen.`;
-  if (kind === 'turn') return !asks ? `Finished its turn in ${name}.` : text ? `Reply in ${name}: ${text}` : `Reply to a question in the chat of ${name}.`;
+  if (kind === 'turn') return !asks ? `The turn ended in ${name}.` : text ? `Reply in ${name}: ${text}` : `Reply to a question in the chat of ${name}.`;
   if (kind === 'question') return text ? `Answer in ${name}: ${text}` : `Answer a question in ${name}.`;
   if (kind === 'form') return `Fill in a form in ${name}.`;
   if (kind === 'plan') return `Review a plan in ${name}.`;

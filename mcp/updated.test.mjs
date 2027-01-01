@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createReader } from './sessions.mjs';
+import { snapshot } from './open.mjs';
 import { world } from './world.fixture.mjs';
 
 const said = /^The hooks are those of another version of Pelote\. To use this one, run: (.+)$/m;
@@ -61,19 +63,33 @@ test('the plugin of OpenCode is asked for too, once the other tools are connecte
   assert.doesNotMatch(w.run('waiting').stdout, said);
 });
 
-test('"open" says it too: many people never look at "waiting"', async t => {
+test('"open" says it too, in the terminal and on the page: many people never look at "waiting"', async t => {
   const w = world(t, { codex: null });
   w.run('connect', '--yes');
   const look = () => new Promise(done => {
     const child = spawn(process.execPath, [join(import.meta.dirname, 'pelote.mjs'), 'open', '--no-browser', '--no-notify', '--port', '0'], { env: w.env, stdio: ['ignore', 'pipe', 'inherit'] });
-    let out = '';
+    let out = '', page;
     child.stdout.on('data', data => { out += data; });
+    child.stdout.on('data', async () => { const [address] = out.match(/http:\/\/\S+/) ?? []; if (address && !page) page = fetch(address + 'state.json').then(answer => answer.json()).catch(() => undefined); });
     // The line comes right after the last one of every start.
-    child.stdout.on('data', () => { if (/Notifications are off/.test(out)) setTimeout(() => child.kill(), 300); });
-    child.on('close', () => done(out));
+    child.stdout.on('data', () => { if (/Notifications are off/.test(out)) Promise.all([page, new Promise(rest => setTimeout(rest, 300))]).then(() => child.kill()); });
+    child.on('close', async () => done({ out, update: (await page)?.hooks.update }));
   });
-  assert.doesNotMatch(await look(), said);
+  const before = await look();
+  assert.doesNotMatch(before.out, said);
+  assert.equal(before.update, undefined);
   const receiver = join(w.state, 'receive.mjs');
   writeFileSync(receiver, readFileSync(receiver, 'utf8') + '\n// As the version before had it.\n');
-  assert.match(await look(), said);
+  const { out, update } = await look();
+  assert.match(out, said);
+  // The page gives the line to copy: without connect, neither the notification of an approval nor a correction is at work.
+  assert.match(update, /pelote\.mjs' connect --claude$/);
+});
+
+test('the page shows that line even while every tool is heard', () => {
+  const read = { ...createReader({ folders: { claude: [], codex: [] } }).sessions(), at: Date.now() };
+  const hooks = { listening: [{ tool: 'claude', folders: ['/x'], state: 'heard' }], update: 'pelote connect --claude' };
+  assert.equal(snapshot({ read, hooks, folders: {}, command: 'pelote', home: '/home/x' }).hooks.update, 'pelote connect --claude');
+  const view = readFileSync(join(import.meta.dirname, 'open-view.js'), 'utf8');
+  assert.match(view, /deafOnes\(\)\.length \|\| S\.hooks\.update/);
 });

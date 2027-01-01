@@ -909,6 +909,27 @@ test('the notification of Claude Code confirms the approval on the screen, and n
   assert.equal(state(), 'approval!');
 });
 
+// The answer may come at the very moment when Claude Code says that its prompt is on the screen.
+test('a wait that is over never comes back with its confirmation', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const receiver = join(w.state, 'receive.mjs'), text = readFileSync(receiver, 'utf8');
+  for (let i = 0; i < 20; i++) {
+    const call = { tool_name: 'Bash', tool_input: { command: 'make ' + i } };
+    w.fire('claude', 'PermissionRequest', call);
+    w.fire('claude', 'Notification', { notification_type: 'permission_prompt' }, false);
+    w.fire('claude', 'PostToolUse', call);
+    assert.deepEqual(readWaits(w.state).filter(row => !isDone(row)), [], `round ${i}`);
+  }
+  // The worst moment, made certain: the line goes right after the notification read it.
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'make' } });
+  const moved = text.replace('  confirm(last);', "  for (const row of readdirSync(waits)) if (row.endsWith('.json')) unlinkSync(join(waits, row));\n  confirm(last);");
+  assert.notEqual(moved, text);
+  writeFileSync(receiver, moved);
+  w.fire('claude', 'Notification', { notification_type: 'permission_prompt' });
+  assert.deepEqual(readdirSync(join(w.state, 'waits')).filter(row => row.endsWith('.json')), []);
+});
+
 test('the settings of Codex say when its own reviewer answers', t => {
   const w = world(t), config = join(w.env.CODEX_HOME, 'config.toml');
   w.run('connect', '--yes');
@@ -1118,7 +1139,7 @@ test('demo shows made-up waits, and neither reads nor writes anything', t => {
   const w = world(t);
   const { status, stdout, stderr } = w.run('demo');
   assert.deepEqual([status, stderr], [0, '']);
-  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Asked you in chat\n[^]*Needs an approval\n[^]*No news\n[^]*Finished {2}[^]*From your lists\n/);
+  assert.match(stdout, /^Made-up projects\.[^\n]*\n\nNeeds your answer\n[^]*Asked you in chat\n[^]*Needs an approval\n[^]*No news\n[^]*Turn ended {2}[^]*From your lists\n/);
   assert.match(stdout, /\nTo see your own agents: node pelote\.mjs connect\n$/);
   assert.ok(!existsSync(w.state));
   // Real waits stay out of it.

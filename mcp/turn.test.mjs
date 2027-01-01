@@ -20,13 +20,13 @@ for (const client of ['claude', 'codex']) test(`${client}: a plain question is l
   assert.equal(w.live().projects[0].status, 'decision');
   for (const name of readdirSync(join(w.state, 'waits'))) assert.doesNotMatch(readFileSync(join(w.state, 'waits', name), 'utf8'), /secret-plan|Tests pass/);
   w.fire(client, 'UserPromptSubmit');
-  assert.doesNotMatch(see(w), /Asked you|Finished/);
+  assert.doesNotMatch(see(w), /Asked you|Turn ended/);
 });
 
 test('an agent that finished is shown, without a count, a decision or a sound', t => {
   const w = start(t);
   w.fire('claude', 'Stop', stop('All done.'));
-  assert.match(see(w), /Finished {2}Atlas just now/);
+  assert.match(see(w), /Turn ended {2}Atlas just now/);
   assert.doesNotMatch(see(w), /Asked you|Needs/);
   assert.match(see(w), /^Nothing reported\. Last heard: Claude Code just now/m);
   assert.doesNotMatch(bar(w), /answer|approval|check/);
@@ -98,14 +98,14 @@ test('a prompt sent at once leaves no ghost of the turn before', t => {
     w.fire('claude', 'Stop', stop('Go on?'), false);
     w.fire('claude', 'UserPromptSubmit', {}, false);
     w.settle();
-    assert.doesNotMatch(see(w), /Asked you|Finished/, `round ${i}`);
+    assert.doesNotMatch(see(w), /Asked you|Turn ended/, `round ${i}`);
   }
 });
 
 test('nothing is said while a helper still works, but a shell left running does not hide the end', t => {
   const w = start(t);
   w.fire('claude', 'Stop', stop('Go on?', { background_tasks: [{ type: 'subagent' }] }));
-  assert.doesNotMatch(see(w), /Asked you|Finished/);
+  assert.doesNotMatch(see(w), /Asked you|Turn ended/);
   w.fire('claude', 'Stop', stop('Go on?', { background_tasks: [{ type: 'shell' }] }));
   assert.match(see(w), /Asked you/);
 });
@@ -115,10 +115,10 @@ test('an ended turn never hides a real approval, and work that resumes clears it
   w.fire('claude', 'Stop', stop('Done.'));
   w.fire('claude', 'Notification', { notification_type: 'permission_prompt' });
   assert.match(see(w), /Needs an approval/);
-  assert.doesNotMatch(see(w), /Finished/);
+  assert.doesNotMatch(see(w), /Turn ended/);
   w.fire('claude', 'Stop', stop('Done.'));
   w.fire('claude', 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'ls' } });
-  assert.doesNotMatch(see(w), /Finished|Needs/);
+  assert.doesNotMatch(see(w), /Turn ended|Needs/);
 });
 
 test('two sessions keep their own ends', t => {
@@ -127,10 +127,10 @@ test('two sessions keep their own ends', t => {
   w.fire('claude', 'Stop', stop('Done.', { session_id: 'right' }));
   w.fire('claude', 'PostToolUse', { session_id: 'third', tool_name: 'Bash', tool_input: { command: 'ls' } });
   assert.match(see(w), /Asked you in chat/);
-  assert.match(see(w), /Finished/);
+  assert.match(see(w), /Turn ended/);
   w.fire('claude', 'SessionEnd', { session_id: 'left' });
   assert.doesNotMatch(see(w), /Asked you/);
-  assert.match(see(w), /Finished/);
+  assert.match(see(w), /Turn ended/);
 });
 
 test('disconnect leaves none of these notes', t => {
@@ -170,7 +170,7 @@ test('finished projects: the latest first, each one once', t => {
     client: 'claude', folder: readdirSync(w.state).find(name => name.startsWith('settings-claude-')).split('-')[2].slice(0, 12),
     kind: 'turn', asks: false, session: id, project, place: project, at: new Date(Date.now() - minutes * 60_000).toISOString() }));
   note('a1', 'Atlas', 10); note('b', 'Boat', 20); note('a2', 'Atlas', 30);
-  assert.match(see(w), /Finished {2}Atlas 10 min ago, Boat 20 min ago$/m);
+  assert.match(see(w), /Turn ended {2}Atlas 10 min ago, Boat 20 min ago$/m);
 });
 
 test('watch: an agent that finished leaves no number in the title', t => {
@@ -185,7 +185,7 @@ test('watch: an agent that finished leaves no number in the title', t => {
   const { status, stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', code, join(import.meta.dirname, 'pelote.mjs'), 'waiting', '--watch', '--bell'],
     { env: { ...w.env, NO_COLOR: '1' }, encoding: 'utf8' });
   assert.equal(status, 0, stderr);
-  assert.match(stdout, /Finished {2}Atlas/);
+  assert.match(stdout, /Turn ended {2}Atlas/);
   assert.doesNotMatch(stdout, /\(1\) Pelote/);
 });
 

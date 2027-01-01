@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // pelote open | notify | connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
-import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
@@ -15,7 +15,9 @@ import { askedHome, clientNames, connected, connections, describe, doubt, fit, f
 const linked = basename(process.argv[1]) === 'pelote' && basename(dirname(process.argv[1])) !== '.bin';
 // Another terminal may find a different npm installation on PATH.
 // npm may clear the copy that npx fetched, and npm 12 refuses packages from Git without this option. Older versions ignore it.
-const fetched = import.meta.filename.includes('/_npx/') && 'npx --allow-git=all github:guillaumevele/pelote';
+// Without the tag, the line would run the newest code, and not the one that the person looked at.
+const version = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; } catch { /* only this folder was copied */ } })();
+const fetched = import.meta.filename.includes('/_npx/') && `npx --allow-git=all "github:guillaumevele/pelote${version ? '#v' + version : ''}"`;
 const anywhere = fetched || `${linked ? quote(process.execPath) : 'node'} ${quote(import.meta.filename)}`;
 // The short name, only while the first "pelote" that this terminal would run is this very copy.
 function named() {
@@ -34,14 +36,12 @@ const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}
 
 // Connects one settings folder again, from any terminal and with the same choice about texts.
 // A list that cannot be read is repaired by its owner, or taken out.
-const again = ({ id, asked, texts, list }) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') + (list !== undefined ? `${me} remove ${quote(list)}` :
-  (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${me} connect --${id}${texts === true ? ' --show-questions' : ''}`);
+const again = ({ id, asked, texts, list }, name = me) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') + (list !== undefined ? `${name} remove ${quote(list)}` :
+  (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${name} connect --${id}${texts === true ? ' --show-questions' : ''}`);
 
 // Nothing is unheard, so this is no doubt: but what the update corrected is not at work yet. Version 1.2.0 did not note "asked".
-function updated() {
-  const row = fromAnotherVersion();
-  return row ? [`The hooks are those of another version of Pelote. To use this one, run: ${again({ ...row, asked: row.asked ?? row.file })}`] : [];
-}
+const renew = name => { const row = fromAnotherVersion(); return row && again({ ...row, asked: row.asked ?? row.file }, name); };
+const updated = () => [renew(me)].filter(Boolean).map(line => `The hooks are those of another version of Pelote. To use this one, run: ${line}`);
 
 const away = ({ name, other }) => `${name} reports to another Pelote folder. Run: ${inFolder(other, 'waiting')}`;
 
@@ -52,7 +52,7 @@ function every(last, of = clientNames) { return listed(ids.map(id => of[id]), la
 const usage = `Usage: ${me} <command>
 
   open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
-                                       On this computer only. It reads and changes nothing.
+                                       On this computer only. It reads your sessions and changes nothing.
     --no-notify                        Without the notification for a new wait that lasts.
   notify                               Show a made-up notification now, to check that yours can be seen.
   connect [--yes] [--show-questions]   Listen to ${every('and')}.
@@ -77,7 +77,8 @@ const usage = `Usage: ${me} <command>
                                        Prints an identifier.
   report --done IDENTIFIER             That wait is over.
   disconnect                           Put the settings back as they were, in every connected folder.
-                                       Erases the reports and forgets the lists too.`;
+                                       Erases the reports and forgets the lists too.
+  --version                            The version of this copy.`;
 
 function ago(at) {
   const minutes = Math.floor((Date.now() - Date.parse(at)) / 60_000);
@@ -125,13 +126,13 @@ function listOf(rows, kinds = new Map()) {
     if (doubt(group)) lines.push(paint('90', '  ' + doubt(group)));
     lines.push('');
   }
-  // One line is enough: nothing here waits for an answer. The latest first.
+  // One line is enough: nothing here waits for an answer, as far as Pelote can tell. The latest first.
   const over = rows.filter(isDone).sort((a, b) => b.at.localeCompare(a.at));
   if (over.length) {
     const seen = new Set(), first = r => { const key = `${r.title}\n${r.place}\n${r.client}`; return !seen.has(key) && seen.add(key); };
     const names = over.filter(first).map(r => `${plain(r.title)} ${ago(r.at)}`);
-    const line = `${paint('1;32', 'Finished')}  ${names.slice(0, 4).join(', ')}${names.length > 4 ? `, and ${names.length - 4} more` : ''}`;
-    kinds.set(line, 'finished');
+    const line = `${paint('1;32', 'Turn ended')}  ${names.slice(0, 4).join(', ')}${names.length > 4 ? `, and ${names.length - 4} more` : ''}`;
+    kinds.set(line, 'turn ended');
     lines.push(line, '');
   }
   return lines;
@@ -164,7 +165,7 @@ function screen(rows, kinds = new Map(), note) {
   // Keep the other tools' last signals visible even while one is waiting.
   const heard = lastHeard().map(({ name, at }) => `${name} ${ago(at)}`);
   const signals = heard.length ? `Last heard: ${heard.join(', ')}.` : '';
-  // An agent that finished waits for nothing: the list still says so.
+  // An agent whose turn ended waits for nothing: the list still says so.
   const waits = live.filter(row => !isDone(row)), empty = !waits.length && (!imported.length || isConnected());
   if (empty) {
     if (doubts.length) lines.push(...doubts.splice(0), '');
@@ -213,6 +214,8 @@ async function connect(options) {
   // Keep the original folder (including a symlink), even in a shell with a different default.
   const path = askedHome(), target = peloteHome();
   const command = `PELOTE_HOME=${quote(path)} PELOTE_EXPECT_HOME=${quote(target)} ${anywhere}`;
+  // A folder chosen for this terminal only would be lost with the short name.
+  const short = brief && !process.env.PELOTE_HOME;
   const kept = step => stillThere(step) ? ' The hooks from an earlier connect are still there.' : '';
   const off = step => step.off ? '\n  Hooks are turned off in ' + (step.off === 'disableAllHooks' ? 'this file (disableAllHooks)' : `the settings of ${step.name} (${step.off})`) + ', so nothing will be reported.' : '';
   for (const step of steps) {
@@ -249,7 +252,7 @@ async function connect(options) {
         `\nWith --show-questions, Pelote will save question text from ${step.name} if you turn its hooks back on.`).join('') : '') +
       (options.showQuestions ? steps.filter(step => givesNoText(step.id) && step.state !== 'missing').map(step => ` ${step.name} does not give the text of its questions.`).join('') : '') +
       '\nPelote sends nothing itself. If you added its MCP server to an agent, that agent and its model provider will see these lines, from every connected settings folder.' +
-      `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${command} disconnect" puts them back. Do not share that folder.\n`);
+      `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${short ? brief : command} disconnect" puts them back. Do not share that folder.\n`);
     if (!options.yes) {
       if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return 1; }
       const prompt = createInterface({ input: process.stdin, output: process.stdout });
@@ -290,8 +293,7 @@ async function connect(options) {
     console.log('\nThe next start of OpenCode may show an empty screen for a minute or two: with a first plugin, it downloads a package of its own.');
   }
   const action = linked ? 'Run pelote waiting' : 'See what needs you';
-  // A folder chosen for this terminal only would be lost with the short name.
-  console.log('\nSessions already open may need a restart. ' + (brief && !process.env.PELOTE_HOME
+  console.log('\nSessions already open may need a restart. ' + (short
     ? `See what needs you, in your browser:\n  ${brief} open\nOr in a terminal:\n  ${brief} waiting\nAdd --watch to keep that list open.`
     : `${action}, from any folder:\n  ${command} waiting\nKeep the list open with:\n  ${command} waiting --watch`));
   const ready = id => steps.some(step => step.id === id && !step.off &&
@@ -304,7 +306,7 @@ async function connect(options) {
     console.log('\nIn Claude Code, try: Use AskUserQuestion to let me pick Blue or Green.');
   }
   if (ready('codex') || ready('claude')) {
-    console.log('Look for your project under "Needs your answer". Answer in the original tool to clear the line. A question left in plain chat appears under "Asked you in chat" when the turn ends.');
+    console.log('Look for your project under "Waiting for you" in the browser, or "Needs your answer" in the terminal. Answer in the original tool to clear the line. A question left in plain chat appears there too, when the turn ends.');
   }
   console.log('\nYour agents can read it too: a Pelote MCP server added without options now shows these waits. One started with --snapshot or --demo does not.');
   return failed ? 1 : 0;
@@ -326,10 +328,21 @@ const report = command === 'report' ? parseReport(rest) : undefined;
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
 const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
+// What is wrong in the line that was typed, in words. '' when only the help can answer.
+function wrong() {
+  const known = ['open', 'connect', 'waiting', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report'];
+  if (!known.includes(command)) return command === undefined ? '' : plain(`Unknown command: ${command}`);
+  if (!goodPort) return 'After --port, give a number from 0 to 65535.';
+  if (!allowed) return '';
+  const other = rest.find(option => !allowed.includes(option));
+  if (other !== undefined) return plain(`Unknown option for ${command}: ${other}`);
+  if (['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1) return 'Use one of --watch, --short and --json at a time.';
+  if (rest.includes('--bell') && !rest.includes('--watch')) return 'Use --bell with --watch.';
+}
 if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
-else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
-  rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
-  console.error(usage);
+else if (['--version', '-v'].includes(command) && !rest.length) console.log(version ?? 'unknown: the package.json of Pelote is missing');
+else if (wrong() !== undefined) {
+  console.error([wrong(), usage].filter(Boolean).join('\n\n'));
   process.exitCode = 2;
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
@@ -358,7 +371,7 @@ else if (command === 'open') {
   const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(process.env[name])} `).join('');
   try {
     const { open } = await import('./open.mjs');
-    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere) });
+    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere), update: () => renew(brief || anywhere) });
     for (const line of updated()) console.log(line);
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? `The port ${openPort} is already in use. Leave out --port to let Pelote choose.`

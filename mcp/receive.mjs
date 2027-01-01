@@ -3,7 +3,7 @@
 // Keeps one small file per open wait and removes it when the wait ends. No network, no output, no log.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 const short = value => createHash('sha256').update(String(value)).digest('hex').slice(0, 12);
@@ -228,6 +228,18 @@ function put(file, wait) {
   renameSync(next, file);
 }
 
+// Written in place, over as many signs: the answer may take this wait out meanwhile, and a new file would bring it back.
+const unconfirmed = '"confirmed":false';
+function confirm(last) {
+  if (last?.wait.confirmed !== false || !record()) return;
+  let open;
+  try {
+    const from = readFileSync(last.file).indexOf(unconfirmed);
+    open = openSync(last.file, 'r+');
+    if (from > 0) writeSync(open, '"confirmed":true ', from);
+  } catch { /* already gone */ } finally { if (open !== undefined) closeSync(open); }
+}
+
 // A prompt without an event of its own, such as a network request, is only known by its notification.
 // Every other prompt sends that notification too, and is already here.
 function known() {
@@ -240,7 +252,7 @@ function known() {
   // Claude Code sends it only while its prompt is on the screen. It says nothing when the person approves, so this is the one
   // proof that an approval is still open. The one asked last: an older one may be a command that runs since.
   const last = same.filter(({ wait }) => !newer(wait)).sort((a, b) => b.wait.at.localeCompare(a.wait.at))[0];
-  if (last?.wait.kind === 'approval' && !last.wait.confirmed && existsSync(last.file) && record()) put(last.file, { ...last.wait, confirmed: true });
+  confirm(last);
   return same.length > 0;
 }
 
@@ -277,7 +289,7 @@ if (mode === 'open' && !known()) {
   const root = projectRoot(event.cwd);
   const kind = name === 'Elicitation' ? 'form' : name === 'question.asked' || event.notification_type === 'question_asked' ? 'question' : questions[event.tool_name] ?? 'approval';
   const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),
-    at: new Date(at).toISOString(), ...asker, ...asksPelote(event), ...name === 'Notification' && { confirmed: true } };
+    at: new Date(at).toISOString(), ...asker, ...asksPelote(event), ...client === 'claude' && kind === 'approval' && { confirmed: name === 'Notification' } };
   const noted = file => { try { return JSON.parse(readFileSync(file)); } catch { return {}; } };  // {}: the first one.
   let file = join(waits, mine + call(event) + '.json');
   if (another(noted(file))) file = join(waits, mine + twin() + '.json');
