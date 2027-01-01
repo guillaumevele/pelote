@@ -66,7 +66,7 @@ Keep the part after `||`: Waybar hides a module whose command fails, and that wo
 
 ## If the bar and your terminal disagree
 
-A bar starts with its own environment.
+A bar starts with its own environment. In the setup for tmux or Waybar, replace only `pelote waiting --short`, and keep what follows it. In the menu bar script, use the two places at the top.
 
 - **Another `PATH`.** The command, or the `node` it needs, may not be found. Put the folder that `dirname "$(command -v pelote)"` prints in your terminal before the command. For example: `PATH=$HOME/.local/bin:$PATH pelote waiting --short`.
 - **Another Pelote folder.** If you set `PELOTE_HOME`, set it there too: `PELOTE_HOME=$HOME/.pelote-work pelote waiting --short`.

@@ -7,28 +7,17 @@
 </picture>
 </h1>
 
-**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote puts your Claude Code and Codex projects on one page and shows which ones wait for you.
+**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote puts your Claude Code and Codex projects on one page and shows which ones wait for you. Once connected, Mistral Vibe and OpenCode appear there too when they wait.
 
 ```sh
 npx --allow-git=all github:guillaumevele/pelote open
 ```
 
-Nothing to set up to see your projects. To see who is waiting, [connect your agents](#connect-your-own-agents) once. macOS or Linux, with Git and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
+This shows your projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
 
-<sub>The pictures show made-up projects, with question text turned on. It is off by default.</sub>
-
-## How a wait reaches you
-
-<p>
-<picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/trip-phone-dark.webp">
-<source media="(max-width: 600px)" srcset="assets/readme/trip-phone-light.webp">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/trip-dark.webp">
-<img src="assets/readme/trip-light.webp" width="100%" alt="Four steps. 1, your agent asks. 2, a small file lands on your computer. 3, Pelote shows it. 4, you answer in the agent.">
-</picture>
-</p>
-
-You answer in the tool that asked. Pelote never answers for you. Once the tool reports that the wait is over, the line goes away.
+- **You answer in the tool that asked.** Pelote never answers for you.
+- **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
+- **An empty list is not proof that nothing waits.** It means that nothing was reported. [What it cannot see](#what-it-can-and-cannot-see)
 
 **You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts five seconds, even with the page closed. It names the project and the tool, never the question. Codex approvals send none, because Codex can review them itself. Once the command is [installed](#connect-your-own-agents), `pelote notify` shows one right away. [Notifications, and their limits](mcp/README.md#notifications)
 
@@ -43,17 +32,32 @@ You answer in the tool that asked. Pelote never answers for you. Once the tool r
 </picture>
 </p>
 
+<sub>The pictures show made-up projects, with question text turned on. It is off by default.</sub>
+
 - **Waiting for you**: the project, what it needs, since when, and the tool to answer in.
-- **Recent projects**: their tools, their sessions and when each one last wrote something. Pelote opens the latest 400 session files, and says so when older ones are left out. “Active” means that something was written in the last five minutes and the turn is not over. When the files do not prove a state, Pelote says “unknown”.
+- **Recent projects**: their tools, their sessions and when each one last wrote something. “Active” means that something was written in the last five minutes and the turn is not over. When the files do not prove a state, Pelote says “unknown”.
 - **The last 24 hours**: a minute counts when a session wrote something in it. It is not the time you worked.
 
-`open` reads the sessions of Claude Code and Codex. Once connected, Mistral Vibe and OpenCode appear when they wait for you. [What it reads, and its limits](mcp/README.md#the-app-in-your-browser).
+Pelote opens the latest 400 session files, and says so when older ones are left out. [What it reads](mcp/README.md#the-app-in-your-browser)
+
+## How a wait reaches you
+
+<p>
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/trip-phone-dark.webp">
+<source media="(max-width: 600px)" srcset="assets/readme/trip-phone-light.webp">
+<source media="(prefers-color-scheme: dark)" srcset="assets/readme/trip-dark.webp">
+<img src="assets/readme/trip-light.webp" width="100%" alt="Four steps. 1, your agent asks. 2, a small file lands on your computer. 3, Pelote shows it. 4, you answer in the agent.">
+</picture>
+</p>
+
+The line goes away once the tool reports that the wait is over.
 
 ## Connect your own agents
 
 <a name="try-it"></a>
 
-**1. Install the `pelote` command.** The same line updates it later: then run `pelote connect` again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
+**1. Install the `pelote` command.** The same line updates it later: then run step 2 again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
 ```sh
 npm install -g --allow-git=all github:guillaumevele/pelote
@@ -80,7 +84,27 @@ pelote open
 
 Your project appears under **Waiting for you**. Pick a color in the tool, and the line goes away. Nothing there? [Check the first signal](mcp/README.md#first-signal).
 
-To leave Pelote, run `pelote disconnect`, then `npm uninstall -g pelote`. Disconnect first: it takes the hooks out of your settings. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out). If a settings file has moved, Pelote leaves its backup, which may contain keys, and prints the path.
+**To leave Pelote,** run this. It takes the hooks out of your settings, erases your Pelote lists and reports, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
+
+```sh
+pelote disconnect && npm uninstall -g pelote
+```
+
+## What it can and cannot see
+
+| Tool | Choices | Approval | Chat |
+| --- | :---: | :---: | :---: |
+| Claude Code 2.1.335 or later | Yes | Yes | Yes |
+| Codex 0.180.0 or later | In Plan mode | Yes | Yes |
+| Mistral Vibe 3.2.9 or later | Yes | Yes | No |
+| OpenCode 1.16.2 or later | Yes | Yes | No |
+
+- **Choices** are questions with options to pick.
+- **Approval**: the line can stay until the command you approved ends. Codex can also review a request itself.
+- **Chat** is a question left in a plain message. That is a guess, from a question mark at the end: it misses a request without one, and lists a question that the agent answered itself.
+- Cloud sessions are not seen.
+
+[Every known limit, by tool](mcp/LIMITS.md#what-pelote-cannot-see). If you only use Claude Code and run your sessions in the background, its own `claude agents` view may be enough.
 
 ## What stays on your computer
 
@@ -93,29 +117,13 @@ To leave Pelote, run `pelote disconnect`, then `npm uninstall -g pelote`. Discon
 </picture>
 </p>
 
-- **`open` only reads.** Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on.
-- **Question text stays off** unless you add `--show-questions` to `connect`. It is then kept on your disk until you answer. Vibe never gives it.
+- **`open` only reads.** Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on with `--show-questions`. Vibe never gives it.
 - **Keep `~/.pelote` private.** Copies of your settings can contain keys, and [`pelote report`](mcp/README.md#from-a-script-or-another-agent) always saves its text.
 - **Pelote contacts no service to build this page or the list.** `npx` and `git` fetch Pelote from GitHub. Two options ask others when you use them: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) and [plan limits](mcp/README.md#plan-limits).
 
-## What it can and cannot see
-
-| Tool | Choices | Approval | Chat |
-| --- | :---: | :---: | :---: |
-| Claude Code 2.1.335 or later | Yes | Yes | Yes |
-| Codex 0.180.0 or later | In Plan mode | Yes | Yes |
-| Mistral Vibe 3.2.9 or later | Yes | Yes | No |
-| OpenCode 1.16.2 or later | Yes | Yes | No |
-
-**Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, or just before a final list of choices, outside code and links. That is a guess: it misses a request without one, and lists a question that the agent answered itself. The page says so on the line.
-
-**An empty list means that nothing was reported.** It is not proof that nothing waits. Cloud sessions are not seen. An approval can stay listed until its command ends. [Limits by tool](mcp/README.md#what-it-does)
-
-If you only use Claude Code and run your sessions in the background, its own `claude agents` view may be enough.
-
 ## The same list in a terminal
 
-Add `--bell` for a sound when a new wait lasts five seconds. Codex approvals stay silent, because Codex can review them itself.
+Add `--bell` for a [sound](mcp/README.md#from-any-folder) when a new wait lasts five seconds.
 
 ```sh
 pelote waiting --watch
@@ -130,11 +138,11 @@ pelote waiting --watch
 </picture>
 </p>
 
-`pelote demo` prints it with made-up projects. It does not read or change your agent settings.
+`pelote demo` prints it with made-up projects. It reads and changes nothing.
 
 ## Go further
 
-- [Show a count](mcp/README.md#from-any-folder) in tmux or in a status line.
+- [Show the count in a status bar](mcp/extras/README.md): tmux, the macOS menu bar with SwiftBar or xbar, Waybar.
 - [Add GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) that wait for a decision to the same list.
 - [Let an agent read the list](mcp/README.md#add-it-to-a-client) through the optional MCP server. The client may pass what it reads to its model.
 - [See Pelote on a phone](PHONE.md): a film, and a [demo in your browser](https://guillaumevele.github.io/pelote/). That app is private, and does more than what you install here.
