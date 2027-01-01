@@ -140,3 +140,17 @@ test('a receiver that was stopped is not called a change of the tool', t => {
   assert.match(stdout, /^An event of Claude Code was lost, so a wait may be missing\. .*Run: .*connect --claude$/m);
   assert.doesNotMatch(stdout, /cannot be read|may have changed/);
 });
+
+test('a request noted before the computer slept is still shown when it wakes', t => {
+  const w = world(t);
+  assert.equal(w.run('connect', '--yes', '--claude').status, 0);
+  const folder = readdirSync(w.state).find(name => name.startsWith('settings-claude-')).slice(16, 28);
+  const marker = 'claude-open.AAAAAA', file = join(w.state, 'waits', marker), then = new Date(Math.floor(Date.now() / 1000 - 3600) * 1000);  // A whole second: a file date may round the rest.
+  writeFileSync(file, 's1\n\n');
+  utimesSync(file, then, then);
+  const { status, stderr } = spawnSync(process.execPath, [join(w.state, 'receive.mjs'), w.state, 'claude', 'open', marker, 'quiet', folder], { env: w.env, encoding: 'utf8',
+    input: JSON.stringify({ session_id: 's1', cwd: w.project, hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } }) });
+  assert.equal(status, 0, stderr);
+  const waits = readdirSync(join(w.state, 'waits')).filter(name => name.endsWith('.json')).map(name => JSON.parse(readFileSync(join(w.state, 'waits', name), 'utf8')));
+  assert.deepEqual(waits.map(({ kind, at }) => [kind, at]), [['approval', then.toISOString()]]);
+});

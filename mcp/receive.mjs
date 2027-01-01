@@ -160,6 +160,8 @@ const [home, client, mode, marker, show, folder, ...parents] = process.argv.slic
 const waits = join(home, 'waits');
 const time = file => { try { return statSync(file).mtimeMs; } catch { return NaN; } };
 const at = time(join(waits, marker));
+// Read now: once the computer has slept, this marker is old enough to be removed with the leftovers, here or by another event.
+const before = (() => { try { return markerInfo(join(waits, marker)).prior; } catch { return undefined; } })();
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
 // 3 tells hook.sh that this event cannot be read. Any other failure, such as a full disk, says nothing about the tool.
@@ -278,9 +280,8 @@ for (const row of readdirSync(waits).filter(row => own.test(row))) {
 // at the same path. Notifications also wait for earlier requests, never
 // for a later request that is itself waiting for this turn to finish.
 if (mode === 'open' && client !== 'vibe') {
-  const { prior } = markerInfo(join(waits, marker));
-  if (name === 'Notification') await settled(prior);
-  else if (prior) await settled(prior.filter(row => {
+  if (name === 'Notification') await settled(before);
+  else if (before) await settled(before.filter(row => {
     if (row.startsWith(client + '-close.')) return true;
     try { return markerInfo(join(waits, row)).ends; } catch { return false; }
   }));
