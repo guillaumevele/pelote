@@ -2,6 +2,15 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
+## Next version
+
+The hooks are the same as in 1.5.1: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again.
+
+Corrected:
+
+- On a slow computer, `pelote ask --wait` could say `waiting` when the answer was there, if another reader had just put it back. Nothing was lost: the next `--wait` gave it. It now looks a last time.
+- For an instant, the page could still show a question whose answer an agent was taking. A click at that moment saved nothing.
+
 ## 1.5.1
 
 Run `pelote connect` again after this update, with the options you chose: one correction is in the file that your tools start. The lines in your settings stay the same, so Codex should not ask you to review them again. Then close the `pelote open` that still runs, and start it again.
