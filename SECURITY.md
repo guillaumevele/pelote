@@ -1,0 +1,21 @@
+# Security
+
+## Versions
+
+Only the latest version is corrected. [What changed](CHANGELOG.md) says when an update matters for your security, and whether to run `pelote connect` again.
+
+## What Pelote reads, writes and sends
+
+- **It reads** the session files of Claude Code and Codex for the page, the settings of the tools you connect, what their hooks report, and the lists you add.
+- **It writes** in `~/.pelote`, readable by you only. `pelote connect` also adds its hooks to the settings of your tools, after it asks you, and `pelote disconnect` takes them out. The optional plan limits keep their results in `~/.cache/pelote`.
+- **It sends nothing by itself.** The page is served on `127.0.0.1` only, at an address with a key. Two options ask other services, through tools you already have: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) through `gh`, and [plan limits](mcp/README.md#plan-limits) through each client. With the MCP server, your client may pass what it reads to its model.
+
+`~/.pelote` can hold copies of your settings, with the keys written in them: do not share it. [What is kept](mcp/LIMITS.md#what-is-kept)
+
+## What counts as a flaw
+
+For example: a project, a web page or another user of the computer that makes Pelote run a program, reads the page or `~/.pelote`, or changes your settings. So is a text that Pelote keeps or shows, when this page or the guide says that it does not.
+
+A program that already runs under your account can read and change your files, with or without Pelote.
+
+There is no private way to report a flaw here yet. Please do not write its details in a public issue.

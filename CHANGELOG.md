@@ -10,10 +10,12 @@ The hooks are the same as in 1.4.0: if you come from that version, there is noth
 
 Corrected:
 
+- A tool that had stopped, but that its parent program had not cleared yet, could still be counted as waiting. It is now under "to check".
 - Reading the plan limits of Grok could leave an MCP server running each time, when Claude Code or Cursor had one set up. Pelote now opens Grok without those servers, and closes what Grok or Vibe left behind, once it had a few seconds to finish. A restart of the computer ends the servers left by earlier versions.
 - `connect` leaves a damaged `hooks.toml` of Mistral Vibe as it is, and gives the line to correct. 1.4.0 could add its lines to it, and Vibe would then run none of them.
 - The guide said that the note of an ended turn goes after about a day. In a session that you leave open, it stays until the next event of that session, with the text of its question if you chose `--show-questions`.
 - The guide now says, where you connect, that sessions already open are not followed, and that OpenCode may first show an empty screen. It also says which command needs a copy of the code, and that `pelote open` always shows the text of a `pelote report`.
+- [SECURITY.md](SECURITY.md) says what Pelote reads, writes and sends. The [limits](mcp/LIMITS.md#what-pelote-cannot-see) now say that an agent in a container or on another computer is not followed.
 - A picture of the README said that `pelote open` writes nothing. It changes no settings, and notes its own process number once you are connected.
 
 ## 1.4.0

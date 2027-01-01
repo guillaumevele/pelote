@@ -16,6 +16,9 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 - Hooks turned off in the settings of one project, or by your organization, are not noticed.
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends. `waiting` says so once, under the list, and the MCP server on each line.
 - A tool you did not open is silent too. Cloud sessions do not run the hooks of your computer.
+- An agent that runs on another computer through SSH, or in a container, is not followed: it normally uses the settings and the home folder of that place, and this Pelote is not connected there.
+- After an update of Pelote, your tools keep the hooks of the version before until you run `connect` again.
+- A click on a notification does not open the agent.
 - A project is the folder that holds `.git`. Without a repository, it is the folder where the tool is working at that moment, so one project may appear under two names.
 - Two identical requests open at the same time in one terminal count as one. For two questions of Claude Code, that means the same words, the same title and the same choices.
 - Usage, tasks and machines are empty: hooks do not report them.
