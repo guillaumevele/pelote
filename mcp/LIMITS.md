@@ -118,9 +118,9 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 - The file of an open wait holds the tool, the project folder name, the time, the kind of wait, the process number and start time of the tool, and fingerprints of the session, the request, the project folder and the settings folder.
 - It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of any tool removes it. `disconnect` removes it at once.
-- The note of an ended turn also holds the identifier of its session as the tool gives it, until the next event of that session or for about a day.
+- The note of an ended turn also holds the identifier of its session as the tool gives it and, with `--show-questions`, the question it ended with. It stays until the next event of that session, such as your next message or its end: in a session that you leave open, that can be days. If the tool was killed, the next event of any tool removes it after a day. To erase the texts at once, run `pelote connect` without `--show-questions`.
 - Each run of `connect` sets the choice about question text for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once.
-- While `pelote open` runs with connected tools, `notifier.json` holds its process number and start time, so that only one Pelote notifies. It goes when `open` stops.
+- While `pelote open` runs with connected tools, `notifier.json` holds its process number and start time, so that only one Pelote notifies. It goes when `open` stops. If this folder is read-only, two of them both notify.
 - Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
 ## Settings files
@@ -128,7 +128,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 **What `connect` refuses, and what it rewrites**
 
 - In the settings of Claude Code and Codex, Pelote refuses comments, repeated keys, incomplete JSON, an invisible mark at the start of the file (BOM), numbers with more than 15 digits and exponents that would overflow or risk losing precision. It also leaves a file that you made read-only. Otherwise it rewrites the file, which can change its spacing.
-- In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. A list written as `hooks = [...]` is refused, and so is an entry of Pelote whose `command` line was changed by hand, or to which a line was added: Pelote then changes nothing and says which entries to take out. Do not edit the entries of Pelote: a new value on one of its own lines may be put back without a word.
+- In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. Vibe reads nothing of a damaged file, so Pelote refuses it and gives the line to correct. It does not see every mistake, such as a key written twice. A list written as `hooks = [...]` is refused, and so is an entry of Pelote whose `command` line was changed by hand, or to which a line was added: Pelote then changes nothing and says which entries to take out. Do not edit the entries of Pelote: a new value on one of its own lines may be put back without a word.
 - `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours.
 - If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
 
@@ -156,7 +156,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 - The automated tests run on Linux and macOS. So far, readings with real accounts have only been checked on macOS.
 - A failed sign-in may appear as `sign_in` or `unknown`. These screens belong to their makers: after an update, a row may become `unknown` until the reader is fixed.
 - Results stay in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), readable by you only, for ten minutes. When a client does not answer in time, its last measure stands in for up to six hours, with its own date in `at`. `--fresh` never does that.
-- With several accounts, the reading follows `CLAUDE_CONFIG_DIR`. Results are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh`.
+- With several accounts, the reading follows `CLAUDE_CONFIG_DIR`. Results are kept apart for each `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. After switching accounts in the same folder, run `python3 limits.py --fresh` in the `mcp` folder of [a copy of the code](README.md#from-a-copy-of-the-code).
 - Grok and Vibe are opened for a few seconds, so each new reading may add an empty session to their own history.
 - Grok may ask once whether you trust the empty folder Pelote opens it in. Pelote never answers for you. If Grok stays `unknown`, open it there once and accept:
 

@@ -1,8 +1,8 @@
 // The end of a turn: a question left in plain chat, or an agent that is simply done.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newCalls, readWaits } from './live.mjs';
 import { world } from './world.fixture.mjs';
@@ -131,6 +131,31 @@ test('two sessions keep their own ends', t => {
   w.fire('claude', 'SessionEnd', { session_id: 'left' });
   assert.doesNotMatch(see(w), /Asked you/);
   assert.match(see(w), /Turn ended/);
+});
+
+test('the question of an ended turn stays for days while its session is open, as the guide says, and connect without the option erases it', async t => {
+  const w = start(t, '--show-questions'), waits = join(w.state, 'waits');
+  w.fire('claude', 'Stop', stop('Shall I open the request?'));
+  const [name] = readdirSync(waits), file = join(waits, name), note = () => JSON.parse(readFileSync(file, 'utf8'));
+  const program = join(w.root, 'claude-alive');
+  symlinkSync('/bin/bash', program);
+  const client = spawn(program, ['-c', 'echo ready; read -r']);
+  t.after(() => client.kill());
+  await new Promise(done => client.stdout.once('data', done));
+  const old = new Date(Date.now() - 3 * 86_400_000);
+  writeFileSync(file, JSON.stringify({ ...note(), pid: client.pid, at: old.toISOString() }));
+  utimesSync(file, old, old);
+  w.fire('claude', 'Stop', stop('Done.', { session_id: 's2' }));
+  assert.equal(note().text, 'Shall I open the request?');
+  assert.match(readFileSync(join(import.meta.dirname, 'LIMITS.md'), 'utf8'), /in a session that you leave open, that can be days\. If the tool was killed, the next event of any tool removes it after a day\. To erase the texts at once, run `pelote connect` without/);
+  w.run('connect', '--yes');
+  assert.equal(note().text, undefined);
+  // The tool was killed.
+  client.kill();
+  await new Promise(done => client.once('exit', done));
+  utimesSync(file, old, old);
+  w.fire('claude', 'Stop', stop('Done.', { session_id: 's2' }));
+  assert.ok(!readdirSync(waits).includes(name));
 });
 
 test('disconnect leaves none of these notes', t => {

@@ -12,12 +12,12 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub without the option.
 
 ```sh
-npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.0"
+npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.1"
 ```
 
 The line names one version, in quotes: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. Until then the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
 
-Without installing, `npx --allow-git=all "github:guillaumevele/pelote#v1.4.0"` stands for `pelote` in every command. It takes a few seconds more each time.
+Without installing, `npx --allow-git=all "github:guillaumevele/pelote#v1.4.1"` stands for `pelote` in every command. It takes a few seconds more each time.
 
 Never use `sudo` with `pelote connect`. If you did with an earlier version, give the files back to yourself: `sudo chown -R "$(id -un)" ~/.pelote`, and the same for each settings file that `connect` names. Then run `pelote connect` again.
 
@@ -26,7 +26,7 @@ Never use `sudo` with `pelote connect`. If you did with an earlier version, give
 If your system refuses a global install, keep a copy instead. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install. `connect` prints the full line that works from any folder: keep the copy in place.
 
 ```sh
-git clone --depth 1 --branch v1.4.0 https://github.com/guillaumevele/pelote.git &&
+git clone --depth 1 --branch v1.4.1 https://github.com/guillaumevele/pelote.git &&
   cd pelote/mcp &&
   node pelote.mjs connect
 ```
@@ -39,7 +39,7 @@ pelote open
 
 It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, `--port N` picks the port, and `--no-notify` turns off the [notifications](#notifications). It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
 
-- **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`, and decisions only from the lists you added.
+- **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown.
 - **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and the page names the settings folders it does not hear.
 - **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought.
 - **Who can open it.** Only this computer: it listens on `127.0.0.1`. The address holds a key that changes at each start, and other sites are refused.
@@ -100,7 +100,7 @@ It shows what it would change, and asks first. To read each question in Pelote t
 These tools change often. `connect` accepts a version newer than the last one tried, and says so: ask that tool a first question, to see that it still reports. After an update of a tool, run `connect` again to check: if the hooks are already there, it changes nothing in your settings.
 
 - `--claude`, `--codex`, `--vibe` or `--opencode` limits it to one tool. After you install another tool, run `connect` again.
-- Restart the sessions that were already open.
+- Close the sessions that were already open, and open them again: until then, they are not followed.
 - Codex asks you to review the new hooks the next time you open it, and again if they change. Until you trust them, it reports nothing, and `waiting` says so.
 - The first time you open OpenCode with a plugin, it may show an empty screen for a minute or two: it downloads a package of its own.
 - If you use several settings folders, run `connect` once for each. `waiting`, the MCP server and `disconnect` then cover them all. [Several folders, or work and personal apart](LIMITS.md#several-settings-folders)
@@ -221,9 +221,9 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 | You answer, refuse, interrupt or close the session | The line goes away |
 | A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done`. After an hour without it, `idle` |
 | You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at" or "File dated", until the next `refresh` or change of the file |
-| Claude Code or OpenCode is killed before an answer | `idle`, "No news since". [Codex and Mistral Vibe differ](LIMITS.md#when-a-tool-stops-before-an-answer) |
+| Claude Code is killed, or OpenCode is closed or killed, before an answer | `idle`, "No news since". [Codex and Mistral Vibe differ](LIMITS.md#when-a-tool-stops-before-an-answer) |
 
-**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process, and fingerprints of the session, the request and the folders. It is removed when the wait ends. Commands and conversations are never kept. The text of a question is kept until you answer, only with `--show-questions`. To change that choice, run `connect` again with or without the option: Pelote asks first, and when you turn it off, the texts go at once. [Every field, and for how long](LIMITS.md#what-is-kept)
+**What is kept.** One small file per open wait, in `~/.pelote`, readable by you only: tool, project folder name, time, kind of wait, process, and fingerprints of the session, the request and the folders. It is removed when the wait ends. Commands and conversations are never kept. The text of a question is kept until you answer, only with `--show-questions`: in a session that you leave open, that can be days. To change that choice, run `connect` again with or without the option: Pelote asks first, and when you turn it off, the texts go at once. [Every field, and for how long](LIMITS.md#what-is-kept)
 
 **Never share `~/.pelote`.** Until `disconnect` puts them back, it also holds a full copy of your settings from before, with any key written in them. The copy is encoded, so you would not notice the key.
 
@@ -343,7 +343,7 @@ The `pelote://contract` resource describes the statuses and how to read them. Th
 
 ## Plan limits
 
-Ask your agent “Which of my AI plans has room left?” `pelote_limits` runs [limits.py](limits.py) with Python 3, on macOS or Linux. You can also run it alone: `python3 limits.py`.
+Ask your agent “Which of my AI plans has room left?” `pelote_limits` runs [limits.py](limits.py) with Python 3, on macOS or Linux. You can also run it alone, with `python3 limits.py` in the `mcp` folder of [a copy of the code](#from-a-copy-of-the-code): the installed command does not hold it.
 
 | Provider | Client | Where the number comes from | What you get |
 | --- | --- | --- | --- |
@@ -355,7 +355,7 @@ Ask your agent “Which of my AI plans has room left?” `pelote_limits` runs [l
 
 The script reads no token and sends no prompt to a model: each client answers with the sign-in it already has, and may contact its own provider. Each row has a `state`: `measured`, `sign_in`, `missing` or `unknown`. Only `measured` has limits. `used` is the percentage already used, rounded down, so 0 may mean a little, and `resets` is a UTC date.
 
-Results are used again for ten minutes: opening five clients takes about twenty seconds. `python3 limits.py --fresh` asks again, for example after you switch accounts. [Old measures, several accounts, and a Grok row that stays `unknown`](LIMITS.md#plan-limits)
+Results are used again for ten minutes: opening five clients takes about twenty seconds. In that same folder, `python3 limits.py --fresh` asks again, for example after you switch accounts. [Old measures, several accounts, and a Grok row that stays `unknown`](LIMITS.md#plan-limits)
 
 ## Import GitHub issues
 

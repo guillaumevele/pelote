@@ -2,6 +2,17 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
+## 1.4.1
+
+The hooks are the same as in 1.4.0: if you come from that version, there is nothing to connect again.
+
+Corrected:
+
+- `connect` leaves a damaged `hooks.toml` of Mistral Vibe as it is, and gives the line to correct. 1.4.0 could add its lines to it, and Vibe would then run none of them.
+- The guide said that the note of an ended turn goes after about a day. In a session that you leave open, it stays until the next event of that session, with the text of its question if you chose `--show-questions`.
+- The guide now says, where you connect, that sessions already open are not followed, and that OpenCode may first show an empty screen. It also says which command needs a copy of the code, and that `pelote open` always shows the text of a `pelote report`.
+- A picture of the README said that `pelote open` writes nothing. It changes no settings, and notes its own process number once you are connected.
+
 ## 1.4.0
 
 **Security: update if you have 1.3.1 or earlier.** `pelote connect` looks for your tools on the PATH, and runs each one to read its version. When it was started through `npx` in a folder with a `node_modules/.bin`, or when the PATH had a relative folder, it could run a program of that folder named `claude`, `codex`, `vibe` or `opencode`. A project from someone else could hold such a program. Pelote no longer runs a program from these places.
