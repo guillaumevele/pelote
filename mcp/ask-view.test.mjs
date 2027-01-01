@@ -103,6 +103,16 @@ test('"none of these" can be sent, with or without a comment, and even when an i
   assert.doesNotMatch(view.html, /po-pris|<img/);
 });
 
+test('only an image that is on the screen has a button to enlarge it, outside the card that picks it', async () => {
+  const view = await screen(state([images]), { image: async (_, number) => ({ ok: number === 1, blob: async () => ({}) }) });
+  await view.go(name);
+  assert.deepEqual([...view.html.matchAll(/data-po-loupe="(\d)" aria-label="([^"]+)"/g)].map(([, ...one]) => one), [['0', 'Enlarge A']]);
+  assert.doesNotMatch(view.html, /<label(?:(?!<\/label>)[^])*data-po-loupe/);
+  const words = await screen(state([texts]));
+  await words.go(name);
+  assert.doesNotMatch(words.html, /data-po-loupe/);
+});
+
 test('two clicks send once', async () => {
   const view = await screen(state([texts]));
   let done;

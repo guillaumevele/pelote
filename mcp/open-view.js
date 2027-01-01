@@ -103,6 +103,8 @@
     askSendOne: ['Envoyer {t}', 'Send {t}', '{t} を送信', '{t} 보내기', '发送 {t}', '傳送 {t}', 'Enviar {t}', 'Invia {t}'],
     askSending: ['Envoi en cours', 'Sending', '送信中', '보내는 중', '正在发送', '正在傳送', 'Enviando', 'Invio in corso'],
     askSaved: ['Réponse enregistrée : {t}', 'Answer saved: {t}', '回答を保存しました：{t}', '답변 저장됨: {t}', '已保存回答：{t}', '已儲存回答：{t}', 'Respuesta guardada: {t}', 'Risposta salvata: {t}'],
+    askZoom: ['Agrandir', 'Enlarge', '拡大', '확대', '放大', '放大', 'Ampliar', 'Ingrandisci'],
+    askZoomEnd: ['Fermer', 'Close', '閉じる', '닫기', '关闭', '關閉', 'Cerrar', 'Chiudi'],
     askNone: ['Aucune ne me convient', 'None of these', 'どれも合わない', '마음에 드는 것이 없음', '都不合适', '都不適合', 'Ninguna me convence', 'Nessuna mi convince'],
     askNoneSend: ['Envoyer « aucune »', 'Send “none”', '「どれも合わない」を送信', '“없음” 보내기', '发送“都不合适”', '傳送「都不適合」', 'Enviar «ninguna»', 'Invia «nessuna»'],
     askNoneSaved: ['Réponse enregistrée : aucune', 'Answer saved: none', '回答を保存しました：どれも合わない', '답변 저장됨: 없음', '已保存回答：都不合适', '已儲存回答：都不適合', 'Respuesta guardada: ninguna', 'Risposta salvata: nessuna'],
@@ -315,10 +317,21 @@
     return `<div class="tete po-entete" data-brut><div><h1 id="po-demande" ${one.question.length > 90 ? 'data-long' : ''}>${safe(one.question)}</h1>${one.context ? `<p class="po-contexte" id="po-contexte"><b>${say('askSays')}</b> ${safe(one.context)}</p>` : ''}</div><p class="sous"><b>${safe(one.project)}</b> · ${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })} · ${say('askBy')}</p></div>${notes()}
       <div class="po-demande" data-brut data-k="po-${one.token}"><div class="po-choix" role="radiogroup" aria-labelledby="po-demande" ${one.context ? 'aria-describedby="po-contexte" ' : ''}data-n="${one.options.length}" data-forme="${words ? 'mots' : high ? 'haut' : 'large'}">${one.options.map((option, i) => {
         const letter = letters[i];
-        return `<label data-k="po-${letter}"><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" aria-labelledby="po-l-${letter} po-t-${letter}" ${now.option === letter ? 'checked' : ''} ${!shows(one, i) || sending ? 'disabled' : ''}><b id="po-l-${letter}">${letter}</b>${option.image === undefined ? '' : ` <span id="po-t-${letter}">${safe(option.image)}</span>`}</span></label>`;
+        return `<div class="po-un" data-k="po-${letter}"><label><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" aria-labelledby="po-l-${letter} po-t-${letter}" ${now.option === letter ? 'checked' : ''} ${!shows(one, i) || sending ? 'disabled' : ''}><b id="po-l-${letter}">${letter}</b>${option.image === undefined ? '' : ` <span id="po-t-${letter}">${safe(option.image)}</span>`}</span></label>${option.image !== undefined && shows(one, i) ? `<button type="button" class="po-loupe" data-po-loupe="${i}" aria-label="${say('askZoom')} ${letter}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>` : ''}</div>`;
       }).join('')}<label class="po-aucune" data-k="po-none"><span class="po-nom-choix"><input type="radio" name="po-choix" value="none" aria-labelledby="po-t-none" ${now.option === 'none' ? 'checked' : ''} ${sending ? 'disabled' : ''}><span id="po-t-none">${say('askNone')}</span></span></label></div>
       <div class="po-envoi" data-k="po-envoi"><label for="po-mot">${say('askNote')}</label><textarea id="po-mot" rows="2" maxlength="1000" ${sending ? 'readonly' : ''}>${safe(now.comment)}</textarea>
         <p class="po-note" role="status" ${['changed', 'failed'].includes(now.status) ? 'data-grave' : ''}>${say(status)}</p><button type="button" class="b" data-po-envoi="${one.id}" ${!now.option || sending ? 'disabled' : ''}>${now.option === 'none' ? say('askNoneSend') : now.option ? say('askSendOne', { t: now.option }) : say('askSend')}</button></div></div>`;
+  };
+  // The same image, as large as the window. It only shows: nothing is picked or sent from there.
+  const enlarge = (one, i) => {
+    const large = document.createElement('dialog'), letter = letters[i];
+    large.id = 'po-grand';
+    large.setAttribute('aria-label', `${letter} ${one.options[i].image}`);
+    large.innerHTML = `<p><b>${letter}</b> <span>${safe(one.options[i].image)}</span><button type="button" class="b">${say('askZoomEnd')}</button></p><img src="${picture(one, i).url}" alt="">`;
+    large.addEventListener('click', () => large.close());
+    large.addEventListener('close', () => large.remove());
+    document.body.append(large);
+    large.showModal();
   };
   const send = async one => {
     const mine = drafts.get(one.id), { option, comment } = mine;
@@ -409,6 +422,10 @@
       const one = asked('ask-' + at('[data-po-envoi]').dataset.poEnvoi);
       // Not a click that a script of the page made.
       if (one && event.isTrusted) send(one);
+    } else if (at('[data-po-loupe]')) {
+      own(event);
+      const one = asked(page), i = Number(at('[data-po-loupe]').dataset.poLoupe);
+      if (one && shows(one, i)) enlarge(one, i);
     } else if (at('.po-demande')) own(event);
     else if (at('[data-po-copie]')) {
       own(event);

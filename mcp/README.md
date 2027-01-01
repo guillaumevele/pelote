@@ -244,7 +244,7 @@ An agent or a script shows 2 to 4 images or texts, and gets back the one that th
 pelote ask "Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --image green.png
 ```
 
-It prints an identifier. The choices are on the page of `pelote open`, side by side, with a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
+It prints an identifier. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
 
 ```sh
 pelote ask --wait IDENTIFIER
