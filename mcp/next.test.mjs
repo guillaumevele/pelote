@@ -150,11 +150,14 @@ test('outside tmux nothing moves, and the place to look is said', t => {
 // The real one, when this computer has it: its own server, its own folder, and a client inside that reports like Claude Code does.
 const tmux = program('tmux');
 test('in a real tmux, next goes to the pane that waits and types nothing', { skip: !tmux && 'tmux is not installed' }, async t => {
+  // First, because the folder with the two sockets goes away after the test: without them, tmux cannot be asked to stop.
+  let stop = () => {};
+  t.after(() => stop());
   const w = world(t, { codex: null }), socket = join(w.root, 's');
   const env = { ...w.env, TERM: 'xterm-256color', LC_ALL: 'C.UTF-8', SHELL: '/bin/sh', TMUX_TMPDIR: w.root };
   const on = name => (...args) => spawnSync(tmux, ['-f', '/dev/null', '-S', name, ...args], { env, encoding: 'utf8', cwd: w.root });
   const inner = on(socket), outer = on(join(w.root, 'o')), say = (...args) => inner(...args).stdout.trim();
-  t.after(() => { inner('kill-server'); outer('kill-server'); });
+  stop = () => { inner('kill-server'); outer('kill-server'); };
   w.run('connect', '--yes');
   const { command } = JSON.parse(readFileSync(w.file('claude'), 'utf8')).hooks.PermissionRequest[0].hooks[0];
   // Names that tmux, a shell or a terminal would obey if they ever reached them.
