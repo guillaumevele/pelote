@@ -2,7 +2,7 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
-## Not released yet
+## 1.4.2
 
 Run `pelote connect` again after this update, with the options you chose: two corrections are in the files that your tools start. Until then, the hooks of the version before go on as they were. The lines in your settings stay the same, so Codex should not ask you to review them again.
 
@@ -10,6 +10,11 @@ Corrected:
 
 - The end of a turn was missed if Claude Code or Codex put other spaces in what they report. Neither does today.
 - A request made just before the computer went to sleep could be lost when it woke up.
+- A `hooks.toml` of Mistral Vibe damaged after `connect` is now said, with the line to correct. Vibe may then run no hook at all, and Pelote kept saying that it was heard.
+- In `pelote waiting`, a question asked in chat more than an hour ago, in a session that Pelote could not check, was listed twice.
+- When Pelote closes what Grok or Vibe left behind, it checks each program again just before it stops it, in case another one took its number.
+- After an import of issues, the command to read GitHub again was one that the installed `pelote` cannot run. It is now the one of the copy of the code.
+- `pelote open` said that it changes nothing. It changes no settings, and notes its own process number once you are connected. The MCP server said that a question in plain text is never seen: one at the end of a turn of Claude Code or Codex is guessed.
 
 ## 1.4.1
 

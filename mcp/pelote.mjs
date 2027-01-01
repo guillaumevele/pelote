@@ -55,7 +55,7 @@ function every(last, of = clientNames) { return listed(ids.map(id => of[id]), la
 const usage = `Usage: ${me} <command>
 
   open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
-                                       On this computer only. It reads your sessions and changes nothing.
+                                       On this computer only. It reads your sessions and changes no settings.
     --no-notify                        Without the notification for a new wait that lasts.
   notify                               Show a made-up notification now, to check that yours can be seen.
   connect [--yes] [--show-questions]   Listen to ${every('and')}.
@@ -112,7 +112,7 @@ function listOf(rows, kinds = new Map()) {
   const lines = [];
   for (const [title, code, keep] of [
     ['Needs your answer', '1;35', r => !r.quiet && !['approval', 'list', 'turn'].includes(r.kind)],
-    ['Asked you in chat', '1;35', r => r.kind === 'turn' && r.asks],
+    ['Asked you in chat', '1;35', r => !r.quiet && r.kind === 'turn' && r.asks],
     ['Needs an approval', '1;33', r => !r.quiet && r.kind === 'approval'],
     ['No news', '1;90', r => r.quiet],
     ['From your lists', '1;35', r => r.kind === 'list']

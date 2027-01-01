@@ -493,3 +493,14 @@ test('the text of a question never goes to the Pelote of another OpenCode folder
   await ask('q3');
   assert.match(notes(w), /Secret plan/);
 });
+
+test('a hooks.toml damaged after connect is said: Mistral Vibe may then run no hook at all', t => {
+  const w = world(t, both), file = w.file('vibe');
+  assert.equal(w.run('connect', '--vibe', '--yes').status, 0);
+  assert.ok(vibe(w, 'notification', approval('bash')) > 0);
+  const own = text(file), said = () => { const { stdout, stderr } = w.run('waiting'); return stdout + stderr; };
+  assert.doesNotMatch(said(), /damaged/);
+  put(file, own + '\n[[hooks]]\nname = "next\n');
+  assert.match(said(), new RegExp(`Line ${own.split('\n').length + 2} of the settings of Mistral Vibe is damaged`));
+  assert.match(w.run('waiting', '--short').stdout, /Mistral Vibe not heard/);
+});

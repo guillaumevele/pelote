@@ -79,12 +79,12 @@ export function createPeloteServer({ load, loadFor = () => load(), repository, l
     throw new TypeError('Invalid repository name.');
   }
   const slug = repository && repositoryId(repository);
-  const server = new McpServer({ name: 'pelote', version: '1.4.1' }, { instructions:
+  const server = new McpServer({ name: 'pelote', version: '1.4.2' }, { instructions:
     'Pelote tells you which project is waiting for a person and how much of each AI plan is used. It only reads. ' +
     'When source is "demo", say the projects are made up, and that the user can see their own by running ' +
     '`node pelote.mjs connect` in the mcp folder of Pelote, and by taking --demo out if this server was added with it. Never run it for them. ' +
     'When source is "local" and the list is empty without a filter, no question, plan or approval was reported: ' +
-    'a question an agent wrote as plain text is not detected. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
+    'a question an agent wrote as plain text is only guessed, when Claude Code or Codex ends its turn, and may be missed. When there are `notes`, Pelote cannot hear a tool: repeat them, and never say that nothing is waiting. ' +
     '`connected` lists all that Pelote was connected to: it knows nothing of another tool or settings folder. ' +
     'Give the snapshot date with any fact. ' +
     'A next step that starts with "Decide:" comes from imported issues or a file: `phase` gives its date, it is not a wait of this moment, and it may be settled since. ' +

@@ -214,3 +214,15 @@ finally: near.kill()`;
     { encoding: 'utf8', env: { HOME: home, PATH: process.env.PATH, PYTHONIOENCODING: 'utf-8' } });
   assert.equal(out.trim(), "[33] ['false', 'false'] False True True");
 });
+
+test('limits: a program that takes the number of another one while Pelote closes them gets no signal', () => {
+  const code = `
+import runpy, sys, types
+close = runpy.run_path(sys.argv[1])['close']; rows = {41: (1, 'a'), 42: (1, 'b')}; told = []; now = [0]
+def kill(p, s): told.append(p); rows.pop(41, None); rows[42] = (1, 'another')
+def sleep(s): now[0] += s
+def clock(): now[0] += .01; return now[0]
+close.__globals__.update(programs=lambda: dict(rows), os=types.SimpleNamespace(kill=kill), time=types.SimpleNamespace(time=clock, sleep=sleep))
+close({41: 'a', 42: 'b'}); print(told)`;
+  assert.equal(execFileSync('python3', ['-B', '-c', code, join(import.meta.dirname, 'limits.py')], { encoding: 'utf8' }).trim(), '[41]');
+});

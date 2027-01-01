@@ -245,6 +245,8 @@ test('without any process to look at, a question in chat stays to check, and an 
     writeFileSync(file(only()), JSON.stringify(wait));
     const rows = readWaits(w.state);
     assert.deepEqual([rows.length, rows.every(row => row.quiet)], [left, true], text);
+    // Under one title only.
+    assert.equal(see(w).split('Atlas').length - 1, left, text);
     w.fire('claude', 'UserPromptSubmit');
   }
 });

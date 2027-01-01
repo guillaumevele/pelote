@@ -58,3 +58,13 @@ test('nothing calls a turn that ended a finished work', t => {
   assert.match(said, /Turn ended {2}Atlas just now/);
   assert.doesNotMatch(said, /finished/i);
 });
+
+test('Pelote does not say more than it does', t => {
+  const read = name => readFileSync(join(import.meta.dirname, name), 'utf8');
+  // "open" notes its own process number.
+  for (const name of ['open.mjs', 'pelote.mjs']) assert.doesNotMatch(read(name), /your sessions and changes nothing/, name);
+  // The end of a turn is read, and a question in plain text is guessed there.
+  assert.doesNotMatch(read('server.mjs'), /plain text is not detected/);
+  // The installed command cannot refresh: that needs the packages of a copy of the code.
+  assert.doesNotMatch(read('from-issues.mjs'), /with "pelote refresh"/);
+});

@@ -96,6 +96,8 @@ def close(left):
             still = [p for p, start in left.items() if p in rows and rows[p][1] == start]
             if not still: return
             for p in still if s and not told else []:
+                # Read again each time: another program may have taken this number since.
+                if programs().get(p, (0, None))[1] != left[p]: continue
                 try: os.kill(p, s)
                 except OSError: pass
             told = True; time.sleep(.2)

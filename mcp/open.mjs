@@ -277,7 +277,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   // A terminal that closes ends what it shows. Started in the background, with its words in a file, Pelote goes on:
   // Node.js forgets what "nohup" asked for, so it has to be said here.
   process.on('SIGHUP', process.stdout.isTTY ? stop : () => {});
-  say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes nothing. Press Ctrl C to stop.`);
+  say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes no settings. Press Ctrl C to stop.`);
   // Said once in the terminal. The next ones are still tried, and the page follows.
   let complained = false;
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };

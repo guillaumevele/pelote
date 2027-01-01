@@ -71,7 +71,7 @@ if (isMain(import.meta.filename)){
     if(save)await writeFile('pelote-import.json',result,{flag:'wx',mode:0o600});
     else if(add){
       const count=addImport(name.trim(),data,peloteHome(),status);
-      console.log(plain(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". Read again with "pelote refresh".`));
+      console.log(plain(`${name.trim()}: ${count===1?'1 decision':count+' decisions'} in the list of "pelote waiting". To read GitHub again, run "node pelote.mjs refresh" in this folder.`));
     } else process.stdout.write(result);
   } catch (error) {
     console.error(error.code==='EEXIST'?'pelote-import.json already exists. Nothing was replaced.':

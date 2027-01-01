@@ -5,6 +5,7 @@ import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync 
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { canonical, listsFolder, readLists } from './lists.mjs';
+import { damagedLine } from './toml.mjs';
 
 export { canonical };
 
@@ -176,6 +177,8 @@ function broken(home, { id, folder, file, asked, hooks, damaged }, paths) {
     if (error.code === 'ENOENT') return moved;
     return `The settings of ${name} cannot be read, so its silence proves nothing.`;
   }
+  const bad = id === 'vibe' && damagedLine(text);
+  if (bad) return `Line ${bad} of the settings of ${name} is damaged, so ${name} may run no hook at all. Correct it: until then, its silence proves nothing.`;
   let found = 0, any = 0;
   try { found = countHooks(data, home, id, folder); any = countHooks(data, home, id, ''); } catch { /* hooks of a shape nobody knows */ }
   if (!found && any) return moved;  // Written for another settings folder.
