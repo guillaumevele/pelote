@@ -100,10 +100,12 @@ function chatQuestion(message) {
   // Stands for code and links. The sign after a link still ends its sentence.
   const hidden = '\uE000';
   const text = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '').replace(/^[ \t]*~~~[^]*?(?:^[ \t]*~~~|$(?![^]))/gm, '');
-  // Lines set back by four spaces are code, unless they belong to a list or end with a question mark.
+  // Lines set back by four spaces are code, unless they end with a question mark or read like the words of a list.
   const listed = /^ {0,3}(?:[-*+]|\d+[.)])\s/m.test(text);
-  const last = (listed ? text : text.split('\n').filter(line => !/^(?: {4}|\t)/.test(line) || /[?？!][*_"'”’»)\]]*$/.test(line.trimEnd())).join('\n'))
-    .replace(/\]\([^()\n]*\)/g, ']' + hidden)
+  const code = line => /^(?: {4}|\t)/.test(line) && !/[?？!][*_"'”’»)\]]*$/.test(line.trimEnd()) && (!listed || /[;{}]|=>| = |\?\? |\breturn\b/.test(line));
+  const last = text.split('\n').filter(line => !code(line)).join('\n')
+    // The words of a link are a title: "[How do I start it?](README.md)".
+    .replace(/\[[^\[\]\n]*\]\([^()\n]*\)/g, hidden).replace(/\]\([^()\n]*\)/g, ']' + hidden)
     // A mark inside an address or an expression ends no sentence: "page.html?mode=1", "a?.b".
     .replace(/(?<!\?)\?+(?=[\w=&%#/$+{]|\.\w)/g, hidden)
     .replace(/``[^\n]*?``|`[^`\n]*`|https?:\/\/\S*[^\s.!?…,;:)>\]"'*_]/g, hidden).trim().split(/\n\s*\n/).at(-1);

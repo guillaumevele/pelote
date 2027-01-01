@@ -42,6 +42,8 @@
     list: ['Une décision de la liste {t}', 'A decision from the list {t}', 'リスト「{t}」の決定事項', '목록 {t}의 결정', '来自清单 {t} 的决定', '來自清單 {t} 的決定', 'Una decisión de la lista {t}', 'Una decisione dalla lista {t}'],
     more: ['Et {n} de plus, pas affichées ici.', 'And {n} more, not shown here.', 'ほかに {n} 件あります（ここには表示していません）。', '이 밖에 {n}개가 더 있습니다(여기에는 표시되지 않음).', '还有 {n} 个未在此显示。', '還有 {n} 個未在此顯示。', 'Y {n} más, que no se muestran aquí.', 'E altre {n}, non mostrate qui.'],
     check: ['À vérifier : l’outil s’est arrêté ou s’est tu avant qu’une réponse soit vue.', 'To check: the tool stopped, or went silent, before an answer was seen.', '要確認：回答が確認される前にツールが停止、または沈黙しました。', '확인 필요: 답변이 확인되기 전에 도구가 멈췄거나 조용해졌습니다.', '待确认：在看到回答之前，工具已停止或没有动静。', '待確認：在看到回答之前，工具已停止或沒有動靜。', 'Por comprobar: la herramienta se detuvo o calló antes de que se viera una respuesta.', 'Da verificare: lo strumento si è fermato o è rimasto in silenzio prima che si vedesse una risposta.'],
+    guessed: ['Lu à la fin de son message : il n’attend peut-être pas de réponse.', 'Read at the end of its message: it may not need an answer.', 'メッセージの最後から読み取ったものです。回答が不要な場合もあります。', '메시지 끝에서 읽은 내용입니다. 답변이 필요 없을 수도 있습니다.', '从消息结尾读取：可能不需要回答。', '從訊息結尾讀取：可能不需要回答。', 'Leído al final de su mensaje: quizá no necesite respuesta.', 'Letto alla fine del messaggio: forse non serve una risposta.'],
+    fresh: ['à l’instant', 'just now', 'たった今', '방금', '刚刚', '剛剛', 'ahora mismo', 'proprio ora'],
     maybeCodex: ['Codex peut aussi examiner cette demande lui-même.', 'Codex may also review this request by itself.', 'Codex が自らこの要求を審査する場合もあります。', 'Codex가 이 요청을 스스로 검토할 수도 있습니다.', 'Codex 也可能会自行审查此请求。', 'Codex 也可能會自行審查此請求。', 'Codex también puede revisar esta solicitud por su cuenta.', 'Codex può anche esaminare da solo questa richiesta.'],
     maybe: ['Si tu as déjà donné ton accord, la ligne reste jusqu’à la fin de la commande.', 'If you already approved, the line stays until the command ends.', '承認済みの場合も、コマンドが終わるまでこの行は残ります。', '이미 승인했다면 명령이 끝날 때까지 이 줄이 남습니다.', '如果你已批准，这一行会保留到命令结束。', '如果你已核准，這一行會保留到指令結束。', 'Si ya la aprobaste, la línea sigue hasta que termine el comando.', 'Se hai già approvato, la riga resta fino alla fine del comando.'],
     answer: ['Réponds dans {t}', 'Answer in {t}', '{t} で回答', '{t}에서 답변', '在 {t} 中回答', '在 {t} 中回答', 'Responde en {t}', 'Rispondi in {t}'],
@@ -113,7 +115,7 @@
   let S = null, stopped = false, wanted = '', filter = 'everything', copied = '';
   const project = id => S?.projects.find(row => row.id === id);
   // What surely needs an answer comes first, across every project: the end of a long list is cut.
-  const rank = one => one.quiet ? 2 : one.kind === 'approval' && one.tool !== 'opencode' ? 1 : 0;
+  const rank = one => one.quiet ? 3 : one.kind === 'approval' && one.tool !== 'opencode' ? 2 : one.kind === 'turn' ? 1 : 0;
   const waiting = () => S.projects.flatMap(row => row.waits.map(wait => ({ ...wait, row }))).sort((a, b) => rank(a) - rank(b) || a.at - b.at);
   const sure = () => S.projects.reduce((n, row) => n + row.waits.filter(one => !one.quiet).length + (row.moreSure ?? 0), 0);
   const cut = n => n > 0 ? `<p class="po-note">${say('more', { n })}</p>` : '';
@@ -161,9 +163,9 @@
     const where = toolNames[one.tool] ? tr('answer', { t: toolNames[one.tool] }) + (one.terminal ? ` · ${one.terminal}` : '') : '';
     return `<li class="po-attente" data-k="${one.id}" ${one.quiet ? 'data-doute' : ''}>
       ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
-      <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
+      <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
       ${one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
-      ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}${one.tool === 'codex' ? ' ' + say('maybeCodex') : ''}</p>` : ''}
+      ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}${one.tool === 'codex' ? ' ' + say('maybeCodex') : ''}</p>` : one.kind === 'turn' ? `<p class="po-note">${say('guessed')}</p>` : ''}
       ${where ? `<p class="po-ou">${window.marquePixel?.(marks[one.tool]) || ''}${safe(where)}</p>` : ''}</li>`;
   };
 
@@ -259,7 +261,8 @@
       ${S.projects.slice(0, 12).map(row => `<button type="button" data-p="${row.id}" title="${safe(row.name + (row.twin ? ` (${row.twin})` : ''))}" ${page === row.id ? 'aria-current="page"' : ''}>${tuile({ id: row.id }, 'p')}<span>${safe(row.name)}${row.twin ? ` <span class="po-jumeau">${safe(row.twin)}</span>` : ''}</span><small>${row.state === 'waiting' ? '<span class="po-point" data-etat="attend"></span>' : row.state === 'active' ? '<span class="po-point" data-etat="actif"></span>' : row.last ? safe(age(row.last)) : ''}</small></button>`).join('')}`);
     rendre($('#ir-marque'), mark);
     rendre($('#tab'), tabs.map(name => item(name, 'data-tab data-brut')).join(''));
-    document.title = (n ? `(${n}) ` : S.hooks.doubt || S.hooks.unreadable ? '(?) ' : '') + 'Pelote';
+    // Once the page lost Pelote, a count would be the one of before.
+    document.title = (stopped ? '(?) ' : n ? `(${n}) ` : S.hooks.doubt || S.hooks.unreadable ? '(?) ' : '') + 'Pelote';
   };
 
   let shown = null;

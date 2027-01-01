@@ -301,6 +301,22 @@ test('behind another tab, the count in the title still follows', async t => {
   assert.deepEqual(later.map(([, time]) => time), [15000]);
 });
 
+test('a question read in chat is said to be a guess, after the sure ones, and a lost page keeps no count', async t => {
+  const w = world(t), at = new Date().toISOString(), one = (key, kind) => ({ key, client: 'claude', kind, asks: true, place: key, project: key, name: 'Claude Code', at });
+  const state = snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), waits: [one('Chat', 'turn'), one('Picker', 'question')], hooks: { listening: [{ tool: 'claude', folders: [w.root], state: 'heard' }] }, folders: {}, command: 'x', run: 'x' });
+  const view = await screen(state);
+  assert.match(view.text, /Picker[^]*Chat[^]*peut-être pas de réponse/);
+  assert.match(view.text, /à l’instant/);
+  assert.equal(view.text.match(/peut-être pas de réponse/g).length, 1);
+  assert.match(view.page.document.title, /^\(2\) /);
+  view.page.peloteOpen.ask = async () => { throw new Error('gone'); };
+  view.fire('visibilitychange', {});
+  view.page.document.hidden = false;
+  view.fire('visibilitychange', {});
+  for (let i = 0; i < 9; i++) await new Promise(setImmediate);
+  assert.match(view.page.document.title, /^\(\?\) /);
+});
+
 test('projects of the same name show the folders that tell them apart', t => {
   const w = world(t), folders = { claude: [w.env.CLAUDE_CONFIG_DIR], codex: [] };
   const made = ['lyon/clients/site', 'nice/clients/site', 'alone'].map(path => { const dir = join(w.root, 'dev', path); mkdirSync(join(dir, '.git'), { recursive: true }); return dir; });

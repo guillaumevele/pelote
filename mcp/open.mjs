@@ -67,8 +67,8 @@ export const clean = (text, max = 80) => {
 const nameOf = (root, home) => root === home ? '~' : root === '/' ? '/' : clean(basename(root));
 const shortPath = (path, home) => path === home || path.startsWith(home + '/') ? '~' + path.slice(home.length) : '…/' + basename(path);
 
-// What surely needs an answer comes first. An approval may already be given, and a quiet wait may be over.
-const rank = wait => wait.quiet ? 2 : wait.kind === 'approval' && wait.tool !== 'opencode' ? 1 : 0;
+// What surely needs an answer comes first. A question in chat is a guess, an approval may already be given, and a quiet wait may be over.
+const rank = wait => wait.quiet ? 3 : wait.kind === 'approval' && wait.tool !== 'opencode' ? 2 : wait.kind === 'turn' ? 1 : 0;
 
 // The fewest folders above that tell this project from the others of the same name.
 function apart({ key, id }, twins, home) {

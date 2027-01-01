@@ -51,7 +51,7 @@ You answer in the tool that asked. Pelote never answers for you. Once the tool r
 
 <a name="try-it"></a>
 
-**1. Install the `pelote` command.** The same line updates it later. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
+**1. Install the `pelote` command.** The same line updates it later: then run `pelote connect` again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
 ```sh
 npm install -g --allow-git=all github:guillaumevele/pelote
@@ -105,7 +105,7 @@ To leave Pelote, run `pelote disconnect`, then `npm uninstall -g pelote`. Discon
 | Mistral Vibe 3.2.9 or later | Yes | Yes | No |
 | OpenCode 1.16.2 or later | Yes | Yes | No |
 
-**Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, outside code and links. It misses the others.
+**Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, outside code and links. That is a guess: it misses a request without one, and lists a question that the agent answered itself. Pelote says so on the line.
 
 **An empty list means that nothing was reported.** It is not proof that nothing waits. Cloud sessions are not seen. An approval can stay listed until its command ends. [Limits by tool](mcp/README.md#what-it-does)
 
