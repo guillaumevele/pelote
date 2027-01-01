@@ -166,7 +166,8 @@ quiet
 pelote waiting
 
 say 'Codex asks a question in Plan mode'
-drive '[["Codex|website", ["/plan", "\r"], 1, ""], ["Planmode", ["GOPELOTE-QUESTION", "\r"], 1, ""], ["Blueorgreen", ["\r"], 1, "shows \"website  Answer a question in Codex.\""], ["Done", [], 1, "quiet"]]' codex
+# Not "/plan": its list already says "Plan mode" before the mode is on, and on a slow machine Enter joins the text instead of sending it.
+drive '[["Codex|website", ["\u001b[Z"], 1, ""], ["Planmode\\(shift", ["GOPELOTE-QUESTION", "\r"], 1, ""], ["Blueorgreen", ["\r"], 1, "shows \"website  Answer a question in Codex.\""], ["Done", [], 1, "quiet"]]' codex
 quiet
 pelote waiting | grep -E '^Nothing reported\. Last heard: .*Codex '
 
