@@ -215,7 +215,9 @@ test('in a real tmux, next goes to the pane that waits and types nothing', { ski
     return [client, script, join(w.root, 'bin'), input];
   };
   const until = async (what, ok) => { for (let i = 0; i < 60; i++) { if (ok()) return; await new Promise(done => setTimeout(done, 50)); } assert.fail(`${what}\n${w.run('waiting').stdout}\n${say('list-panes', '-a')}`); };
-  const count = n => () => w.run('waiting', '--short').stdout.startsWith(n > 1 ? `${n} answers` : '1 answer');
+  // A choice on the page, older than every pane that waits: it counts, and is never a place to go to.
+  assert.equal(w.run('ask', 'Which cover?', '--text', 'Blue', '--text', 'Green').status, 0);
+  const count = n => () => w.run('waiting', '--short').stdout.startsWith(`${n + 1} answers`);
   inner('new-session', '-d', '-s', 'work', '-x', '100', '-y', '30', '/bin/sh');
   const shell = say('display-message', '-p', '-t', 'work', '#{pane_id}'), pane = [];
   // One in another window, one in a split of a second session.
