@@ -139,9 +139,12 @@ for tool in vibe opencode; do
   [ ! -f "$HOME/website/made-by-test.txt" ] || { rm -f "$HOME/website/made-by-test.txt"; fail 'it was not interrupted'; }
 done
 
-say 'Claude Code asks to run a command'
+say 'Claude Code asks to run a command, and says after a few seconds that its prompt is still on the screen'
 export ANTHROPIC_BASE_URL="http://127.0.0.1:$port"
-drive '[["Doyouwanttoproceed", ["\r"], 2, "shows \"website  Approve or refuse an action in Claude Code.\""], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
+# Without that second word, no notification would ever come for an approval.
+confirmed() { shows 'website  Approve or refuse an action in Claude Code.' && grep -q '"confirmed":true' "$HOME"/.pelote/waits/claude-*.json; }
+export -f confirmed
+drive '[["Doyouwanttoproceed", ["\r"], 12, "confirmed"], ["Done", [], 1, ""]]' claude --permission-mode default GOPELOTE
 [ -f "$HOME/website/made-by-test.txt" ] && quiet
 
 say 'Codex asks to run a command, once its new hooks are trusted'
