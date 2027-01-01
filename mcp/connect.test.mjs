@@ -484,6 +484,28 @@ test('leaving several settings folders says that each needs its own connect', t 
   assert.doesNotMatch(w.run('disconnect').stdout, /left several settings folders/);
 });
 
+test('a connect that ends inside another one never leaves hooks without their note', t => {
+  const w = world(t, { codex: null }), cli = join(import.meta.dirname, 'pelote.mjs');
+  mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+  writeFileSync(w.file('claude'), '{"model" : "opus"}');
+  // Another connect runs whole, just before this one puts its settings in place: after its last look, and before the rename.
+  const between = 'data:text/javascript,' + encodeURIComponent(`import fs from 'node:fs'; import { spawnSync } from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module';
+    const rename = fs.renameSync;
+    let once = false;
+    fs.renameSync = (from, to) => {
+      if (!once && to.endsWith('settings.json')) { once = true; if (spawnSync(process.execPath, [${JSON.stringify(cli)}, 'connect', '--yes']).status) process.exit(9); }
+      rename(from, to);
+    };
+    syncBuiltinESMExports();`);
+  assert.equal(spawnSync(process.execPath, ['--import', between, cli, 'connect', '--yes'], { env: w.env }).status, 0);
+  w.fire('claude', 'UserPromptSubmit');
+  assert.match(w.run('waiting').stdout, /Last heard: Claude Code just now/);
+  assert.equal(readdirSync(w.state).filter(name => name.startsWith('settings-')).length, 1);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model" : "opus"}');
+  assert.ok(!existsSync(w.state));
+});
+
 test('three connects at the same instant leave Pelote connected', async t => {
   const w = world(t);
   await Promise.all([1, 2, 3].map(() => new Promise(done => spawn(process.execPath,

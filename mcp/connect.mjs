@@ -505,8 +505,9 @@ export function apply(step, { home = peloteHome() } = {}) {
   const file = recordFile(home, step.id, step.folder);
   const earlier = read(file);
   // The original is safe on disk before the settings change.
-  save(file, JSON.stringify({ id: step.id, file: step.target, asked: step.file, made, texts: showQuestions, hooks: countHooks(hooksIn(step.id, step.after.toString('utf8')), home, step.id, step.folder),
-    original: step.original?.toString('base64') ?? null, written: digest(step.after) }), 0o600);
+  const note = JSON.stringify({ id: step.id, file: step.target, asked: step.file, made, texts: showQuestions, hooks: countHooks(hooksIn(step.id, step.after.toString('utf8')), home, step.id, step.folder),
+    original: step.original?.toString('base64') ?? null, written: digest(step.after) });
+  save(file, note, 0o600);
   try { save(step.target, step.after, mode, step.before); } catch (error) {
     // Another connect wrote the very same settings meanwhile: its note must stay.
     if (error instanceof Changed && read(step.target)?.equals(step.after)) return showQuestions || dropTexts(home, step.id, step.folder);
@@ -528,6 +529,8 @@ export function apply(step, { home = peloteHome() } = {}) {
   }
   // Two connects at the same instant: one note for one file, the one that the file names.
   for (const row of connections(home)) if (row.id === step.id && row.file === step.target && !names(step.target, row.folder)) forgetRecord(home, row.id, row.folder);
+  // The other one may have taken this note out, before the file named it. Without a note, these hooks would report to nobody.
+  if (!existsSync(file) && names(step.target, step.folder)) save(file, note, 0o600);
   remove(heardFile(home, step.id, step.folder));  // Said by earlier hooks. The new ones may have to be trusted again.
   remove(unreadFile(home, step.id, step.folder));
   return showQuestions || dropTexts(home, step.id, step.folder);
