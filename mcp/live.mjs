@@ -251,17 +251,18 @@ export function silentClients({ home = peloteHome(), command } = {}) {
   return [...new Set(lines)];
 }
 
-// The processes that still exist, or nothing when ps does not work: a sandbox may forbid it.
+// The processes that still run, or nothing when ps does not work: a sandbox may forbid it.
 function running(pids, ps) {
   if (!pids.length) return new Map();
   let out;
   try {
-    out = execFileSync(ps, ['-o', 'pid=,lstart=,tty=,comm=', '-p', [...pids, process.pid].join(',')],
+    out = execFileSync(ps, ['-o', 'pid=,lstart=,tty=,stat=,comm=', '-p', [...pids, process.pid].join(',')],
       { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch (error) { out = error.stdout ?? ''; }
-  const rows = new Map(out.trim().split('\n').filter(Boolean).map(line => {
+  const rows = new Map(out.trim().split('\n').filter(Boolean).flatMap(line => {
     const [pid, ...rest] = line.trim().split(/\s+/);
-    return [+pid, { started: rest.slice(0, 5).join(' '), tty: rest[5], name: rest.slice(6).join(' ').toLowerCase() }];
+    // Z: dead, not collected by its parent yet.
+    return rest[6]?.startsWith('Z') ? [] : [[+pid, { started: rest.slice(0, 5).join(' '), tty: rest[5], name: rest.slice(7).join(' ').toLowerCase() }]];
   }));
   return rows.has(process.pid) ? rows : undefined;
 }

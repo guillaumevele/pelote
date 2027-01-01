@@ -196,9 +196,9 @@ test('terminal hints distinguish two verified clients in one project without cha
   const ps = join(w.root, 'ps');
   const read = (tty = 'ttys001', start = started, name = 'claude') => {
     writeFileSync(ps, `#!/bin/sh
-echo '${process.pid} ${started} ? node'
-echo '${first.pid} ${started} pts/3 claude'
-echo '${second.pid} ${start} ${tty} ${name}'
+echo '${process.pid} ${started} ? R node'
+echo '${first.pid} ${started} pts/3 S+ claude'
+echo '${second.pid} ${start} ${tty} S+ ${name}'
 `, { mode: 0o755 });
     return readWaits(w.state, ps).map(row => [row.terminal, row.quiet]);
   };
@@ -1332,7 +1332,11 @@ test('a dead client that its parent has not collected yet does not keep its wait
   const file = join(waits, readdirSync(waits)[0]);
   // Linux keeps the name of a dead process, macOS may not: give the first word that ps still shows.
   const name = spawnSync('/bin/ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8' }).stdout.toLowerCase().match(/[a-z]+/)[0];
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid, process: name }));
+  const started = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' } }).trim().replace(/\s+/g, ' ');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid, started, process: name }));
+  // Nor is it counted as a wait until then.
+  assert.match(w.run('waiting', '--short').stdout, /^1 to check/);
+  assert.equal(readWaits(w.state)[0].quiet, true);
   w.fire('claude', 'Stop');
   assert.deepEqual(readdirSync(waits).filter(name => !ended(name)), []);
 });

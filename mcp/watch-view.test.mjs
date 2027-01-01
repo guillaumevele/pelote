@@ -24,7 +24,7 @@ test('watch checks the client once per draw for the list, title and bell', t => 
     Date.now = () => tick * 5000;
     process.stdout.isTTY = true;
     child.execFileSync = () => {
-      const stamp = 'Thu Jan 1 00:00:01 1970 ? ';
+      const stamp = 'Thu Jan 1 00:00:01 1970 ? S ';
       const self = process.pid + ' ' + stamp + 'node';
       return ++reads === 1 && tick ? self + '\\n12345 ' + stamp + 'claude' : self;
     };
