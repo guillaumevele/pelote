@@ -211,7 +211,7 @@ async function connect(options) {
   const path = askedHome(), target = peloteHome();
   const command = `PELOTE_HOME=${quote(path)} PELOTE_EXPECT_HOME=${quote(target)} ${anywhere}`;
   const kept = step => stillThere(step) ? ' The hooks from an earlier connect are still there.' : '';
-  const off = step => step.off ? '\n  Hooks are turned off in this file (disableAllHooks), so nothing will be reported.' : '';
+  const off = step => step.off ? '\n  Hooks are turned off in ' + (step.off === 'disableAllHooks' ? 'this file (disableAllHooks)' : `the settings of ${step.name} (${step.off})`) + ', so nothing will be reported.' : '';
   for (const step of steps) {
     if (step.state === 'already') console.log(`${step.name}: already connected.` + off(step));
     if (step.state === 'refused') console.log(`${step.name}: ${kept(step) ? 'not updated' : 'not connected'}, ${step.why}.${kept(step)}\n  ${step.file}`);

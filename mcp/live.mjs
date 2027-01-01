@@ -134,6 +134,20 @@ export function countHooks(data, home, id, folder) {
     .filter(hook => typeof hook?.command === 'string' && hook.command.includes(start) && hook.command.includes(` ${folder}`)).length;
 }
 
+// Where the person turned the hooks off, in the words to look for. Codex has that choice in the file beside, as its own "features list" reads it.
+// Only the plain forms: a choice made in a project, a profile or by an organization is not seen here.
+export function hooksOff(id, file, data) {
+  if (data?.disableAllHooks === true) return 'disableAllHooks';
+  if (id !== 'codex') return;
+  let text, table = '';
+  try { text = readFileSync(join(dirname(file), 'config.toml'), 'utf8'); } catch { return; }
+  for (const line of text.split('\n')) {
+    table = line.match(/^\s*\[+\s*([^\]]+?)\s*\]/)?.[1] ?? table;
+    if (/^\s*["']?(?:codex_)?hooks["']?\s*=\s*false\b/.test(line) && table === 'features' ||
+      !table && /^\s*features\s*(?:\.\s*|=\s*\{(?:.*[,\s])?)(?:codex_)?hooks\s*=\s*false\b/.test(line)) return 'hooks = false in config.toml';
+  }
+}
+
 const deaf = (home, row, paths) => broken(home, row, paths) ?? unknown(home, row) ?? silent(home, row);
 
 // An event came, and its shape is not one that Pelote knows. Left by hook.sh.
@@ -165,7 +179,8 @@ function broken(home, { id, folder, file, asked, hooks, damaged }, paths) {
   if (!found) return Object.values(data?.hooks ?? {}).flat().flatMap(group => group?.hooks ?? []).some(ours) ? `${name} now reports to another Pelote folder${paths ? ` than ${home}` : ''}, so its silence here proves nothing.`
     : `${name} no longer has the Pelote hooks in its settings. Run connect again.`;
   if (found < hooks) return `Some Pelote hooks are missing from the settings of ${name}, so its silence proves nothing. Run connect again.`;
-  if (data?.disableAllHooks === true) return `Hooks are turned off in the settings of ${name} (disableAllHooks), so it reports nothing.`;
+  const off = hooksOff(id, asked ?? file, data);
+  if (off) return `Hooks are turned off in the settings of ${name} (${off}), so it reports nothing.`;
   try {
     accessSync(join(home, 'waits'), constants.W_OK | constants.X_OK);
     for (const part of ['hook.sh', 'receive.mjs']) accessSync(join(home, part), constants.R_OK);

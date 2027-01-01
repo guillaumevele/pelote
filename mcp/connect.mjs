@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
 import { outside, program } from './programs.mjs';
-import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
+import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, hooksOff, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 import { older, versions } from './versions.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
@@ -314,7 +314,7 @@ function plan(id, home, asked) {
     const same = isDeepStrictEqual(data, wanted);
     const kept = record ? record.texts === true : mentions(text) ? /[0-9a-f]{12} text"/.test(text) : showQuestions;
     step.switched = kept !== showQuestions;
-    step.off = data.disableAllHooks === true;
+    step.off = hooksOff(id, step.file, data);
     if (same && record && !step.switched) return { ...step, state: 'already' };
     // The new version takes the place of the file, so a protection that the person chose would not stop it. Disconnect still gives back what it took.
     if (step.before) try { accessSync(step.target, constants.W_OK); } catch { return { ...step, state: 'refused', why: 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' }; }
