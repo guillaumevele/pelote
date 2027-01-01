@@ -1,7 +1,7 @@
 // What a hook costs the agent, and what it must never do to it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { world } from './world.fixture.mjs';
 
@@ -28,4 +28,12 @@ test('many ended sessions do not slow every step of the agent', t => {
   w.fire('claude', 'UserPromptSubmit');
   assert.equal(searches(), 1);
   assert.ok(!notes().includes(note) && notes().length === 30);
+});
+
+test('the script of the hooks can be read by the person, whoever ran connect', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  // Left by "sudo pelote connect" with the rights 700, it would end every hook with the code 2 on Debian and Ubuntu, and 2 blocks the tool.
+  assert.equal(statSync(join(w.state, 'hook.sh')).mode & 0o044, 0o044);
+  assert.equal(statSync(w.state).mode & 0o077, 0, 'the folder around it stays private');
 });

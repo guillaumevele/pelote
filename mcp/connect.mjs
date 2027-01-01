@@ -437,7 +437,7 @@ client=$1 mode=$2 folder=$3 texts=\${4:-quiet}
 # Vibe kills what a hook leaves in the background, so there the hook ends with the work: a blink, and only while a wait is open.
 if [ "$client" = vibe ]; then note </dev/null >/dev/null 2>&1; else ( note ) </dev/null >/dev/null 2>&1 & fi
 exit 0
-`, 0o700);
+`, 0o755);  // Readable by all, as it holds no secret: where sh is dash, a script that cannot be read ends with 2 too.
 }
 
 // This receiver is new: what the earlier one could not read says nothing about it.
