@@ -30,6 +30,8 @@ Nothing to set up to see your projects. To see who is waiting, [connect your age
 
 You answer in the tool that asked. Pelote never answers for you. Once the tool reports that the wait is over, the line goes away.
 
+**You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts five seconds, even with the page closed. It names the project and the tool, never the question. Codex approvals send none, because Codex can review them itself. [Notifications, and their limits](mcp/README.md#notifications)
+
 ## The page it opens
 
 <p>
@@ -63,7 +65,7 @@ npm install -g --allow-git=all github:guillaumevele/pelote
 pelote connect
 ```
 
-**3. Leave the page open.**
+**3. Leave it running.** You can close the page: notifications still come.
 
 ```sh
 pelote open

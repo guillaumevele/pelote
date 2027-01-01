@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { canonical, clientNames, connections, folderVariable, isDone, isUsed, listening, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
+import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
+import { systemNotifier, wording } from './notify.mjs';
 import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
 
 const usualPort = 4763;  // The same address each time, so that the browser keeps the theme and the language.
@@ -58,12 +59,6 @@ export function loadPage() {
   return openPage(read('../docs/index.html'), { bridge: read('open-bridge.js'), view: read('open-view.js'), style: read('open-view.css') });
 }
 
-// A folder may have any name. No sign that hides or turns text, and a length that a line can hold.
-export const clean = (text, max = 80) => {
-  const letters = [...String(text ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu, ' ').replace(/\s+/g, ' ').trim()];
-  return letters.length > max ? letters.slice(0, max - 1).join('') + '…' : letters.join('');
-};
-
 const nameOf = (root, home) => root === home ? '~' : root === '/' ? '/' : clean(basename(root));
 const shortPath = (path, home) => path === home || path.startsWith(home + '/') ? '~' + path.slice(home.length) : '…/' + basename(path);
 
@@ -84,7 +79,7 @@ function apart({ key, id }, twins, home) {
 
 // What the page shows. No path, no title and no text of a conversation.
 // "command" starts Pelote again from this terminal: the page adds what to do.
-export function snapshot({ read, waits = [], hooks = {}, command, home = homedir(), folders }) {
+export function snapshot({ read, waits = [], hooks = {}, command, home = homedir(), folders, notify }) {
   const now = read.at, projects = new Map(), byPlace = new Map();
   const project = (key, name, places) => {
     let row = projects.get(key);
@@ -138,7 +133,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     tools: Object.keys(folders).map(id => ({ id, name: clientNames[id], found: Boolean(read.found[id]), ...read.barred[id] && { barred: true }, sessions: read.sessions.filter(session => session.tool === id).length,
       folders: folders[id].map(folder => shortPath(join(folder, id === 'claude' ? 'projects' : 'sessions'), home)) })),
     hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken') },
-    command: `${heard.other}${command} connect`, run: command, projects: rows
+    command: `${heard.other}${command} connect`, run: command, ...notify && { notify }, projects: rows
   };
 }
 
@@ -239,25 +234,49 @@ function openBrowser(address, failed) {
 
 const rest = ms => new Promise(done => setTimeout(done, ms));
 
-export async function open({ browser = true, port, command, say = console.log }) {
+// Looks at the waits from this process, whatever the page does. "send" gets a title and a body.
+// The same rule as the bell of "waiting --watch": new, still open after five seconds, and surely for a person.
+export function watchWaits({ send, read = readHooks, every = 2000 }) {
+  let seen;
+  const look = () => {
+    const { waits, hooks } = read();
+    // What was seen is kept: otherwise everything would be new again once the notes can be read.
+    if (hooks.unreadable) return;
+    const next = newCalls(waits, seen);
+    seen = next.seen;
+    if (next.fresh.length) send(wording(next.fresh));
+  };
+  look();
+  const timer = setInterval(look, every);
+  return () => clearInterval(timer);
+}
+
+// "notify" is false to stay silent, or what shows a notification.
+export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier() }) {
   const folders = everyFolder(), reader = createReader({ folders });
-  let working;
+  let working, told = notify ? 'on' : notify === false ? 'off' : 'none', unwatch = () => {};
   // By slices, so that a page which asks meanwhile gets what is already known.
   // Forgotten only once it was noted: a reading may end before the first "await".
   const work = () => working ??= (async () => { while (!reader.step(150)) await rest(5); })().finally(() => { working = undefined; });
   const state = async () => {
     if (reader.due()) await Promise.race([work(), rest(1500)]);
     const { waits, hooks } = readHooks();
-    return snapshot({ read: reader.sessions(), waits, hooks, command, folders });
+    return snapshot({ read: reader.sessions(), waits, hooks, command, folders, notify: told });
   };
   const app = createApp({ state });
   await listen(app.server, port);
   work().catch(() => {});
   const address = app.address();
   // Before the address is shown: the signal may come right after.
-  const stop = () => { app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
+  const stop = () => { unwatch(); app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
   say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes nothing. Press Ctrl C to stop.`);
+  // Said once in the terminal. The next ones are still tried, and the page follows.
+  let complained = false;
+  const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
+  if (notify) unwatch = watchWaits({ send: note => notify(note, shown) });
+  say(told === 'on' ? 'A notification comes when a new wait lasts five seconds, even with the page closed. To turn that off, add --no-notify.'
+    : told === 'off' ? 'Notifications are off.' : 'No notification will come: this computer has no notify-send command.');
   if (browser) openBrowser(app.launch(), () => say('No browser could be started from here. Open the address above yourself.'));
   return app;
 }

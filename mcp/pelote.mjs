@@ -46,6 +46,7 @@ const usage = `Usage: ${me} <command>
 
   open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
                                        On this computer only. It reads and changes nothing.
+    --no-notify                        Without the notification for a new wait that lasts five seconds.
   connect [--yes] [--show-questions]   Listen to ${every('and')}.
                                        Shows the change and asks first.
     ${Object.keys(clientNames).map(id => '--' + id).join(' | ')}
@@ -311,7 +312,7 @@ const report = command === 'report' ? parseReport(rest) : undefined;
 // "open" takes one value: the port.
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
-const allowed = { open: goodPort && ['--no-browser', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
+const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], demo: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
 if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1 ||
   rest.includes('--bell') && !rest.includes('--watch') || rest.some(option => !allowed.includes(option))) {
@@ -341,7 +342,7 @@ else if (command === 'open') {
   const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(process.env[name])} `).join('');
   try {
     const { open } = await import('./open.mjs');
-    await open({ browser: !rest.includes('--no-browser'), port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere) });
+    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere) });
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? `The port ${openPort} is already in use. Leave out --port to let Pelote choose.`
       : error.code === 'ENOENT' ? `Part of Pelote is missing, so the app cannot open: ${error.path}` : `Pelote could not open: ${error.message}`);

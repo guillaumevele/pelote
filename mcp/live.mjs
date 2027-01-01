@@ -34,6 +34,11 @@ export const hookFile = home => join(home, 'hook.sh');
 const hour = 3_600_000;
 // Names and questions come from elsewhere: never let them drive the terminal.
 export const plain = text => text.replace(/[\p{Cc}\p{Cf}]/gu, ' ');
+// A folder may have any name. No sign that hides or turns text, and a length that a line can hold.
+export const clean = (text, max = 80) => {
+  const letters = [...String(text ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/gu, ' ').replace(/\s+/g, ' ').trim()];
+  return letters.length > max ? letters.slice(0, max - 1).join('') + '…' : letters.join('');
+};
 
 // Said when an empty list would be mistaken for "nothing is waiting".
 export class NotConnected extends Error {
@@ -407,21 +412,20 @@ export function fit(text, rows, columns, kinds = new Map()) {
   return [...top, more(top.length)].join('\n');
 }
 
-// Which waits deserve a sound: new, still open after five seconds, and surely for a person.
+// Which waits deserve a sound or a notification: new, still open after five seconds, and surely for a person.
 // An approval of Codex may be handled by its own reviewer, so it stays silent.
 export function newCalls(rows, before, now = Date.now()) {
-  const seen = new Map();
-  let calls = 0;
+  const seen = new Map(), fresh = [];
   for (const row of rows) {
     const { key, quiet, kind, client } = row;
     if (isDone(row)) continue;
     if (quiet || kind === 'list' || kind === 'approval' && client === 'codex') continue;
     // The time of the first look, or null once it rang or was there from the start.
     let since = before ? before.has(key) ? before.get(key) : now : null;
-    if (since !== null && now - since >= 5000) { calls++; since = null; }
+    if (since !== null && now - since >= 5000) { fresh.push(row); since = null; }
     seen.set(key, since);
   }
-  return { calls, seen };
+  return { calls: fresh.length, fresh, seen };
 }
 
 const sentence = text => /[.?!…]$/.test(text) ? text : text + '.';

@@ -40,13 +40,24 @@ git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
 pelote open
 ```
 
-It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, and `--port N` picks the port. It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
+It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, `--port N` picks the port, and `--no-notify` turns off the [notifications](#notifications). It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
 
 - **What it reads.** The `.jsonl` files under `~/.claude/projects`, `~/.config/claude/projects` and `~/.codex/sessions`, or under `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`, and decisions only from the lists you added.
 - **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. A command that Claude Code runs itself, like `/model`, starts no turn. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and each settings folder is heard on its own: the page names those that are not. A decision from a list is shown apart with its date, and is not counted as a wait.
 - **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought. The 24 hours are cut in slices of ten minutes, so up to the first ten minutes may be left out.
 - **Its limits.** The latest 400 session files are opened and the others are counted: older projects or sessions may be missing, and the page then says so. A helper that Codex starts has its own file, and its minutes go to the session that started it. A very large day is read in part, and the page then says "at least". Sessions in the cloud, on another computer or in other tools are not seen.
 - **Who can open it.** It listens on `127.0.0.1` only. The address holds a key that changes at each start, and other sites are refused. Your browser is started with another address, which works once and for one minute: other people on this computer can see how programs are started.
+
+### Notifications
+
+While `pelote open` runs, your computer shows a notification when a new wait is still there after five seconds. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools).
+
+- **What it says.** The project, the tool and the kind of wait. Never the text of a question, even with `--show-questions`. The name of the project may then be seen on your lock screen, as your system decides. Waits that arrive together make one notification.
+- **What sends none.** Waits that were there before `open`, your lists, a turn that only ended, and the approvals of Codex, because its own reviewer may handle them. Those of Codex are still on the page.
+- **A notification may be late news.** Only OpenCode says at once that you approved. In Claude Code and Mistral Vibe, a command that you approved and that runs for more than five seconds sends one too. A question in chat is a guess.
+- **On macOS** it uses `osascript`, so it comes under the name Script Editor. Nothing shows? Look for that name in System Settings, Notifications, and check your Focus. macOS does not tell Pelote whether it was shown.
+- **On Linux** it uses `notify-send`, from the package `libnotify-bin` on Debian and Ubuntu. Without it, `open` says so when it starts.
+- It does not open the agent when you click it, and it does not go to your phone. If you run `open` twice, each one sends its own.
 
 ## Connect your tools
 

@@ -9,7 +9,8 @@ import { connect, createServer } from 'node:net';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { add, claudeSession, codexSession, secret, spread } from './sessions.fixture.mjs';
-import { clean, createApp, loadPage, openPage, policy, snapshot } from './open.mjs';
+import { clean } from './live.mjs';
+import { createApp, loadPage, openPage, policy, snapshot } from './open.mjs';
 import { createReader } from './sessions.mjs';
 import { world } from './world.fixture.mjs';
 
@@ -19,7 +20,7 @@ const digest = file => createHash('sha256').update(readFileSync(file)).digest('h
 // Starts the real command and waits for its address.
 async function start(t, w, ...args) {
   const program = args[0]?.cli ? args.shift().cli : cli;
-  const child = spawn(process.execPath, [program, 'open', '--no-browser', ...args.length ? args : ['--port', '0']], { env: w.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [program, 'open', '--no-browser', '--no-notify', ...args.length ? args : ['--port', '0']], { env: w.env, stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => child.kill('SIGKILL'));
   let out = '', err = '';
   child.stderr.on('data', data => { err += data; });
@@ -94,7 +95,7 @@ test('the real command gives the browser no key, and the page still opens', { sk
   const w = world(t), bin = join(w.root, 'browser'), seen = join(w.root, 'seen');
   mkdirSync(bin);
   writeFileSync(join(bin, 'xdg-open'), `#!/bin/sh\nprintf %s "$1" > "$SEEN"\n`, { mode: 0o755 });
-  const child = spawn(process.execPath, [cli, 'open', '--port', '0'], { env: { ...w.env, PATH: bin + ':' + w.env.PATH, DISPLAY: ':0', SEEN: seen }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [cli, 'open', '--no-notify', '--port', '0'], { env: { ...w.env, PATH: bin + ':' + w.env.PATH, DISPLAY: ':0', SEEN: seen }, stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => child.kill('SIGKILL'));
   let out = '';
   child.stdout.on('data', data => { out += data; });
@@ -136,7 +137,7 @@ test('Ctrl C closes at once, even with a page connected', async t => {
 
 // The signal comes with the very first line, before anything else can run.
 test('Ctrl C as soon as the address appears still closes cleanly', t => {
-  const w = world(t), code = `import(${JSON.stringify(new URL('open.mjs', import.meta.url).href)}).then(({ open }) => open({ browser: false, port: 0, command: 'x', say: text => { console.log(text); if (text.includes('http')) process.kill(process.pid, 'SIGINT'); } }))`;
+  const w = world(t), code = `import(${JSON.stringify(new URL('open.mjs', import.meta.url).href)}).then(({ open }) => open({ browser: false, notify: false, port: 0, command: 'x', say: text => { console.log(text); if (text.includes('http')) process.kill(process.pid, 'SIGINT'); } }))`;
   const { status, signal, stdout } = spawnSync(process.execPath, ['-e', code], { env: w.env, encoding: 'utf8', timeout: 20_000 });
   assert.deepEqual([status, signal], [0, null]);
   assert.match(stdout, /Pelote is closed\.\n$/);
@@ -372,6 +373,14 @@ test('beyond the latest files, the page says that projects may be missing', asyn
   const view = await screen(snapshot({ read: reader.sessions(), folders, command: 'x connect', run: 'x' }));
   assert.match(view.text, /4 sessions récentes/);
   assert.match(view.go('projets'), /2 fichiers de session plus anciens ne sont pas ouverts/);
+});
+
+test('the settings say whether a notification will come, and why a wait of Codex may stay silent', async t => {
+  const settled = notify => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), folders: {}, command: 'x', run: 'x', notify });
+  const text = async notify => (await screen(settled(notify))).go('reglages');
+  assert.match(await text('on'), /Notifications Une notification arrive[^]*Codex n’en envoie pas[^]*Éditeur de script/);
+  assert.match(await text('off'), /lancée avec --no-notify/);
+  assert.match(await text('none'), /Aucune notification ne peut s’afficher ici/);
 });
 
 test('every text of the page exists in the eight languages', () => {
