@@ -103,12 +103,12 @@ function lastPart(text) {
     const lines = part.split('\n'), from = lines.findIndex(line => choice.test(line));
     return from > 0 && lines.slice(from).every(line => choice.test(line) || /^\s/.test(line)) ? lines.slice(0, from).join('\n') : part;
   };
-  if (asked(intro(last))) return intro(last);
-  if (/[?？]/.test(last)) return last;
+  // Up to what introduces the list. A paragraph set back belongs to the choice above it.
   let i = parts.length - 1;
-  while (i > 0 && choice.test(parts[i])) i--;
-  const before = intro(parts[i]);
-  return i < parts.length - 1 && asked(before) ? before : last;
+  while (i > 0 && (choice.test(parts[i]) || /^\s/.test(parts[i]))) i--;
+  const before = intro(parts[i]), list = i < parts.length - 1 && (before !== parts[i] || choice.test(parts[i + 1]));
+  if (list && asked(before)) return before;
+  return asked(intro(last)) ? intro(last) : last;
 }
 
 // The question an agent leaves in its last paragraph, or just before its last list, outside code and links. Without one, it only finished.

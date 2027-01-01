@@ -64,6 +64,13 @@ test('a question just before a list of choices counts, and its choices are never
       assert.match(seen, /Which one do you want\?/, list);
       assert.doesNotMatch(readFileSync(join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]), 'utf8'), /Blue|Green|All done/, list);
     }
+  // A choice that asks too, and one with a paragraph of its own.
+  for (const list of ['- Blue key?', '- Blue key?\n- Green key?', '1. Blue key\n\n   Made of glass.\n\n2. Green key']) {
+    assert.match(asks(`All done.\n\nWhich one do you want?\n\n${list}`), /Asked you[^]*: Which one do you want\?/, list);
+    assert.doesNotMatch(readFileSync(join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]), 'utf8'), /Blue|Green|All done/, list);
+  }
+  assert.doesNotMatch(asks('Why did it fail?\n\n  The file was missing.'), /Asked you/);
+  assert.match(asks('Two things:\n\n- Keep the blue?'), /: - Keep the blue\?/);
   // The list starts on the very next line, and a choice may hold a question mark of its own.
   for (const list of ['- Blue key\n\n- Green key', '- Blue key?\n\n- Green key', '- Blue key?\n- Green key', '1. Blue key\n   made of glass\n\n2. Green key']) {
     assert.match(asks(`All done.\nWhich one do you want?\n${list}`), /Asked you[^]*: Which one do you want\?/, list);

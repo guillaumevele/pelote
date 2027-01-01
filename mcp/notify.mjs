@@ -18,7 +18,7 @@ export function wording(rows) {
   const names = [...new Set(rows.map(row => row.title))].map(name => clean(name, 40)), tools = [...new Set(rows.map(row => clientNames[row.client] ?? 'a script'))];
   return {
     title: 'Pelote · ' + (names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : listed(names)),
-    body: rows.length > 1 ? `${rows.length} requests are waiting in ${listed(tools)}.` : (Object.hasOwn(lines, rows[0].kind) ? lines[rows[0].kind] : lines.question)(tools[0])
+    body: rows.length > 1 && rows.every(row => row.client === 'report') ? `${rows.length} requests were reported by scripts.` : rows.length > 1 ? `${rows.length} requests are waiting in ${listed(tools)}.` : (Object.hasOwn(lines, rows[0].kind) ? lines[rows[0].kind] : lines.question)(tools[0])
   };
 }
 

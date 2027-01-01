@@ -101,6 +101,7 @@ test('what came together makes one notification, and what is not sure is said', 
   assert.match(wording([row('site', 'claude', 'approval')]).body, /approval in Claude Code, unless it is already running\.$/);
   assert.match(wording([row('site', 'opencode', 'approval')]).body, /approval in OpenCode\.$/);
   assert.equal(wording([row('site', 'report', 'report')]).body, 'A script reported that it is waiting.');
+  assert.equal(wording([row('site', 'report', 'report'), row('shop', 'report', 'report')]).body, '2 requests were reported by scripts.');
   // A damaged note never stops the server, and two long names stay two projects.
   for (const kind of ['__proto__', 'constructor', 'toString', undefined]) assert.match(wording([row('site', 'claude', kind)]).body, /waiting in Claude Code\.$/);
   const long = 'n'.repeat(45);
