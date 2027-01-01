@@ -7,15 +7,21 @@ import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSy
 import { basename, dirname, join } from 'node:path';
 
 const short = value => createHash('sha256').update(String(value)).digest('hex').slice(0, 12);
-const questions = { AskUserQuestion: 'question', ExitPlanMode: 'plan', request_user_input: 'question' };
+const questions = Object.assign(Object.create(null), { AskUserQuestion: 'question', ExitPlanMode: 'plan', request_user_input: 'question' });
 const notice = 'notice', turn = 'turn';
+
+const isText = value => typeof value === 'string' && value !== '';
 
 // What this file and hook.sh write in the folder, and nothing else.
 const own = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}|notice|turn)\.json(\.new-\d+)?|(open|close)\.\w{6})$/;
 
 // The same arguments may come back in another order.
-const sorted = (key, value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const sorted = (key, value) => isObject(value)
   ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1)) : value;
+
+// Arguments nested too deep to be written again: the same words for the request and for its end.
+const written = value => { try { return JSON.stringify(value ?? {}, sorted); } catch { return 'too deep'; } };
 
 // An answered question comes back with its answers, and Codex adds a reason to a request:
 // compare only what stays the same between the request and the finished call.
@@ -31,11 +37,11 @@ function call({ hook_event_name: name, tool_name: tool, tool_input: input, mcp_s
     client === 'claude' ? [q?.question, q?.header, [].concat(q?.options ?? []).map(choice => choice?.label)] : q?.question)));
   // Only the reason given for a command may differ: Codex adds it to the request and leaves it out at the end.
   // Elsewhere, and in every tool of an MCP server, "description" is a real argument.
-  const { description, ...rest } = input ?? {};
-  if (typeof rest.command !== 'string' || String(tool).startsWith('mcp__')) return short(tool + '\n' + JSON.stringify(input ?? {}, sorted));
+  const { description, ...rest } = isObject(input) ? input : {};
+  if (typeof rest.command !== 'string' || String(tool).startsWith('mcp__')) return short(tool + '\n' + written(input));
   // Codex trims a patch in the request, and gives it at the end as the model wrote it.
   if (client === 'codex' && tool === 'apply_patch') return short(tool + '\n' + (/\*\*\* Begin Patch[^]*\*\*\* End Patch/.exec(rest.command)?.[0] ?? rest.command.trim()));
-  return short(tool + '\n' + (client === 'codex' ? rest.command : JSON.stringify(rest, sorted)));
+  return short(tool + '\n' + (client === 'codex' ? rest.command : written(rest)));
 }
 
 // The same request, when another terminal of the session already waits for it.
@@ -51,10 +57,11 @@ function asksPelote({ tool_name: tool, tool_input: input }) {
     return name && { pelote: short(name) };
   }
   const [, name] = /^mcp__.+__(pelote_[a-z_]+)$/.exec(tool) ?? [];
-  return name && { pelote: short(name + '\n' + JSON.stringify(input ?? {}, sorted)) };
+  return name && { pelote: short(name + '\n' + written(input)) };
 }
 
 function projectRoot(cwd) {
+  if (!isText(cwd)) return '/';  // Shown as "Computer": a wait without its folder is better than none.
   try { cwd = realpathSync(cwd); } catch { /* deleted meanwhile */ }
   for (let dir = cwd; dir !== dirname(dir); dir = dirname(dir)) if (existsSync(join(dir, '.git'))) return dir;
   return cwd;
@@ -160,6 +167,17 @@ const event = JSON.parse(Buffer.concat(chunks));
 const newer = wait => Date.parse(wait.at) > at && Date.parse(wait.at) <= Date.now();
 // Grok and Cursor also run the hooks of Claude Code, and mark their events with these keys.
 if (event.hookEventName !== undefined || event.cursor_version !== undefined) process.exit();
+// What Pelote needs to know whose wait this is, and when it ends. A tool that changed one of these is said, while the wait is shown as well as it can be.
+function understood() {
+  const { hook_event_name: name, session_id: id, cwd, tool_name: tool, request, last_assistant_message: said } = event;
+  if (name === 'plugin.loaded') return true;  // Said by the plugin of Pelote itself, before any session.
+  if (!isText(name) || !isText(id)) return false;
+  if (mode === 'open' && !isText(cwd)) return false;
+  if (['PermissionRequest', 'PreToolUse'].includes(name) && !isText(tool)) return false;
+  if (/^(permission|question)\./.test(name) && !isText(request)) return false;
+  // Codex gives null when there is no message. Anything else would pass for the end of a turn without a question.
+  return name !== 'Stop' || said === undefined || said === null || typeof said === 'string';
+}
 const session = client + '-' + short(folder + '\n' + event.session_id) + '-';
 const mine = session + short(event.agent_id ?? '') + '-';
 const name = event.hook_event_name;
@@ -266,7 +284,10 @@ if (mode === 'open' && !known()) {
   // Ask last: the person may have changed their mind while this was running.
   const settings = record();
   if (show === 'text' && settings?.texts === true && kind === 'question') wait.text = questionText(event);
-  if (!skip && settings) put(file, wait);
+  if (!skip && settings) {
+    put(file, wait);
+    if (understood()) remove(join(home, `unread-${client}-${folder}`));
+  }
   // It asks for something, so it is at work again.
   for (const kind of turns()) {
     const ended = join(waits, mine + kind + '.json');
@@ -306,3 +327,5 @@ if (mode === 'open' && !known()) {
       ...settings.texts === true && asked !== undefined && { text: asked } });
   }
 }
+// hook.sh then notes that this tool cannot be read.
+if (!understood()) process.exitCode = 1;

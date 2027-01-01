@@ -113,6 +113,7 @@ Start `pelote waiting --watch`, then open a fresh agent session in a second term
 | What you see | What to check |
 | --- | --- |
 | `has not reported since connect` | Check the settings folder next to the tool. In Codex CLI, open `/hooks` to review the hooks. Silence alone cannot tell you whether you approved them. |
+| `An event of ... cannot be read` | The tool sent something that Pelote does not know, often after an update of the tool. A wait may be missing: look in the tool. Update Pelote, then run `connect` again. The line goes away with the next wait of that tool that can be read. |
 | `Last heard` but no question | The client has sent an event. In Vibe and OpenCode, plain chat is invisible. In Claude Code ask for `AskUserQuestion`. In Codex CLI, enter `/plan` and ask for `request_user_input`. |
 | A wait remains after you reply | Check the session before acting again. Some approvals clear only at the end of the command or turn. [Limits by tool](#what-it-does) |
 
@@ -237,6 +238,7 @@ Until `disconnect` puts them back, `~/.pelote` also holds a full copy of your se
 
 **What it cannot see.**
 
+- A tool can change what it reports. When an event loses something that Pelote needs, such as its session or its folder, `waiting` says so. If a tool renames an event, or stops sending it, Pelote hears nothing and cannot know.
 - Hooks turned off in the settings of one project, or by your organization, are not noticed.
 - Only OpenCode reports the moment you approve. In the others, a long command stays under "Needs an approval" until it ends. `waiting` says so once, under the list, and the MCP server on each line.
 - When Claude Code or Codex ends a turn, Pelote looks for a question mark in the last paragraph, or just before a final list of choices, outside code and links. With one, the project appears under **Asked you in chat**. Without one, it appears in the `Finished` line, which never rings and is not counted. The message itself is not kept, unless you chose `--show-questions`: then the sentence that ends with that question mark is, up to 200 characters. Pelote guesses where a sentence starts, so a few words before it may be kept too. A request without a question mark is missed, and a rhetorical question is listed. Vibe and OpenCode do not report this. An empty list means that nothing was reported, not that every agent is done. That is why it says when each tool was last heard. A tool you did not open is silent too.

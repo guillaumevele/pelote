@@ -134,7 +134,12 @@ export function countHooks(data, home, id, folder) {
     .filter(hook => typeof hook?.command === 'string' && hook.command.includes(start) && hook.command.includes(` ${folder}`)).length;
 }
 
-const deaf = (home, row, paths) => broken(home, row, paths) ?? silent(home, row);
+const deaf = (home, row, paths) => broken(home, row, paths) ?? unknown(home, row) ?? silent(home, row);
+
+// An event came, and its shape is not one that Pelote knows. Left by hook.sh.
+function unknown(home, { id, folder }) {
+  if (existsSync(join(home, `unread-${id}-${folder}`))) return `An event of ${clientNames[id]} cannot be read, so a wait may be missing. This tool may have changed: update Pelote first. Run connect again.`;
+}
 
 // Nothing is wrong: no session was opened since connect, as far as Pelote knows.
 function silent(home, { id, folder }) {
@@ -176,7 +181,7 @@ export const listening = (home = peloteHome()) => counted(home).map(row => ({ to
   folders: row.damaged ? [] : [...new Set([row.asked ?? row.file, row.file])].map(file => settingsFolder(row.id, file)),
   state: broken(home, row) ? 'broken' : silent(home, row) ? 'unheard' : 'heard' }));
 // Something that should be shown cannot be read: silentClients says what.
-export const unreadable = (home = peloteHome()) => unread(home).length > 0 || readLists(home).some(({ lost }) => lost);
+export const unreadable = (home = peloteHome()) => unread(home).length > 0 || counted(home).some(row => unknown(home, row)) || readLists(home).some(({ lost }) => lost);
 
 // Terminal only. One clock per settings folder, even when a sibling is silent.
 export function lastHeard(home = peloteHome()) {

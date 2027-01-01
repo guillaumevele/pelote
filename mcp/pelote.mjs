@@ -4,7 +4,7 @@ import './needs-node.mjs';
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
+import { apply, disconnect, dropTexts, eventsOf, forgetUnread, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
@@ -267,6 +267,7 @@ async function connect(options) {
     console.log(`Nothing was connected: Pelote cannot write in ${peloteHome()} (${error.code ?? error.message}).`);
     return 1;
   }
+  for (const step of steps.filter(step => step.state === 'already')) forgetUnread(step);
   const done = [];
   for (const step of todo) {
     try { const gone = apply(step, options); done.push(step.id); console.log(`${step.name}: connected.` + (step.copy ? `\n  Its settings from before the earlier connect: ${step.copy}\n  They may hold a key: delete this copy when you no longer need it.` : '')); erased(step, gone); } catch (error) {

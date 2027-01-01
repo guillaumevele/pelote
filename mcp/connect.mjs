@@ -47,6 +47,8 @@ const copyFile = (home, id, folder) => join(home, `before-${id}-${folder}.${suff
 // What disconnect could not put back. Pelote never deletes it.
 const keptFile = (home, id, data) => join(home, `kept-${id}-${folderOf(data)}.${suffix(id)}`);
 const heardFile = (home, id, folder) => join(home, `heard-${id}-${folder}`);
+// An event came and could not be read: said until a wait of this tool is noted again, or until the next connect.
+const unreadFile = (home, id, folder) => join(home, `unread-${id}-${folder}`);
 // Without the test, a deleted folder would give exit code 2 where sh is dash, and 2 blocks the client.
 const command = (home, ...words) => `[ ! -f ${quote(hookFile(home))} ] || /bin/sh ${quote(hookFile(home))} ${words.join(' ')}`;
 
@@ -255,9 +257,10 @@ export const Pelote = async ({ directory }) => {
   return {
     event({ event }) {
       const { type, properties: about } = event ?? {}, mode = Object.hasOwn(events, type) && events[type];
-      if (!mode || !about?.sessionID) return;
-      send(mode, { session_id: about.sessionID, hook_event_name: type, cwd: directory, request: about.requestID ?? about.id, tool_name: about.permission${texts ? `,
-        tool_input: texts && { questions: [].concat(about.questions ?? []).map(asked => ({ question: asked?.question })) }` : ''} });
+      if (!mode) return;
+      // Without a session it is sent too: Pelote then says that it cannot read this tool.
+      send(mode, { session_id: about?.sessionID, hook_event_name: type, cwd: directory, request: about?.requestID ?? about?.id, tool_name: about?.permission${texts ? `,
+        tool_input: texts && { questions: [].concat(about?.questions ?? []).map(asked => ({ question: asked?.question })) }` : ''} });
     }
   };
 };
@@ -381,7 +384,12 @@ unset NODE_OPTIONS
 cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
 # Only now, when an event can be noted, does this client count as heard. The date tells when.
 # Events of Grok and Cursor carry these keys: the receiver looks closer and leaves them out.
-case $input in *'"hookEventName"'*|*'"cursor_version"'*) ;; *) ( : >"$home/heard-$1-$3" ) 2>/dev/null ;; esac
+# An event without a session is no event that Pelote knows: this tool may have changed. Its silence must not look calm.
+case $input in
+  *'"hookEventName"'*|*'"cursor_version"'*) ;;
+  *'"session_id"'*) ( : >"$home/heard-$1-$3" ) 2>/dev/null ;;
+  *) ( : >"$home/unread-$1-$3" ) 2>/dev/null ;;
+esac
 session=$(printf '%.2000s' "$input")
 case $session in *'"session_id"'*) ;; *) session=$(printf '%s' "$input" | grep -oE '"session_id" *: *"[^"]*"' | head -n 1) ;; esac  # Rare: it comes late.
 session=\${session#*'"session_id"'}
@@ -419,7 +427,10 @@ printf '%s\\n%s\\n%s' "$session" "$pending" "$turn" >"$marker"
 above=$(/bin/ps -o ppid= -p "$PPID" 2>/dev/null)
 note() {
   trap '' HUP INT
-  printf '%s' "$input" | "$node" "$receiver" "$home" "$client" "$mode" "$marker" "$texts" "$folder" "$PPID" $above || rm -f "$home/heard-$client-$folder"
+  printf '%s' "$input" | "$node" "$receiver" "$home" "$client" "$mode" "$marker" "$texts" "$folder" "$PPID" $above || {
+    rm -f "$home/heard-$client-$folder"
+    [ ! -f "$home/settings-$client-$folder.json" ] || ( : >"$home/unread-$client-$folder" )
+  }
   rm -f "$marker"
 }
 client=$1 mode=$2 folder=$3 texts=\${4:-quiet}
@@ -428,6 +439,9 @@ if [ "$client" = vibe ]; then note </dev/null >/dev/null 2>&1; else ( note ) </d
 exit 0
 `, 0o700);
 }
+
+// This receiver is new: what the earlier one could not read says nothing about it.
+export const forgetUnread = ({ id, folder }, home = peloteHome()) => remove(unreadFile(home, id, folder));
 
 // The waits of one settings folder.
 function waitsOf(home, id, folder, use) {
@@ -443,7 +457,7 @@ function waitsOf(home, id, folder, use) {
 
 // The record goes first: from then on nothing is noted for this folder any more.
 function forgetRecord(home, id, folder) {
-  for (const file of [recordFile, copyFile, heardFile]) remove(file(home, id, folder));
+  for (const file of [recordFile, copyFile, heardFile, unreadFile]) remove(file(home, id, folder));
   waitsOf(home, id, folder, remove);
 }
 
@@ -480,6 +494,7 @@ export function apply(step, { home = peloteHome() } = {}) {
   // Two connects at the same instant: one note for one file, the one that the file names.
   for (const row of connections(home)) if (row.id === step.id && row.file === step.target && !names(step.target, row.folder)) forgetRecord(home, row.id, row.folder);
   remove(heardFile(home, step.id, step.folder));  // Said by earlier hooks. The new ones may have to be trusted again.
+  remove(unreadFile(home, step.id, step.folder));
   return showQuestions || dropTexts(home, step.id, step.folder);
 }
 
@@ -555,7 +570,7 @@ export function tidy(home = peloteHome()) {
   const foreign = strangers(home);
   for (const name of Object.keys(written)) if (!foreign.includes(join(home, name))) remove(join(home, name));
   remove(join(home, 'notifier.json'));
-  for (const name of readdirSync(home)) if (/^heard-(claude|codex|vibe|opencode)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
+  for (const name of readdirSync(home)) if (/^(heard|unread)-(claude|codex|vibe|opencode)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
   // The folder behind a link was chosen by the user, and the link would lead nowhere without it.
   if (!lstatSync(askedHome(), { throwIfNoEntry: false })?.isSymbolicLink()) removeEmpty(home);
 }
