@@ -128,13 +128,13 @@ pelote disconnect && npm uninstall -g pelote-cli pelote
 Two covers, four colors, three first lines: an agent can put them side by side on the page, as large as it can, and get back the one you click with your comment.
 
 ```sh
-pelote ask "Which poster?" --context "The page is ready, only its poster is missing." --image dawn.png --image chart.png --image cut.png
+pelote ask "Which cover for “Le large”?" --context "The short film is ready, only its cover is missing." --image dawn.png --image night.png --image wave.png
 ```
 
 <p>
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/ask-dark.webp">
-<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/ask-light.webp" width="100%" alt="The page of Pelote with a question, Which poster for the spring walks? Three posters stand side by side, A, B and C. B is chosen. Under them, a comment and a button, Send B.">
+<img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/ask-light.webp" width="100%" alt="The page of Pelote with a question, Which cover for “Le large”? Three covers stand side by side, A, B and C: dawn, a lighthouse at night, a great wave. B is chosen. Under them, None of these, a comment and a button, Send B.">
 </picture>
 </p>
 
