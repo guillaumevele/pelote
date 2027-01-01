@@ -20,7 +20,7 @@ An agent puts two to four images or texts side by side on a page of your compute
 pelote ask "Which first line?" --text "The sea was calm." --text "Nobody saw the boat."
 ```
 
-**No answer is never taken for a yes**, and an answer is given only once. The choices appear while `pelote open` runs. [Images, limits, and the lines for your `CLAUDE.md` or `AGENTS.md`](mcp/README.md#ask-the-person-to-choose)
+**Silence is never taken for a yes**, and an answer is given only once. The choices appear while `pelote open` runs. [Images, limits, and the lines for your `CLAUDE.md` or `AGENTS.md`](mcp/README.md#ask-the-person-to-choose)
 
 Pelote is free and open source. You need macOS or Linux, and Node.js 20.19 or later. To look without installing, run `cd && npx pelote-cli@latest open`. It starts with `cd` to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command).
 
