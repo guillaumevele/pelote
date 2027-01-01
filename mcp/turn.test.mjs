@@ -50,8 +50,8 @@ test('only the last paragraph counts, outside code and links', t => {
   assert.equal(asks('?'), true);
   assert.equal(asks('続けますか？'), true);
   assert.equal(asks('继续吗?我建议继续'), true);
-  for (const text of ['Done. [Report](./report.html?mode=detail)', 'Done. [Report](<./report.html?>)', 'Done: see ./report.html?mode=detail', 'Done.\n\n    const x = a ? b : c;', 'Done.\n\n\treturn a?.b ?? c;', 'Done. [FAQ: how do I start it?](README.md)', 'Done:\n\n- one\n\n    const x = a ?? b;']) assert.equal(asks(text), false, text);
-  for (const text of ['Shall I send [the report](./report.html?mode=detail)?', 'See ./report.html?mode=detail. Shall I send it?', '1. First\n\n    Shall I go on? I would.', 'Shall I go on?\n\n    Blue or green?']) assert.equal(asks(text), true, text);
+  for (const text of ['Done. [Report](./report.html?mode=detail)', 'Done. [Report](<./report.html?>)', 'Done: see ./report.html?mode=detail', 'Done.\n\n    const x = a ? b : c;', 'Done.\n\n\treturn a?.b ?? c;', 'Done. [FAQ: how do I start it?](README.md)', 'Done. [FAQ: how?](guide(2).md)', 'Done:\n\n- one\n\n    const x = a ?? b;']) assert.equal(asks(text), false, text);
+  for (const text of ['Shall I send [the report](./report.html?mode=detail)?', 'See ./report.html?mode=detail. Shall I send it?', '1. First\n\n    Shall I go on? I would.', '- All done\n\n    Ready; shall I publish ? (yes/no);', 'Shall I go on?\n\n    Blue or green?']) assert.equal(asks(text), true, text);
 });
 
 for (const [client, name] of [['claude', 'Claude Code'], ['codex', 'Codex']]) test(`${client}: the text of the question is kept only when asked for`, t => {
