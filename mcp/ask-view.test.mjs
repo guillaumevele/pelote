@@ -16,15 +16,15 @@ const state = (asks = [], more = []) => snapshot({ read: createReader({ folders:
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
 
 async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {} } = {}) {
-  const heard = {}, drawn = {}, sent = [], nothing = () => '', asked = [];
-  const element = key => ({ id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
+  const heard = {}, drawn = {}, sent = [], focused = [], nothing = () => '', asked = [];
+  const element = key => ({ focus: () => focused.push(key), id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
   const on = (type, act) => { (heard[type] ??= []).push(act); };
-  const view = { now, sent, asked, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
+  const view = { now, sent, asked, focused, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
   const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: nothing, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
     URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; },
-    peloteOpen: { ask: async () => ({ ok: true, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
-    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: () => null, querySelectorAll: () => [], createElement: element },
-    eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: { id: 'm' }, D: {}, CHAT: {}, $: key => ({ id: key }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
+    peloteOpen: { ask: async () => ({ ok: !view.gone, status: 403, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
+    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: element },
+    eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: element('m'), D: {}, CHAT: {}, $: key => ({ id: key }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
     rendre: (where, html) => { drawn[where.id] = html; }, menus: nothing, dessine: nothing, va: nothing, lit: nothing, frais: nothing, pose1: nothing, entre: nothing, reveil: nothing, ecris: nothing });
   page.window = page;
   runInContext(readFileSync(join(import.meta.dirname, 'open-view.js'), 'utf8'), page);
@@ -104,9 +104,10 @@ test('when Pelote cannot save, the choice and the comment stay, and nothing says
     await view.send();
     assert.match(view.text, /did not confirm/);
     assert.doesNotMatch(view.text, /Answer saved/);
-    assert.match(view.html, /value="A" checked/);
+    assert.match(view.html, /value="A"[^>]* checked/);
     assert.match(view.html, /<textarea[^>]*>keep me</);
     assert.doesNotMatch(button(view), /disabled/);
+    assert.equal(view.focused.at(-1), 'send', 'the keyboard stays where the person can try again');
   }
 });
 
@@ -122,10 +123,42 @@ test('a question that changed asks for a new look: the choice is forgotten, not 
   assert.match(button(view), /disabled/);
   // The same when the server is the one that says so.
   await view.pick('B');
-  view.reply = async () => ({ status: 409 });
+  view.reply = async () => ({ status: 409, json: async () => ({ status: 'changed' }) });
   await view.send();
   assert.match(view.text, /the question changed/);
   assert.doesNotMatch(view.html, /checked/);
+});
+
+test('the page says what Pelote said, even when it cannot be read again after the click', async () => {
+  const view = await screen(state([texts]));
+  await view.go(name);
+  await view.pick('A');
+  view.reply = async () => ({ status: 409, json: async () => ({ status: 'answered' }) });
+  view.gone = true;
+  await view.send();
+  assert.match(view.text, /An answer was already saved/);
+  assert.doesNotMatch(view.text, /the question changed/);
+  // Pelote started again at another address: the old page says so at once.
+  const old = await screen(state([texts]));
+  await old.go(name);
+  await old.pick('A');
+  old.reply = async () => ({ status: 403, json: async () => { throw new Error('no JSON'); } });
+  old.gone = true;
+  await old.send();
+  assert.match(old.html, /data-avis="stop"/);
+});
+
+test('a screen reader hears the letter first, which question a button opens, and what was chosen', async () => {
+  const view = await screen(state([texts, later]));
+  for (const one of [texts, later]) assert.match(view.html, new RegExp(`id="po-q-${one.id}"[^]*aria-describedby="po-q-${one.id}"`));
+  await view.go(name);
+  assert.match(view.html, /aria-labelledby="po-l-A po-t-A"/);
+  assert.ok(['po-l-A', 'po-t-A', 'po-l-B', 'po-t-B'].every(id => view.html.includes(`id="${id}"`)));
+  const seen = await screen(state([images]));
+  await seen.go(name);
+  await seen.pick('B');
+  await seen.send();
+  assert.match(seen.html, /alt="bold.png"/);
 });
 
 test('a question that ends under the eyes is said to be over, and no other one takes its place', async () => {
@@ -140,7 +173,7 @@ test('a question that ends under the eyes is said to be over, and no other one t
   const late = await screen(state([texts]));
   await late.go(name);
   await late.pick('A');
-  late.reply = async () => { late.now = state(); return { status: 409 }; };
+  late.reply = async () => { late.now = state(); return { status: 409, json: async () => ({ status: 'answered' }) }; };
   await late.send();
   assert.match(late.text, /over An answer was already saved[^]*changed nothing/);
 });
@@ -148,13 +181,13 @@ test('a question that ends under the eyes is said to be over, and no other one t
 test('an image that is not on the screen cannot be chosen', async () => {
   const view = await screen(state([images]), { image: async (_, number) => ({ ok: number === 1, blob: async () => ({}) }) });
   await view.go(name);
-  assert.match(view.html, /value="A"\s*>/);
-  assert.match(view.html, /value="B"\s+disabled/);
+  assert.match(view.html, /value="A" aria-labelledby="[^"]*"\s*>/);
+  assert.match(view.html, /value="B"[^>]* disabled/);
   assert.match(view.text, /cannot be shown, so it cannot be chosen/);
   await view.pick('B');
   await view.send();
   assert.deepEqual(view.sent, []);
   const broken = await screen(state([images]), { decode: async () => { throw new Error('not an image'); } });
   await broken.go(name);
-  assert.equal(broken.html.match(/value="."\s+disabled/g).length, 2);
+  assert.equal(broken.html.match(/value="."[^>]* disabled/g).length, 2);
 });

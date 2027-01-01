@@ -44,9 +44,13 @@ export function parseAsk(words) {
 export function imageKind(data) {
   const at = (from, text) => data.toString('latin1', from, from + text.length) === text;
   try {
-    if (at(0, '\x89PNG\r\n\x1a\n') && at(12, 'IHDR')) return { type: 'image/png', width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
+    if (at(0, '\x89PNG\r\n\x1a\n') && at(12, 'IHDR')) {
+      let i = 8;
+      while (i < data.length && !at(i + 4, 'IDAT') && !at(i + 4, 'acTL')) i += 12 + data.readUInt32BE(i);
+      return { type: 'image/png', width: data.readUInt32BE(16), height: data.readUInt32BE(20), moves: at(i + 4, 'acTL') };
+    }
     if (at(0, 'RIFF') && at(8, 'WEBP')) {
-      if (at(12, 'VP8X')) return { type: 'image/webp', width: data.readUIntLE(24, 3) + 1, height: data.readUIntLE(27, 3) + 1 };
+      if (at(12, 'VP8X')) return { type: 'image/webp', width: data.readUIntLE(24, 3) + 1, height: data.readUIntLE(27, 3) + 1, moves: (data[20] & 2) > 0 };
       if (at(12, 'VP8 ')) return { type: 'image/webp', width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
       if (at(12, 'VP8L')) { const bits = data.readUInt32LE(21); return { type: 'image/webp', width: (bits & 0x3fff) + 1, height: (bits >>> 14 & 0x3fff) + 1 }; }
     }
@@ -75,6 +79,7 @@ function readImage(path) {
     for (let n; read < length && (n = readSync(file, data, read, length - read, read)) > 0;) read += n;
     const kind = read === length && imageKind(data);
     if (!kind || !kind.width || !kind.height) throw refuse(`${name} is not a PNG, JPEG or WebP image`);
+    if (kind.moves) throw refuse(`${name} is an animation, and not one image`);
     if (kind.width * kind.height > limit.points) throw refuse(`${name} has more than 50 million points`);
     return { name, data, type: kind.type };
   } finally { closeSync(file); }
@@ -164,7 +169,7 @@ export function openAsk({ question, options }, home, { project, place }) {
   if (open.length >= most) throw refuse(`${most} questions are already open. They go away when they are answered, or after a day`);
   let heavy = rows.reduce((sum, { data }) => sum + (data?.length ?? 0), 0);
   for (const name of names(home)) try { for (const file of readdirSync(join(asksFolder(home), name))) heavy += statSync(join(asksFolder(home), name, file)).size; } catch { /* erased meanwhile */ }
-  if (heavy > limit.all) throw refuse('the images of the open questions would take more than 200 MB');
+  if (heavy > limit.all) throw refuse('the images that wait for an answer or for their agent would take more than 200 MB');
   const id = randomBytes(12).toString('hex'), folder = join(asksFolder(home), nameOf(id)), draft = `${folder}.new-${randomBytes(4).toString('hex')}`;
   try {
     mkdirSync(asksFolder(home), { recursive: true, mode: 0o700 });
@@ -216,25 +221,27 @@ export const isReply = sent => Object.keys(sent ?? {}).sort().join() === 'ask,co
   letters.includes(sent.option) && typeof sent.comment === 'string' && size(sent.comment) <= limit.comment;
 
 // The answer, taken by the first one that asks. The others find no folder of that name any more.
-// "give" prints it. If that fails, the answer is put back.
+// "give" prints it. If nothing of it went out, the answer is put back. If a part did, someone may have read it: then it is never given again.
 function take(folder, give) {
   const answer = readAnswer(folder);
   if (!answer || old(Date.parse(answer.at))) return false;
   renameSync(folder, folder + '.read');
+  // The empty folder stays for a day: it says "read" to the one that comes after.
+  const empty = () => { try { for (const name of readdirSync(folder + '.read')) if (fileName.test(name)) unlinkSync(join(folder + '.read', name)); } catch { /* after a day */ } };
   try { give({ status: 'answered', ...answer }); } catch (error) {
+    if (error.partly) { empty(); throw error; }
     renameSync(folder + '.read', folder);
     throw Object.assign(error, { kept: true });
   }
-  // The empty folder stays for a day: it says "read" to the one that comes after.
-  try { for (const name of readdirSync(folder + '.read')) if (fileName.test(name)) unlinkSync(join(folder + '.read', name)); } catch { /* after a day */ }
+  empty();
   return true;
 }
 
 // Gives the status: 'answered', 'waiting' when the time is over, 'already_read', or 'unknown'. A time that is over is never an answer.
 export async function waitAnswer(id, home, seconds, give) {
   const folder = join(asksFolder(home), nameOf(id)), end = Date.now() + seconds * 1000;
-  for (;;) {
-    let late = 'waiting';
+  for (let damaged = 0; ;) {
+    let late = 'waiting', more = 0;
     try {
       if (take(folder, give)) return 'answered';
       if (over(folder)) return 'unknown';
@@ -242,13 +249,14 @@ export async function waitAnswer(id, home, seconds, give) {
     } catch (error) {
       if (!absent(error)) throw error;
       names(home);  // A folder that cannot be read is an error, and not an absence.
-      // Another reader has it. Until its files are gone, it may still put the answer back.
-      if (existsSync(join(folder + '.read', 'answer.json'))) late = 'already_read';
-      else if (existsSync(folder)) late = '';
+      // Another reader has it. Until its files are gone, it may still put the answer back: it gets three seconds to end.
+      if (existsSync(join(folder + '.read', 'answer.json'))) { late = 'already_read'; more = 3000; }
+      // Seen once, it may be a folder that is being erased.
+      else if (existsSync(folder)) { if (++damaged > 2) throw new SyntaxError('not a question of Pelote'); more = 1000; }
       else return existsSync(folder + '.read') ? 'already_read' : 'unknown';
     }
-    const left = end - Date.now();
-    if (left <= 0) { if (!late) throw new SyntaxError('not a question of Pelote'); return late; }
+    const left = end + more - Date.now();
+    if (left <= 0) return late;
     await new Promise(done => setTimeout(done, Math.min(left, 300)));
   }
 }

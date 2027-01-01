@@ -133,12 +133,12 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 What `pelote ask` accepts, and what it does in rare cases.
 
-- A question has up to 300 characters, a text 2,000 characters and 40 lines, a comment 1,000. An image has up to 10 MB and 50 million points. Twenty questions may be open at the same time, with 200 MB of images in all. Nothing is cut: beyond that, `ask` refuses and says why. Two agents that ask at the very same instant may pass the last two limits by one question.
-- SVG and GIF are refused: an SVG can hold a program, and an animation is not one image.
+- A question has up to 300 characters, a text 2,000 characters and 40 lines, a comment 1,000. An image has up to 10 MB and 50 million points. Twenty questions may be open at the same time, and Pelote keeps 200 MB of images in all, with those of the answers that nobody read yet. Nothing is cut: beyond that, `ask` refuses and says why, and the field of the comment takes no more. Two agents that ask at the very same instant may pass the last two limits by one question.
+- SVG, GIF, and PNG or WebP files that move are refused: an SVG can hold a program, and an animation is not one image.
 - Signs that hide or turn text are taken out. A control character becomes a space.
 - A question never changes. If its words or its list of choices were changed on the disk after the page showed them, the page refuses the click and shows it again. The answer holds what was on the screen at the click, with the fingerprint of the image.
 - The first click that is saved is the only one, with two tabs, two windows or two `pelote open`. The others are told that it was too late.
-- If an agent is stopped at the very moment it takes the answer, that answer is lost, and the next `--wait` says `already_read` when its time is over. It is never given twice. If the answer could not be printed, it is put back.
+- If an agent is stopped at the very moment it takes the answer, that answer is lost, and the next `--wait` says `already_read` when its time is over. It is never given twice. If nothing of the answer could be printed, it is put back. If a part was printed, it is not given again.
 - If the disk is full, the page says that the answer was not saved, and keeps your choice and your comment on the screen.
 - When Pelote starts again, its address changes, and so does its page: open the new one. Questions and answers are still there.
 - A question without an answer, and an answer that nobody read, go away after 24 hours. What was read is erased at once. An empty folder stays for a day, only to say "already read".

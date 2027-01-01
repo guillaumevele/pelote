@@ -189,7 +189,7 @@
     return `<li class="po-attente" data-k="${one.id}" ${one.quiet ? 'data-doute' : ''}>
       ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
       <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
-      ${shownAsk ? `<p class="po-texte">${safe(shownAsk.question)}</p><p class="po-voir"><button type="button" class="b" data-p="ask-${shownAsk.id}">${say('askSee', { n: shownAsk.options.length })}</button></p>` : one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
+      ${shownAsk ? `<p class="po-texte" id="po-q-${shownAsk.id}">${safe(shownAsk.question)}</p><p class="po-voir"><button type="button" class="b" data-p="ask-${shownAsk.id}" aria-describedby="po-q-${shownAsk.id}">${say('askSee', { n: shownAsk.options.length })}</button></p>` : one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
       ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}${one.tool === 'codex' ? ' ' + say('maybeCodex') : ''}</p>` : one.kind === 'turn' ? `<p class="po-note">${say('guessed')}</p>` : ''}
       ${where ? `<p class="po-ou">${window.marquePixel?.(marks[one.tool]) || ''}${safe(where)}</p>` : ''}</li>`;
   };
@@ -292,24 +292,24 @@
     const live = new Set(S.asks?.map(one => one.token));
     for (const [key, { url }] of pictures) if (!live.has(key.split(' ')[0]) && ![...drafts.values()].some(mine => mine.status === 'saved' && mine.token === key.split(' ')[0])) { if (url) URL.revokeObjectURL(url); pictures.delete(key); }
   };
-  const face = (one, i) => {
+  const face = (one, i, alone = false) => {
     const { image, text } = one.options[i], seen = image === undefined ? undefined : picture(one, i);
-    return image === undefined ? `<span class="po-mots">${safe(text)}</span>` : seen?.url ? `<img src="${seen.url}" alt="">` : `<span class="po-sans">${say(seen?.bad ? 'askUnseen' : 'askLoading')}</span>`;
+    return image === undefined ? `<span class="po-mots" ${alone ? '' : `id="po-t-${letters[i]}"`}>${safe(text)}</span>` : seen?.url ? `<img src="${seen.url}" alt="${alone ? safe(image) : ''}">` : `<span class="po-sans">${say(seen?.bad ? 'askUnseen' : 'askLoading')}</span>`;
   };
   const ready = (one, i) => one.options[i].image === undefined || Boolean(picture(one, i)?.url);
   const home = `<button type="button" class="b" data-p="">`;
   const askView = name => {
     const one = asked(name), mine = drafts.get(name.slice(4));
     if (mine?.status === 'saved') return `${head(say('askSaved', { t: mine.option }), say('askSavedWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p class="po-note">${safe(mine.one.question)}</p>
-      <div class="po-pris">${face(mine.one, letters.indexOf(mine.option))}</div>${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}<p>${home}${say('home')}</button></p></div>`;
-    if (!one) return `${head(say('askOver'), say(mine?.status === 'answered' ? 'askTaken' : 'askOverWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p>${home}${say('home')}</button></p></div>`;
+      <div class="po-pris">${face(mine.one, letters.indexOf(mine.option), true)}</div>${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}<p>${home}${say('home')}</button></p></div>`;
+    if (!one || ['answered', 'over'].includes(mine?.status)) return `${head(say('askOver'), say(mine?.status === 'answered' ? 'askTaken' : 'askOverWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p>${home}${say('home')}</button></p></div>`;
     const now = draft(one), sending = now.status === 'sending', high = one.options.every((option, i) => picture(one, i)?.high), words = one.options.every(option => option.image === undefined);
     one.options.forEach((option, i) => { if (option.image !== undefined) load(one, i); });
     const status = sending ? 'askSending' : now.status === 'changed' ? 'askChanged' : now.status === 'failed' ? 'askFailed' : now.option ? 'askOnce' : 'askFirst';
     return `<div class="tete po-entete" data-brut><div><h1 id="po-demande" ${one.question.length > 90 ? 'data-long' : ''}>${safe(one.question)}</h1></div><p class="sous"><b>${safe(one.project)}</b> · ${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })} · ${say('askBy')}</p></div>${notes()}
       <div class="po-demande" data-brut data-k="po-${one.token}"><div class="po-choix" role="radiogroup" aria-labelledby="po-demande" data-n="${one.options.length}" data-forme="${words ? 'mots' : high ? 'haut' : 'large'}">${one.options.map((option, i) => {
         const letter = letters[i];
-        return `<label data-k="po-${letter}"><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" ${now.option === letter ? 'checked' : ''} ${!ready(one, i) || sending ? 'disabled' : ''}><b>${letter}</b>${option.image === undefined ? '' : ` <span>${safe(option.image)}</span>`}</span></label>`;
+        return `<label data-k="po-${letter}"><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" aria-labelledby="po-l-${letter} po-t-${letter}" ${now.option === letter ? 'checked' : ''} ${!ready(one, i) || sending ? 'disabled' : ''}><b id="po-l-${letter}">${letter}</b>${option.image === undefined ? '' : ` <span id="po-t-${letter}">${safe(option.image)}</span>`}</span></label>`;
       }).join('')}</div>
       <div class="po-envoi" data-k="po-envoi"><label for="po-mot">${say('askNote')}</label><textarea id="po-mot" rows="2" maxlength="1000" ${sending ? 'readonly' : ''}>${safe(now.comment)}</textarea>
         <p class="po-note" role="status" ${['changed', 'failed'].includes(now.status) ? 'data-grave' : ''}>${say(status)}</p><button type="button" class="b" data-po-envoi="${one.id}" ${!now.option || sending ? 'disabled' : ''}>${now.option ? say('askSendOne', { t: now.option }) : say('askSend')}</button></div></div>`;
@@ -320,16 +320,18 @@
     mine.status = 'sending';
     dessine();
     try {
-      const { status } = await window.peloteOpen.choose({ ask: one.id, token: one.token, option, comment });
-      if (status === 200) Object.assign(mine, { status: 'saved', one });
-      else if (status === 410) mine.status = 'over';
-      else if (status === 409) mine.status = 'answered';
-      else mine.status = 'failed';
+      const answer = await window.peloteOpen.choose({ ask: one.id, token: one.token, option, comment });
+      if (answer.status === 200) Object.assign(mine, { status: 'saved', one });
+      else if (answer.status === 409) mine.status = (await answer.json()).status;  // 'answered' or 'changed'
+      else mine.status = answer.status === 410 ? 'over' : 'failed';
     } catch { mine.status = 'failed'; }
-    if (mine.status === 'saved' || mine.status === 'over' || mine.status === 'answered') { await ask(); if (mine.status === 'answered' && asked('ask-' + one.id)) { mine.status = 'changed'; mine.option = undefined; } }
+    if (mine.status === 'changed') mine.option = undefined;
+    await ask();  // Also says so when Pelote is gone, or started again at another address.
     dessine();
-    // The button is gone: the keyboard and a screen reader start again from what the page now says.
-    if (page === 'ask-' + one.id && !['failed', 'changed'].includes(mine.status)) { m.tabIndex = -1; m.focus?.({ preventScroll: true }); scrollTo(0, 0); }
+    if (page !== 'ask-' + one.id) return;
+    // The button was off for a moment, or is gone: the keyboard and a screen reader start again where there is something to do or to read.
+    if (mine.status === 'failed') document.querySelector('[data-po-envoi]')?.focus();
+    else { m.tabIndex = -1; m.focus({ preventScroll: true }); scrollTo(0, 0); }
   };
 
   const settingsBefore = V.reglages;

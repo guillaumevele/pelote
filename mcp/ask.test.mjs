@@ -7,6 +7,7 @@ import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, 
 import { request } from 'node:http';
 import { connect as wire } from 'node:net';
 import { join } from 'node:path';
+import { waitAnswer } from './ask.mjs';
 import { jpeg, png, webp } from './ask.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
 import { readWaits } from './live.mjs';
@@ -261,11 +262,39 @@ test('while another reader prints the answer, nobody is told that it was read', 
   assert.deepEqual([status, out.option], [0, 'B']);
 });
 
+test('the same when the time of the second reader is over at that very moment', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), dir = folder(w, id);
+  await click(app, await shown(app));
+  renameSync(dir, dir + '.read');
+  const second = waitLater(w, id, 1);
+  await new Promise(done => setTimeout(done, 2000));
+  renameSync(dir + '.read', dir);
+  assert.equal((await second).status, 0);
+});
+
+test('an answer that went out in part is not given again', async t => {
+  const w = world(t), id = two(w), app = await open(t, w);
+  await click(app, await shown(app));
+  const cut = () => { throw Object.assign(new Error('closed'), { code: 'EPIPE', partly: true }); };
+  await assert.rejects(waitAnswer(id, w.state, 1, cut), error => error.partly && !error.kept);
+  assert.deepEqual(wait(w, id).out, { status: 'already_read' });
+});
+
+test('an image that moves is not one image', t => {
+  const w = world(t);
+  for (const [name, data] of [['moves.png', png(4, 3, [1, 2, 3], true)], ['moves.webp', webp(4, 3, true)]]) {
+    const { status, stderr } = run(w, ['Which?', '--image', put(w, name, data), '--text', 'b']);
+    assert.equal(status, 1, name);
+    assert.match(stderr, /is an animation/);
+  }
+});
+
 test('a question that is damaged is an error, and never something to wait for', t => {
   for (const harm of [file => writeFileSync(file, '{"question":'), unlinkSync]) {
     const w = world(t), id = two(w);
     harm(join(folder(w, id), 'ask.json'));
-    const { status, out, stderr } = wait(w, id);
+    const start = Date.now(), { status, out, stderr } = wait(w, id, 30);
+    assert.ok(Date.now() - start < 15_000, 'said at once');
     assert.deepEqual([status, out], [1, '']);
     assert.match(stderr, /\(damaged\)\. This is not a yes\./);
   }

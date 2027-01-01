@@ -460,7 +460,7 @@ else if (command === 'open') {
   const give = note => {
     const text = Buffer.from(JSON.stringify(note).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')) + '\n');
     for (let sent = 0, tries = 0; sent < text.length;) try { sent += writeSync(1, text, sent); } catch (error) {
-      if (error.code !== 'EAGAIN' || ++tries > 200) throw error;
+      if (error.code !== 'EAGAIN' || ++tries > 200) throw Object.assign(error, { partly: sent > 0 });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }
   };
@@ -479,6 +479,7 @@ else if (command === 'open') {
     }
   } catch (error) {
     console.error(error.why ? plain(`Nothing was asked: ${error.why}.`) : error.kept ? `The answer could not be printed (${error.code ?? error.message}). It is still there: run the same command again.`
+      : error.partly ? `The answer was cut while it was printed (${error.code ?? error.message}), and it is given only once. Ask again.`
       : asking.wait ? `Pelote cannot read its questions in ${home} (${error.code ?? 'damaged'}). This is not a yes.`
         : `Nothing was asked: Pelote cannot write in ${home} (${error.code === 'ENOSPC' ? 'the disk is full' : error.code ?? error.message}).`);
     process.exitCode = 1;
