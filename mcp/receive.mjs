@@ -93,22 +93,34 @@ function record() {
   try { return JSON.parse(readFileSync(join(home, `settings-${client}-${folder}.json`), 'utf8')); } catch { return null; }
 }
 
-// The question an agent leaves in its last paragraph, outside code and links. Without one, it only finished.
+// The last paragraph, or the one that asks just before a list of choices: "Which one?", an empty line, then "1. Blue".
+// Only a paragraph that ends with the question mark: a list often follows an explanation too.
+function lastPart(text) {
+  const parts = text.split(/\n\s*\n/), asks = part => /[?？]/.test(part);
+  if (asks(parts.at(-1))) return parts.at(-1);
+  const choice = /^\s*(?:[-*+•]\s|[*_]{0,2}\(?(?:\d{1,2}|[A-Za-z])[.):][*_]{0,2}\s|\|)/;
+  let i = parts.length - 1;
+  while (i > 0 && choice.test(parts[i])) i--;
+  return i < parts.length - 1 && /[?？][*_"'”’»)\]]*\s*$/.test(parts[i]) ? parts[i] : parts.at(-1);
+}
+
+// The question an agent leaves in its last paragraph, or just before its last list, outside code and links. Without one, it only finished.
 // Its own line and sentence, nothing before: the line above may hold a key.
 function chatQuestion(message) {
   if (typeof message !== 'string') return undefined;
   // Stands for code and links. The sign after a link still ends its sentence.
   const hidden = '\uE000';
-  const text = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '').replace(/^[ \t]*~~~[^]*?(?:^[ \t]*~~~|$(?![^]))/gm, '');
+  const plain = message.replaceAll(hidden, '').replace(/```[^]*?(?:```|$)/g, '').replace(/^[ \t]*~~~[^]*?(?:^[ \t]*~~~|$(?![^]))/gm, '');
   // Lines set back by four spaces are code, unless they end with a question mark or belong to a list. There, a false alarm is better than a question that nobody sees.
-  const listed = /^ {0,3}(?:[-*+]|\d+[.)])\s/m.test(text);
+  const listed = /^ {0,3}(?:[-*+]|\d+[.)])\s/m.test(plain);
   const code = line => /^(?: {4}|\t)/.test(line) && !/[?？!][*_"'”’»)\]]*$/.test(line.trimEnd()) && (!listed || /=>| = /.test(line));
-  const last = text.split('\n').filter(line => !code(line)).join('\n')
+  const text = plain.split('\n').filter(line => !code(line)).join('\n')
     // The words of a link are a title: "[How do I start it?](README.md)".
     .replace(/\[[^\[\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, hidden).replace(/\]\([^()\n]*\)/g, ']' + hidden)
     // A mark inside an address or an expression ends no sentence: "page.html?mode=1", "a?.b".
     .replace(/(?<!\?)\?+(?=[\w=&%#/$+{]|\.\w)/g, hidden)
-    .replace(/``[^\n]*?``|`[^`\n]*`|https?:\/\/\S*[^\s.!?…,;:)>\]"'*_]/g, hidden).trim().split(/\n\s*\n/).at(-1);
+    .replace(/``[^\n]*?``|`[^`\n]*`|https?:\/\/\S*[^\s.!?…,;:)>\]"'*_]/g, hidden).trim();
+  const last = lastPart(text);
   // Plain searches, not one expression: a very long message must stay quick.
   const end = Math.max(last.lastIndexOf('?'), last.lastIndexOf('？'));
   if (end < 0) return undefined;

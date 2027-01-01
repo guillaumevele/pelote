@@ -54,6 +54,20 @@ test('only the last paragraph counts, outside code and links', t => {
   for (const text of ['Shall I send [the report](./report.html?mode=detail)?', 'See ./report.html?mode=detail. Shall I send it?', '1. First\n\n    Shall I go on? I would.', '- All done\n\n    Ready; shall I publish ? (yes/no);', 'Shall I go on?\n\n    Blue or green?']) assert.equal(asks(text), true, text);
 });
 
+test('a question just before a list of choices counts, and its choices are never kept', t => {
+  const w = start(t, '--show-questions');
+  const asks = text => { w.fire('claude', 'Stop', stop(text)); return see(w); };
+  for (const list of ['1. Blue key\n2. Green key', '- Blue key\n- Green key', '- Blue key\n\n- Green key', 'A) Blue key\nB) Green key', '**A.** Blue key\n\n**B.** Green key', '| A | B |\n|---|---|\n| Blue key | Green key |'])
+    for (const question of ['Which one do you want?', '**Which one do you want?**']) {
+      const seen = asks(`All done.\n\n${question}\n\n${list}`);
+      assert.match(seen, /Asked you/, list);
+      assert.match(seen, /Which one do you want\?/, list);
+      assert.doesNotMatch(readFileSync(join(w.state, 'waits', readdirSync(join(w.state, 'waits'))[0]), 'utf8'), /Blue|Green|All done/, list);
+    }
+  // An explanation before a list, a list that is not at the end, and a list without a question.
+  for (const text of ['Is it safe? Yes, because:\n\n- one\n- two', 'Why did it fail?\n\n- The file was missing\n\nAll tests pass.', 'What changed:\n\n- one\n- two', 'Is it done?\n\nYes.\n\n- one']) assert.doesNotMatch(asks(text), /Asked you/, text);
+});
+
 for (const [client, name] of [['claude', 'Claude Code'], ['codex', 'Codex']]) test(`${client}: the text of the question is kept only when asked for`, t => {
   const w = start(t, '--show-questions');
   w.fire(client, 'Stop', stop('A private detail.\n\nIt works. Shall I also update the docs?'));

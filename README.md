@@ -105,7 +105,7 @@ To leave Pelote, run `pelote disconnect`, then `npm uninstall -g pelote`. Discon
 | Mistral Vibe 3.2.9 or later | Yes | Yes | No |
 | OpenCode 1.16.2 or later | Yes | Yes | No |
 
-**Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, outside code and links. That is a guess: it misses a request without one, and lists a question that the agent answered itself. The page says so on the line.
+**Choices** are questions with options to pick. **Chat** is a question left in a plain message: Pelote looks for a question mark in the last paragraph, or just before a final list of choices, outside code and links. That is a guess: it misses a request without one, and lists a question that the agent answered itself. The page says so on the line.
 
 **An empty list means that nothing was reported.** It is not proof that nothing waits. Cloud sessions are not seen. An approval can stay listed until its command ends. [Limits by tool](mcp/README.md#what-it-does)
 
