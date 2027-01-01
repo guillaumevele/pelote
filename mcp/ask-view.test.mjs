@@ -11,8 +11,8 @@ const id = 'a'.repeat(24), other = 'b'.repeat(24), name = 'ask-' + id;
 const texts = { id, token: 'T1', question: 'Blue <b>or</b> green?', project: 'Atlas', at: Date.now(), options: [{ text: 'Blue\n<img src=x>' }, { text: 'Green' }] };
 const images = { ...texts, question: 'Which cover?', options: [{ image: 'calm.png' }, { image: 'bold.png' }] };
 const later = { ...texts, id: other, token: 'T9', question: 'Another one?' };
-const state = (...asks) => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), folders: {}, command: 'x', run: 'x', asks,
-  waits: asks.map(one => ({ key: one.id, client: 'ask', kind: 'ask', place: 'a', project: 'Atlas', name: 'Choice', at: new Date().toISOString(), text: one.question })) });
+const state = (asks = [], more = []) => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), folders: {}, command: 'x', run: 'x', asks,
+  waits: asks.map(one => ({ key: one.id, client: 'ask', kind: 'ask', place: 'a', project: 'Atlas', name: 'Choice', at: new Date().toISOString(), text: one.question })).concat(more) });
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
 
 async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {} } = {}) {
@@ -41,14 +41,20 @@ async function screen(now, { image = async () => ({ ok: true, blob: async () => 
 const button = view => view.html.match(/<button[^>]*data-po-envoi[^>]*>[^<]*/)[0];
 
 test('the home page leads to the choices, and opens none by itself', async () => {
-  const view = await screen(state(images));
+  const view = await screen(state([images]));
   assert.match(view.text, /A choice to make[^]*Which cover\?[^]*See the 2 choices/);
   assert.match(view.html, new RegExp(`data-p="${name}"`));
   assert.deepEqual(view.asked, []);
 });
 
+test('a long list of other waits never hides the button of a choice', async () => {
+  const report = i => ({ key: 'r' + i, client: 'report', kind: 'report', place: 'a', project: 'Atlas', name: 'Report', at: new Date(Date.now() - 60_000).toISOString(), text: 'Report ' + i });
+  const view = await screen(state([texts], Array.from({ length: 60 }, (_, i) => report(i))));
+  assert.match(view.html, new RegExp(`data-p="${name}"`));
+});
+
 test('the words of an agent are never read as a page, and the page says who asks', async () => {
-  const view = await screen(state(texts));
+  const view = await screen(state([texts]));
   await view.go(name);
   assert.match(view.text, /Asked by an agent or a script, not by Pelote/);
   assert.doesNotMatch(view.html, /<b>or|<img src=x/);
@@ -56,7 +62,7 @@ test('the words of an agent are never read as a page, and the page says who asks
 });
 
 test('nothing is sent before a choice, nor by a click that a script made', async () => {
-  const view = await screen(state(texts));
+  const view = await screen(state([texts]));
   await view.go(name);
   assert.match(button(view), /disabled/);
   await view.send();
@@ -75,7 +81,7 @@ test('nothing is sent before a choice, nor by a click that a script made', async
 });
 
 test('two clicks send once', async () => {
-  const view = await screen(state(texts));
+  const view = await screen(state([texts]));
   let done;
   view.reply = () => new Promise(answer => { done = () => answer({ status: 200 }); });
   await view.go(name);
@@ -90,7 +96,7 @@ test('two clicks send once', async () => {
 
 test('when Pelote cannot save, the choice and the comment stay, and nothing says that it is done', async () => {
   for (const reply of [async () => ({ status: 500 }), async () => { throw new Error('gone'); }]) {
-    const view = await screen(state(texts));
+    const view = await screen(state([texts]));
     view.reply = reply;
     await view.go(name);
     await view.pick('A');
@@ -105,11 +111,11 @@ test('when Pelote cannot save, the choice and the comment stay, and nothing says
 });
 
 test('a question that changed asks for a new look: the choice is forgotten, not the comment', async () => {
-  const view = await screen(state(texts));
+  const view = await screen(state([texts]));
   await view.go(name);
   await view.pick('A');
   view.write('keep me');
-  await view.look(state({ ...texts, token: 'T2' }));
+  await view.look(state([{ ...texts, token: 'T2' }]));
   assert.match(view.text, /the question changed/);
   assert.doesNotMatch(view.html, /checked/);
   assert.match(view.html, />keep me</);
@@ -123,15 +129,15 @@ test('a question that changed asks for a new look: the choice is forgotten, not 
 });
 
 test('a question that ends under the eyes is said to be over, and no other one takes its place', async () => {
-  const view = await screen(state(texts, later));
+  const view = await screen(state([texts, later]));
   await view.go(name);
   await view.pick('A');
-  await view.look(state(later));
+  await view.look(state([later]));
   assert.match(view.text, /This question is over/);
   assert.doesNotMatch(view.text, /Another one/);
   assert.doesNotMatch(view.html, /data-po-envoi/);
   // Answered elsewhere a moment before this click.
-  const late = await screen(state(texts));
+  const late = await screen(state([texts]));
   await late.go(name);
   await late.pick('A');
   late.reply = async () => { late.now = state(); return { status: 409 }; };
@@ -140,7 +146,7 @@ test('a question that ends under the eyes is said to be over, and no other one t
 });
 
 test('an image that is not on the screen cannot be chosen', async () => {
-  const view = await screen(state(images), { image: async (_, number) => ({ ok: number === 1, blob: async () => ({}) }) });
+  const view = await screen(state([images]), { image: async (_, number) => ({ ok: number === 1, blob: async () => ({}) }) });
   await view.go(name);
   assert.match(view.html, /value="A"\s*>/);
   assert.match(view.html, /value="B"\s+disabled/);
@@ -148,7 +154,7 @@ test('an image that is not on the screen cannot be chosen', async () => {
   await view.pick('B');
   await view.send();
   assert.deepEqual(view.sent, []);
-  const broken = await screen(state(images), { decode: async () => { throw new Error('not an image'); } });
+  const broken = await screen(state([images]), { decode: async () => { throw new Error('not an image'); } });
   await broken.go(name);
   assert.equal(broken.html.match(/value="."\s+disabled/g).length, 2);
 });

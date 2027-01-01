@@ -139,7 +139,7 @@
   let S = null, stopped = false, wanted = '', filter = 'everything', copied = '';
   const project = id => S?.projects.find(row => row.id === id);
   // What surely needs an answer comes first, across every project: the end of a long list is cut.
-  const rank = one => one.quiet ? 3 : one.kind === 'approval' && one.tool !== 'opencode' ? 2 : one.kind === 'turn' ? 1 : 0;
+  const rank = one => one.kind === 'ask' ? -1 : one.quiet ? 3 : one.kind === 'approval' && one.tool !== 'opencode' ? 2 : one.kind === 'turn' ? 1 : 0;
   const waiting = () => S.projects.flatMap(row => row.waits.map(wait => ({ ...wait, row }))).sort((a, b) => rank(a) - rank(b) || a.at - b.at);
   const sure = () => S.projects.reduce((n, row) => n + row.waits.filter(one => !one.quiet).length + (row.moreSure ?? 0), 0);
   const cut = n => n > 0 ? `<p class="po-note">${say('more', { n })}</p>` : '';

@@ -13,7 +13,7 @@ export const asksFolder = home => join(home, 'asks');
 
 const day = 86_400_000, most = 20, mega = 1_000_000;
 const limit = { question: 300, text: 2000, lines: 40, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
-const old = at => !(Math.abs(Date.now() - at) < day);  // Also when the clock was moved, or is not a date.
+const old = (at, span = day) => !(Math.abs(Date.now() - at) < span);  // Also when the clock was moved, or is not a date.
 const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 
 // No sign that hides or turns text, or that a terminal obeys. Emoji made of several signs need the two joiners.
@@ -86,7 +86,11 @@ const isOption = one => Object.keys(one ?? {}).join() === 'text' ? words(one.tex
 // What "pelote ask" writes, and nothing else.
 const isAsk = note => Object.keys(note ?? {}).join() === 'question,project,place,at,options' && [note.question, note.project].every(words) && /^[0-9a-f]{12}$/.test(note.place) &&
   Number.isFinite(Date.parse(note.at)) && Array.isArray(note.options) && note.options.length >= 2 && note.options.length <= 4 && note.options.every(isOption);
-const isAnswer = note => Object.keys(note ?? {}).join() === 'option,comment,at' && letters.includes(note.option) && typeof note.comment === 'string' && Number.isFinite(Date.parse(note.at));
+// An answer holds what was on the screen: nothing that happens to the question later can change what was chosen.
+function isAnswer(note) {
+  const { question, option, comment, at, ...chosen } = note ?? {}, kind = Object.keys(chosen).join();
+  return words(question) && letters.includes(option) && typeof comment === 'string' && Number.isFinite(Date.parse(at)) && (kind === 'text' ? words(chosen.text) : kind === 'image,sha256' && words(chosen.image) && /^[0-9a-f]{64}$/.test(chosen.sha256));
+}
 
 // "raw" is what the page was shown, sign by sign: its token is made from it.
 function readAsk(folder) {
@@ -132,12 +136,13 @@ function erase(folder) {
 }
 
 // Whether a day has passed since the question, or since its answer. What was stopped halfway, or already read, only has the date of its folder.
-function over(folder) {
-  if (isName.test(basename(folder))) try { return old(Date.parse((readAnswer(folder) ?? readAsk(folder)).at)); } catch (error) { if (!absent(error) && !(error instanceof SyntaxError)) return false; }
-  return old(statSync(folder).mtimeMs);
+function over(folder, span) {
+  if (isName.test(basename(folder))) try { return old(Date.parse((readAnswer(folder) ?? readAsk(folder)).at), span); } catch (error) { if (!absent(error) && !(error instanceof SyntaxError)) return false; }
+  return old(statSync(folder).mtimeMs, span);
 }
+// A minute after the last click that can be saved: a click of the last second is never swept away.
 export function sweepAsks(home) {
-  for (const name of names(home)) try { const folder = join(asksFolder(home), name); if (over(folder)) erase(folder); } catch { /* erased meanwhile, or not readable: said elsewhere */ }
+  for (const name of names(home)) try { const folder = join(asksFolder(home), name); if (over(folder, day + 60_000)) erase(folder); } catch { /* erased meanwhile, or not readable: said elsewhere */ }
 }
 
 // Gives the identifier. The images are copied now: what the person sees is what was there at this moment.
@@ -177,7 +182,7 @@ export function askedImage(home, name, number) {
   const folder = join(asksFolder(home), name);
   try {
     const { at, options } = readAsk(folder), one = options[number - 1];
-    if (one?.image === undefined || old(Date.parse(at))) return;
+    if (one?.image === undefined || old(Date.parse(at)) || readAnswer(folder)) return;
     const data = readFileSync(join(folder, String(number)));
     return mark(data) === one.sha256 ? { type: one.type, data } : undefined;
   } catch { /* over, or damaged */ }
@@ -188,13 +193,14 @@ export function askedImage(home, name, number) {
 export function saveAnswer(home, name, { option, comment }, shown) {
   const folder = join(asksFolder(home), name), file = join(folder, `answer-${randomBytes(4).toString('hex')}.new`);
   try {
-    const { raw, at, options } = readAsk(folder);
+    const { raw, question, at, options } = readAsk(folder);
     if (old(Date.parse(at))) return 'over';
     if (!shown(raw)) return 'changed';
-    if (!options[letters.indexOf(option)]) return 'absent';
+    const { type, ...chosen } = options[letters.indexOf(option)] ?? {};
+    if (!Object.keys(chosen).length) return 'absent';
     if (readAnswer(folder)) return 'answered';
     try {
-      writeFileSync(file, JSON.stringify({ option, comment: lines(comment), at: new Date().toISOString() }), { mode: 0o600, flag: 'wx', flush: true });
+      writeFileSync(file, JSON.stringify({ question, option, ...chosen, comment: lines(comment), at: new Date().toISOString() }), { mode: 0o600, flag: 'wx', flush: true });
       // Whole, and only if there is none: two clicks at the same instant cannot both pass.
       linkSync(file, join(folder, 'answer.json'));
       return 'saved';
@@ -214,10 +220,8 @@ export const isReply = sent => Object.keys(sent ?? {}).sort().join() === 'ask,co
 function take(folder, give) {
   const answer = readAnswer(folder);
   if (!answer || old(Date.parse(answer.at))) return false;
-  const { question, options } = readAsk(folder), { type, ...chosen } = options[letters.indexOf(answer.option)] ?? {};
-  if (!Object.keys(chosen).length) throw new SyntaxError('not an answer of Pelote');
   renameSync(folder, folder + '.read');
-  try { give({ status: 'answered', question, option: answer.option, ...chosen, comment: answer.comment, at: answer.at }); } catch (error) {
+  try { give({ status: 'answered', ...answer }); } catch (error) {
     renameSync(folder + '.read', folder);
     throw Object.assign(error, { kept: true });
   }
@@ -230,16 +234,21 @@ function take(folder, give) {
 export async function waitAnswer(id, home, seconds, give) {
   const folder = join(asksFolder(home), nameOf(id)), end = Date.now() + seconds * 1000;
   for (;;) {
+    let late = 'waiting';
     try {
       if (take(folder, give)) return 'answered';
       if (over(folder)) return 'unknown';
+      readAsk(folder);  // There is something to answer.
     } catch (error) {
       if (!absent(error)) throw error;
       names(home);  // A folder that cannot be read is an error, and not an absence.
-      if (!existsSync(folder)) return existsSync(folder + '.read') ? 'already_read' : 'unknown';
+      // Another reader has it. Until its files are gone, it may still put the answer back.
+      if (existsSync(join(folder + '.read', 'answer.json'))) late = 'already_read';
+      else if (existsSync(folder)) late = '';
+      else return existsSync(folder + '.read') ? 'already_read' : 'unknown';
     }
     const left = end - Date.now();
-    if (left <= 0) return 'waiting';
+    if (left <= 0) { if (!late) throw new SyntaxError('not a question of Pelote'); return late; }
     await new Promise(done => setTimeout(done, Math.min(left, 300)));
   }
 }

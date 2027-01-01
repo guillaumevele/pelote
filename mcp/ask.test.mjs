@@ -160,6 +160,8 @@ test('only the images of an open question are served, and only to the page', asy
   assert.equal((await app.send(`/x/${good}`)).code, 403);
   const text = ask(w, 'Words?', '--text', 'a', '--text', 'b');
   assert.equal((await app.page(`image-${nameOf(text)}-1`)).code, 404);
+  assert.equal(await click(app, await shown(app)), 200);
+  assert.equal((await app.page(good)).code, 404);  // Answered: no longer open, even if its agent did not read yet.
 });
 
 test('another site, another start or an older question never creates an answer', async t => {
@@ -238,6 +240,46 @@ test('the same when the reader of a pipe is gone', async t => {
   child.stdout.destroy();
   assert.equal(await new Promise(done => child.once('exit', done)), 1);
   assert.equal(wait(w, id).out.option, 'B');
+});
+
+test('the agent gets what was on the screen, whatever happens to the question after the click', async t => {
+  const w = world(t), id = ask(w, 'Which?', '--text', 'Blue', '--text', 'Green'), app = await open(t, w), file = join(folder(w, id), 'ask.json');
+  assert.equal(await click(app, await shown(app)), 200);
+  writeFileSync(file, readFileSync(file, 'utf8').replace('Which?', 'Erase?').replace('Green', 'Red'));
+  const { out } = wait(w, id);
+  assert.deepEqual([out.question, out.option, out.text], ['Which?', 'B', 'Green']);
+});
+
+test('while another reader prints the answer, nobody is told that it was read', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), dir = folder(w, id);
+  await click(app, await shown(app));
+  renameSync(dir, dir + '.read');  // Taken, and not printed yet.
+  const second = waitLater(w, id, 20);
+  await new Promise(done => setTimeout(done, 800));
+  renameSync(dir + '.read', dir);  // It could not be printed: put back.
+  const { status, out } = await second;
+  assert.deepEqual([status, out.option], [0, 'B']);
+});
+
+test('a question that is damaged is an error, and never something to wait for', t => {
+  for (const harm of [file => writeFileSync(file, '{"question":'), unlinkSync]) {
+    const w = world(t), id = two(w);
+    harm(join(folder(w, id), 'ask.json'));
+    const { status, out, stderr } = wait(w, id);
+    assert.deepEqual([status, out], [1, '']);
+    assert.match(stderr, /\(damaged\)\. This is not a yes\./);
+  }
+});
+
+test('a click in the last second of a question is not swept away by another agent that asks', t => {
+  const w = world(t), id = two(w), file = join(folder(w, id), 'ask.json');
+  const old = minutes => writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: new Date(Date.now() - 86_400_000 - minutes * 60_000).toISOString() }));
+  old(0.2);
+  ask(w, 'Next?', '--text', 'a', '--text', 'b');
+  assert.equal(existsSync(file), true);
+  old(2);
+  ask(w, 'Next?', '--text', 'a', '--text', 'b');
+  assert.equal(existsSync(file), false);
 });
 
 test('stopped halfway: a question or an answer is whole or absent', async t => {
