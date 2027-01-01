@@ -273,6 +273,15 @@ export const cannot = ({ code, message }, verb) => ({
   ENOSPC: 'the disk is full', EDQUOT: 'the disk space that you may use is full'
 })[code] ?? (code ? `this file cannot be ${verb} (${code})` : message);
 
+// What a command run with sudo may leave: a file of the administrator in a folder of the person.
+// What a system keeps elsewhere, such as the store of Nix, was never theirs.
+function taken(file) {
+  try {
+    const mine = path => !process.getuid || statSync(path).uid === process.getuid();
+    if (!mine(file) && mine(dirname(file))) return `this file belongs to another user of this computer, as a command run with sudo may leave it. If it should be yours, run: sudo chown "$(id -un)" ${quote(file)}`;
+  } catch { /* said by the error that led here */ }
+}
+
 // What connect would do for one client. Writes nothing.
 function plan(id, home, asked) {
   const file = formats[id], showQuestions = asked && !clients[id].silent;
@@ -318,11 +327,7 @@ function plan(id, home, asked) {
     step.off = hooksOff(id, step.file, data);
     if (same && record && !step.switched) return { ...step, state: 'already' };
     // The new version takes the place of the file, so a protection that the person chose would not stop it. Disconnect still gives back what it took.
-    if (step.before) try { accessSync(step.target, constants.W_OK); } catch {
-      // Only in a folder of the person: what a system keeps elsewhere, such as the store of Nix, was never theirs.
-      const mine = path => !process.getuid || statSync(path).uid === process.getuid(), other = !mine(step.target) && mine(dirname(step.target));
-      return { ...step, state: 'refused', why: other ? `this file belongs to another user of this computer, as a command run with sudo may leave it. If it should be yours, run: sudo chown "$(id -un)" ${quote(step.target)}` : 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' };
-    }
+    if (step.before) try { accessSync(step.target, constants.W_OK); } catch { return { ...step, state: 'refused', why: taken(step.target) ?? 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' }; }
     step.after = file.write(wanted, text);
     // Entries left by a lost Pelote folder are not part of the original.
     // What an earlier connect kept is the original, as long as nobody changed the file since.
@@ -332,7 +337,7 @@ function plan(id, home, asked) {
     } else step.original = isDeepStrictEqual(data, clean) ? step.before : file.write(clean, text);
     return { ...step, state: 'add', again: !isDeepStrictEqual(data, clean) };
   } catch (error) {
-    return { ...step, state: 'refused', why: error.code ? cannot(error, 'read') : error instanceof Edited ? `${byHand}, then run connect again` : id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely${file === plainJSON ? `. ${lookFor}` : ''}. Nothing was changed` };
+    return { ...step, state: 'refused', why: error.code ? ['EACCES', 'EPERM'].includes(error.code) && taken(step.target) || cannot(error, 'read') : error instanceof Edited ? `${byHand}, then run connect again` : id === 'opencode' ? 'this file was not written by Pelote. Nothing was changed' : `this file is not ${file.what} that Pelote can edit safely${file === plainJSON ? `. ${lookFor}` : ''}. Nothing was changed` };
   }
 }
 

@@ -98,6 +98,10 @@ test('settings left to the administrator by an earlier sudo get the command that
   assert.equal(status, 1);
   assert.match(stdout, /Claude Code: not connected, this file belongs to another user[^\n]* sudo chown "\$\(id -un\)" '[^\n]*settings\.json'/);
   assert.doesNotMatch(stdout, /read-only|Make it writable/);
+  // A file that connect made itself under sudo can be read by the administrator only.
+  chmodSync(file, 0o000);
+  assert.match(connect('settings.json').stdout, /this file belongs to another user[^\n]* sudo chown/);
+  chmodSync(file, 0o444);
   // A file in a folder of the system, such as the store of Nix, was never the person's: never say to take it.
   const store = connect(dirname(file)).stdout;
   assert.match(store, /this file is read-only/);
