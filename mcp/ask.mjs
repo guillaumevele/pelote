@@ -127,7 +127,8 @@ export function readAsks(home, lost = []) {
     try {
       if (!lstatSync(folder).isDirectory()) return [];
       const ask = readAsk(folder);
-      return old(Date.parse(ask.at)) || readAnswer(folder) ? [] : [{ name, ...ask }];
+      // The last look sees the folder at one moment: an answer that an agent is taking is missing for an instant, and the question does not wait any more.
+      return old(Date.parse(ask.at)) || readAnswer(folder) || readdirSync(folder).includes('answer.json') ? [] : [{ name, ...ask }];
     } catch (error) {
       // Read or erased between the two looks, or a folder of the person.
       if (!absent(error)) lost.push(folder);
@@ -250,7 +251,7 @@ function take(folder, give) {
 // Gives the status: 'answered', 'waiting' when the time is over, 'already_read', or 'unknown'. A time that is over is never an answer.
 export async function waitAnswer(id, home, seconds, give) {
   const folder = join(asksFolder(home), nameOf(id)), end = performance.now() + seconds * 1000;
-  for (let damaged = 0; ;) {
+  for (let damaged = 0, last = false; ;) {
     let late = 'waiting', more = 0;
     try {
       if (take(folder, give)) return 'answered';
@@ -266,7 +267,12 @@ export async function waitAnswer(id, home, seconds, give) {
       else return existsSync(folder + '.read') ? 'already_read' : 'unknown';
     }
     const left = end + more - performance.now();
-    if (left <= 0) return late;
+    if (left <= 0) {
+      // Another reader may have put the answer back since the first look: never "waiting" without a last one.
+      if (late !== 'waiting' || last) return late;
+      last = true;
+      continue;
+    }
     await new Promise(done => setTimeout(done, Math.min(left, 300)));
   }
 }

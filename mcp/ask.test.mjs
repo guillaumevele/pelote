@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, chmodSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { appendFileSync, chmodSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import { connect as wire } from 'node:net';
 import { join } from 'node:path';
-import { openAsk, readAsks, waitAnswer } from './ask.mjs';
+import { openAsk, readAsks, saveAnswer, waitAnswer } from './ask.mjs';
 import { jpeg, png, webp } from './ask.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
 import { readWaits } from './live.mjs';
@@ -353,6 +354,42 @@ test('the same when the time of the second reader is over at that very moment', 
   await new Promise(done => setTimeout(done, 2000));
   renameSync(dir + '.read', dir);
   assert.equal((await second).status, 0);
+});
+
+// Another reader takes the folder just before the first look at the answer, and puts it back just before, or just after, the call named "until".
+async function putBack(dir, until, run) {
+  const real = { readFileSync: fs.readFileSync, existsSync: fs.existsSync };
+  let step = 0;
+  const back = () => { step = 2; renameSync(dir + '.read', dir); };
+  fs.readFileSync = (path, ...rest) => {
+    if (step || path !== join(dir, 'answer.json')) return real.readFileSync(path, ...rest);
+    step = 1; renameSync(dir, dir + '.read');
+    try { return real.readFileSync(path, ...rest); } finally { if (until === 'after the first look') back(); }
+  };
+  fs.existsSync = path => { if (step === 1 && until === 'before the second look' && path === join(dir + '.read', 'answer.json')) back(); return real.existsSync(path); };
+  syncBuiltinESMExports();
+  try { return await run(); } finally { Object.assign(fs, real); syncBuiltinESMExports(); assert.equal(step, 2, until); }
+}
+const moments = ['after the first look', 'before the second look'];
+test('an answer put back between two looks, when the time is over: it is given, and never "waiting"', async t => {
+  for (const until of moments) {
+    const w = world(t), id = two(w), given = [];
+    assert.equal(saveAnswer(w.state, nameOf(id), { option: 'B', comment: '' }, () => true), 'saved');
+    // A slow computer: the second time that Pelote looks at the clock, five seconds have passed.
+    let looks = 0;
+    const clock = t.mock.method(performance, 'now', () => looks++ ? 5000 : 0);
+    const status = await putBack(folder(w, id), until, () => waitAnswer(id, w.state, 1, note => given.push(note.option)));
+    clock.mock.restore();
+    assert.deepEqual([status, given], ['answered', ['B']], until);
+  }
+  const w = world(t), id = two(w);
+  assert.equal(await waitAnswer(id, w.state, 0, () => assert.fail('nobody answered')), 'waiting');
+});
+test('a question whose answer is being taken is not shown as waiting', async t => {
+  const w = world(t), id = two(w);
+  assert.equal(readAsks(w.state).length, 1);
+  assert.equal(saveAnswer(w.state, nameOf(id), { option: 'A', comment: '' }, () => true), 'saved');
+  assert.deepEqual(await putBack(folder(w, id), moments[0], () => readAsks(w.state)), []);
 });
 
 test('a reader that is killed while it gives the answer: the next one is told that it may be lost, and never gets it twice', async t => {
