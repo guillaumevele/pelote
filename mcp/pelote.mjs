@@ -477,6 +477,8 @@ else if (command === 'open') {
       const id = openAsk(asking, home, projectHere());
       console.log(id);
       console.error(`The person answers on the page of "pelote open". To read the answer, run: ${again(id)}`);
+      const old = (await import('./notify.mjs')).earlier(home);
+      if (old) console.error(`A Pelote of an earlier version still runs (process ${old}), and its page does not show choices. Ask the person to close it, and to start "pelote open" again.`);
     }
   } catch (error) {
     console.error(error.why ? plain(`Nothing was asked: ${error.why}.`) : error.kept ? `The answer could not be printed (${error.code ?? error.message}). It is still there: run the same command again.`

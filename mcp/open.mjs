@@ -329,7 +329,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
   // Questions that nobody answered in a day.
   setInterval(() => { try { sweepAsks(peloteHome()); } catch { /* not readable: the page says so */ } }, 60_000).unref();
-  let other;
+  let other, old;
   const mine = () => {
     const before = other;
     try {
@@ -338,6 +338,7 @@ export async function open({ browser = true, port, command, say = console.log, n
     } catch { return false; }  // The folder cannot be read for now: the page says so, and Pelote goes on.
     if (other && !before) say(`Another Pelote already sends the notifications (process ${other}). This one stays silent while it runs.`);
     if (before && !other) say('The other Pelote is gone. This one sends the notifications now.');
+    if (place.before !== old) say(`An earlier version of Pelote still runs (process ${old = place.before}). This one sends the notifications now. Close it: its page does not show the choices of "pelote ask".`);
     return !other;
   };
   if (notify) unwatch = watchWaits({ send: note => notify(note, shown), mine });

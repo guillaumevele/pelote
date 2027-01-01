@@ -238,6 +238,33 @@ test('one Pelote at a time notifies, the other one says so and takes over', asyn
   assert.match(second.out, /This one sends the notifications now/);
 });
 
+// After an update, the "open" of before may still run: it notifies nothing for a choice, and its page does not show it.
+test('an "open" of an earlier version gives its place to the new one, and both the page to close and the agent are told', async t => {
+  const w = world(t), file = join(w.state, 'notifier.json');
+  assert.equal(w.run('connect', '--yes').status, 0);
+  const before = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  t.after(() => before.kill('SIGKILL'));
+  const started = spawnSync('/bin/ps', ['-o', 'lstart=', '-p', String(before.pid)], { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' } }).stdout.trim().replace(/\s+/g, ' ');
+  // As 1.4.0 writes it.
+  writeFileSync(file, JSON.stringify({ pid: before.pid, started }));
+  const choose = () => w.run('ask', 'Which cover?', '--text', 'Blue', '--text', 'Green');
+  assert.match(choose().stderr, new RegExp(`earlier version.*process ${before.pid}.*start "pelote open" again`, 's'));
+  const now = await opened(t, w);
+  await rest(1500);
+  assert.match(now.out, new RegExp(`earlier version.*process ${before.pid}.*Close it`, 's'));
+  assert.doesNotMatch(now.out, /Another Pelote already/);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).pid, now.child.pid);
+  const { status, stderr } = choose();
+  assert.equal(status, 0);
+  assert.doesNotMatch(stderr, /earlier version/);
+  for (let i = 0; i < 100 && !now.notes.length; i++) await rest(100);
+  assert.deepEqual(now.notes.map(({ body }) => body), ['A choice is waiting for you on the page of Pelote.']);
+  // It takes its own note away, whatever the version that wrote it.
+  now.child.kill('SIGINT');
+  for (let i = 0; i < 50 && now.child.exitCode === null; i++) await rest(100);
+  assert.ok(!existsSync(file));
+});
+
 test('a Pelote folder that cannot be read for a moment does not stop "open"', { skip: process.getuid?.() === 0 && 'the administrator reads everything' }, async t => {
   const w = world(t);
   assert.equal(w.run('connect', '--yes').status, 0);

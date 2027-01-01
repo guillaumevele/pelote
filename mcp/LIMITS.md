@@ -142,6 +142,7 @@ What `pelote ask` accepts, and what it does in rare cases.
 - The first click that is saved is the only one, with two tabs, two windows or two `pelote open`. The others are told that it was too late.
 - If an agent is killed at the very moment it takes the answer, nobody can know whether it had the time to show it. The next `--wait` says `already_read` when its time is over, and that the answer may be lost: ask again. It is never given twice. If nothing of the answer could be printed, it is put back. If a part was printed, it is not given again.
 - If the disk is full, the page says that the answer was not saved, and keeps your choice and your comment on the screen.
+- After an update from 1.4 or earlier, close the `pelote open` that still runs, and start it again. Its page shows no choice. A newer `open` takes over its notifications and says so, and `ask` tells the agent when only the old one is open.
 - When Pelote starts again, its address changes, and so does its page: open the new one. Questions and answers are still there.
 - A question without an answer, and an answer that nobody read, go away after 24 hours. What was read is erased at once. An empty folder stays for a day, only to say "already read".
 - Everything is in `~/.pelote/asks`, readable by you only. Your other agents see the question through MCP, never its identifier. `disconnect` erases it all.
@@ -152,7 +153,7 @@ What `pelote ask` accepts, and what it does in rare cases.
 - It is removed when the wait ends. If the tool was killed, it stays under "No news" for at least a day. After that, the next event of any tool removes it. `disconnect` removes it at once.
 - The note of an ended turn also holds the identifier of its session as the tool gives it and, with `--show-questions`, the question it ended with. It stays until the next event of that session, such as your next message or its end: in a session that you leave open, that can be days. If the tool was killed, the next event of any tool removes it after a day. To erase the texts at once, run `pelote connect` without `--show-questions`.
 - Each run of `connect` sets the choice about question text for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once.
-- While `pelote open` runs with connected tools, `notifier.json` holds its process number and start time, so that only one Pelote notifies. It goes when `open` stops. If this folder is read-only, two of them both notify.
+- While `pelote open` runs with connected tools, `notifier.json` holds its process number, its start time and what this version can notify, so that only one Pelote notifies. It goes when `open` stops. If this folder is read-only, two of them both notify.
 - Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
 
 ## Settings files

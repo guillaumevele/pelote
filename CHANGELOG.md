@@ -4,6 +4,8 @@ After each update, run `pelote connect` again with the options you chose: until 
 
 ## 1.5.0, not released yet
 
+Close the `pelote open` that still runs, and start it again: the page of 1.4 or earlier does not show the choices of `pelote ask`.
+
 New:
 
 - `pelote ask`: an agent shows 2 to 4 images or texts side by side on the page of `pelote open`, and gets back the one that you click, with your comment. `--context` says what it was doing, and why it stopped. Pelote never answers for you: no answer is never a yes, and an answer is given only once.

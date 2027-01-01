@@ -43,37 +43,47 @@ export function systemNotifier({ platform = process.platform, path = process.env
 // Two windows of Pelote would say everything twice: the first one notes its number in the Pelote folder, and the other one stays silent until it is gone.
 const startOf = pid => { try { return execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] }).trim().replace(/\s+/g, ' '); } catch { return ''; } };
 const noteOf = home => join(home, 'notifier.json');
+// What a Pelote can say and show. Before "pelote ask", it wrote none: it hears no choice, and its page shows none. So the newer one takes its place.
+const level = 2;
+const noted = home => { try { return readFileSync(noteOf(home), 'utf8'); } catch { return ''; } };
+// The Pelote of that note, while it runs. "sure" says that its start time was already looked at.
+function runs(text, sure) {
+  try {
+    const { pid, started, level: its = 1 } = JSON.parse(text);
+    if (!Number.isSafeInteger(pid) || pid < 2) return;
+    try { process.kill(pid, 0); } catch (error) { if (error.code !== 'EPERM') return; }
+    // The number of a program that ended may belong to another one since.
+    return sure || pid === process.pid || started === startOf(pid) ? { pid, old: !(its >= level) } : undefined;
+  } catch { /* none, or damaged */ }
+}
+// The number of the one that notifies, when it is of before.
+export const earlier = home => { const one = runs(noted(home)); return one?.old ? one.pid : undefined; };
 // Erased only when it is a note of Pelote, or nothing at all: PELOTE_HOME may be a folder that holds other things.
 export function dropNote(home) {
-  try { if (/^(\{"pid":\d+,"started":"[^"]*"\})?$/.test(readFileSync(noteOf(home), 'utf8'))) unlinkSync(noteOf(home)); } catch { /* none, or out of reach */ }
+  try { if (/^(\{"pid":\d+,"started":"[^"]*"(,"level":\d+)?\})?$/.test(readFileSync(noteOf(home), 'utf8'))) unlinkSync(noteOf(home)); } catch { /* none, or out of reach */ }
 }
 export function onlyOne(home) {
-  const file = noteOf(home), me = { pid: process.pid, started: startOf(process.pid) };
-  let known;
-  const noted = () => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+  const me = { pid: process.pid, started: startOf(process.pid), level };
+  let known, before;
   const holder = () => {
-    const text = noted();
-    try {
-      const { pid, started } = JSON.parse(text);
-      if (!Number.isSafeInteger(pid) || pid < 2) return;
-      try { process.kill(pid, 0); } catch (error) { if (error.code !== 'EPERM') return; }
-      // The number of a program that ended may belong to another one since. Looked at once for each note.
-      if (known !== text && pid !== me.pid && started !== startOf(pid)) return;
-      known = text;
-      return pid;
-    } catch { /* none, or damaged */ }
+    const text = noted(home), one = runs(text, known === text);
+    if (one) known = text;
+    return one;
   };
   return {
-    // The number of the Pelote that notifies, if it is another one. Without one, this one takes the place.
+    // The number of the Pelote that notifies, if it is another one. Without one, or with an old one, this one takes the place.
     other() {
-      let pid = holder();
-      if (pid === undefined) {
+      let one = holder();
+      if (one?.old) before = one.pid;
+      if (!one || one.old) {
         dropNote(home);
-        try { writeFileSync(file, JSON.stringify(me), { flag: 'wx', mode: 0o600 }); } catch { /* another one was faster, or nothing can be written here: then twice is better than never */ }
-        pid = holder();
+        try { writeFileSync(noteOf(home), JSON.stringify(me), { flag: 'wx', mode: 0o600 }); } catch { /* another one was faster, or nothing can be written here: then twice is better than never */ }
+        one = holder();
       }
-      return pid === me.pid ? undefined : pid;
+      return !one || one.old || one.pid === me.pid ? undefined : one.pid;
     },
-    leave() { if (holder() === me.pid) dropNote(home); }
+    // The old one whose place was taken: it goes on, and its page too.
+    get before() { return before; },
+    leave() { if (holder()?.pid === me.pid) dropNote(home); }
   };
 }
