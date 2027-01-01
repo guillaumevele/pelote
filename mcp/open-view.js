@@ -92,6 +92,24 @@
     noticesMac: ['Rien ne s’affiche ? Dans Réglages Système, Notifications, autorise « Éditeur de script », et vérifie le mode de concentration.', 'Nothing shows? In System Settings, Notifications, allow “Script Editor”, and check your Focus.', '表示されない場合は、システム設定の「通知」で「スクリプトエディタ」を許可し、集中モードも確認してください。', '표시되지 않나요? 시스템 설정의 알림에서 ‘스크립트 편집기’를 허용하고 집중 모드도 확인하세요.', '没有显示？请在“系统设置”的“通知”中允许“脚本编辑器”，并检查专注模式。', '沒有顯示？請在「系統設定」的「通知」中允許「工序指令編寫程式」，並檢查專注模式。', '¿No aparece nada? En Ajustes del Sistema, Notificaciones, permite «Editor de Scripts» y revisa el modo de concentración.', 'Non appare nulla? In Impostazioni di Sistema, Notifiche, consenti «Script Editor» e controlla la modalità Full immersion.'],
     noticesOff: ['Pelote a été lancée avec --no-notify : aucune notification ne part.', 'Pelote was started with --no-notify: no notification is sent.', 'Pelote は --no-notify 付きで起動されたため、通知は送られません。', 'Pelote가 --no-notify로 시작되어 알림을 보내지 않습니다.', 'Pelote 以 --no-notify 启动，不会发送通知。', 'Pelote 以 --no-notify 啟動，不會傳送通知。', 'Pelote se inició con --no-notify: no se envía ninguna notificación.', 'Pelote è stato avviato con --no-notify: non viene inviata nessuna notifica.'],
     noticesNone: ['Aucune notification ne peut s’afficher ici : la commande du système manque ou a échoué. Cette page montre toujours les attentes.', 'No notification can be shown here: the command of the system is missing or failed. This page still shows the waits.', 'ここでは通知を表示できません。システムのコマンドがないか、失敗しました。待ち状態はこのページで引き続き確認できます。', '여기서는 알림을 표시할 수 없습니다. 시스템 명령이 없거나 실패했습니다. 대기 상태는 이 페이지에 계속 표시됩니다.', '此处无法显示通知：系统命令缺失或失败。此页面仍会显示等待。', '此處無法顯示通知：系統指令缺少或失敗。此頁面仍會顯示等待。', 'Aquí no se puede mostrar ninguna notificación: falta el comando del sistema o ha fallado. Esta página sigue mostrando las esperas.', 'Qui non si può mostrare nessuna notifica: il comando di sistema manca o non ha funzionato. Questa pagina mostra comunque le attese.'],
+    ask: ['Un choix à faire', 'A choice to make', '選択してください', '선택 요청', '等你选择', '等你選擇', 'Una elección pendiente', 'Una scelta da fare'],
+    askSee: ['Voir les {n} propositions', 'See the {n} choices', '{n} 件の候補を見る', '제안 {n}개 보기', '查看 {n} 个选项', '查看 {n} 個選項', 'Ver las {n} propuestas', 'Vedi le {n} proposte'],
+    askBy: ['Posée par un agent ou un script, pas par Pelote.', 'Asked by an agent or a script, not by Pelote.', 'Pelote ではなく、エージェントまたはスクリプトからの質問です。', 'Pelote가 아니라 에이전트나 스크립트가 묻는 질문입니다.', '由代理或脚本提出，并非 Pelote。', '由代理或腳本提出，並非 Pelote。', 'La hace un agente o un script, no Pelote.', 'Posta da un agente o da uno script, non da Pelote.'],
+    askNote: ['Commentaire (facultatif)', 'Comment (optional)', 'コメント（任意）', '의견(선택 사항)', '备注（可选）', '備註（選填）', 'Comentario (opcional)', 'Commento (facoltativo)'],
+    askFirst: ['Choisis d’abord une proposition.', 'Pick a choice first.', '先に候補を選んでください。', '먼저 제안을 하나 고르세요.', '请先选择一个选项。', '請先選擇一個選項。', 'Elige primero una propuesta.', 'Scegli prima una proposta.'],
+    askOnce: ['L’agent recevra ta lettre et ton commentaire, une seule fois. Une réponse envoyée ne change plus.', 'The agent will get your letter and your comment, only once. An answer that is sent cannot change.', 'エージェントには選んだ文字とコメントが一度だけ届きます。送信後は変更できません。', '에이전트는 선택한 글자와 의견을 한 번만 받습니다. 보낸 답변은 바꿀 수 없습니다.', '代理只会收到一次你选的字母和备注。发送后无法更改。', '代理只會收到一次你選的字母和備註。傳送後無法更改。', 'El agente recibirá tu letra y tu comentario una sola vez. Una respuesta enviada ya no cambia.', 'L’agente riceverà la tua lettera e il tuo commento una sola volta. Una risposta inviata non cambia più.'],
+    askSend: ['Envoyer', 'Send', '送信', '보내기', '发送', '傳送', 'Enviar', 'Invia'],
+    askSendOne: ['Envoyer {t}', 'Send {t}', '{t} を送信', '{t} 보내기', '发送 {t}', '傳送 {t}', 'Enviar {t}', 'Invia {t}'],
+    askSending: ['Envoi en cours', 'Sending', '送信中', '보내는 중', '正在发送', '正在傳送', 'Enviando', 'Invio in corso'],
+    askSaved: ['Réponse enregistrée : {t}', 'Answer saved: {t}', '回答を保存しました：{t}', '답변 저장됨: {t}', '已保存回答：{t}', '已儲存回答：{t}', 'Respuesta guardada: {t}', 'Risposta salvata: {t}'],
+    askSavedWhy: ['L’agent qui attend va la lire. S’il s’est arrêté, elle l’attend pendant un jour.', 'The agent that is waiting will read it. If it stopped, the answer waits for it for a day.', '待っているエージェントが読み取ります。停止している場合も、回答は1日残ります。', '기다리는 에이전트가 읽습니다. 에이전트가 멈췄다면 답변은 하루 동안 남아 있습니다.', '正在等待的代理会读取它。如果代理已停止，回答会保留一天。', '正在等待的代理會讀取它。如果代理已停止，回答會保留一天。', 'El agente que espera la leerá. Si se detuvo, la respuesta lo espera durante un día.', 'L’agente in attesa la leggerà. Se si è fermato, la risposta lo aspetta per un giorno.'],
+    askTaken: ['Une réponse était déjà enregistrée pour cette question. Celle-ci n’a rien changé.', 'An answer was already saved for this question. This one changed nothing.', 'この質問にはすでに回答が保存されています。今回の送信では何も変わっていません。', '이 질문에는 이미 저장된 답변이 있습니다. 이번 답변으로 바뀐 것은 없습니다.', '此问题已有保存的回答，这次发送没有改变任何内容。', '此問題已有儲存的回答，這次傳送沒有改變任何內容。', 'Ya había una respuesta guardada para esta pregunta. Esta no cambió nada.', 'Per questa domanda c’era già una risposta salvata. Questa non ha cambiato nulla.'],
+    askChanged: ['Pelote a redémarré ou la question a changé. Regarde de nouveau les propositions, puis envoie ton choix.', 'Pelote started again or the question changed. Look at the choices again, then send yours.', 'Pelote が再起動したか、質問が変わりました。候補をもう一度確認して送信してください。', 'Pelote가 다시 시작되었거나 질문이 바뀌었습니다. 제안을 다시 보고 선택을 보내세요.', 'Pelote 已重新启动或问题已更改。请重新查看选项后再发送。', 'Pelote 已重新啟動或問題已變更。請重新查看選項後再傳送。', 'Pelote se reinició o la pregunta cambió. Vuelve a mirar las propuestas y envía tu elección.', 'Pelote è stato riavviato o la domanda è cambiata. Guarda di nuovo le proposte, poi invia la tua scelta.'],
+    askFailed: ['Pelote n’a pas confirmé l’enregistrement. Ton choix et ton commentaire sont toujours ici : réessaie.', 'Pelote did not confirm that your answer was saved. Your choice and your comment are still here: try again.', '保存を確認できませんでした。選択とコメントは残っています。もう一度お試しください。', '저장이 확인되지 않았습니다. 선택과 의견은 그대로 있습니다. 다시 시도하세요.', 'Pelote 未确认已保存。你的选择和备注仍在这里，请重试。', 'Pelote 未確認已儲存。你的選擇和備註仍在這裡，請重試。', 'Pelote no confirmó que se guardara. Tu elección y tu comentario siguen aquí: inténtalo de nuevo.', 'Pelote non ha confermato il salvataggio. La tua scelta e il tuo commento sono ancora qui: riprova.'],
+    askOver: ['Cette question est finie', 'This question is over', 'この質問は終了しました', '끝난 질문입니다', '此问题已结束', '此問題已結束', 'Esta pregunta ha terminado', 'Questa domanda è chiusa'],
+    askOverWhy: ['Elle a reçu une réponse, elle a été effacée, ou personne n’y a répondu en un jour.', 'It was answered, it was erased, or nobody answered it in a day.', '回答済み、削除済み、または1日以内に回答がありませんでした。', '답변을 받았거나, 지워졌거나, 하루 동안 아무도 답하지 않았습니다.', '它已有回答、已被删除，或一天内无人回答。', '它已有回答、已被刪除，或一天內無人回答。', 'Recibió una respuesta, se borró o nadie respondió en un día.', 'Ha ricevuto una risposta, è stata cancellata o nessuno ha risposto entro un giorno.'],
+    askUnseen: ['Cette image ne peut pas être affichée. Elle ne peut donc pas être choisie.', 'This image cannot be shown, so it cannot be chosen.', 'この画像は表示できないため、選択できません。', '이 이미지는 표시할 수 없어 선택할 수 없습니다.', '此图片无法显示，因此不能选择。', '此圖片無法顯示，因此不能選擇。', 'Esta imagen no se puede mostrar, así que no se puede elegir.', 'Questa immagine non si può mostrare, quindi non si può scegliere.'],
+    askLoading: ['Image en cours de chargement', 'Loading the image', '画像を読み込み中', '이미지 불러오는 중', '正在加载图片', '正在載入圖片', 'Cargando la imagen', 'Caricamento dell’immagine'],
     menu: ['Réduire le menu', 'Collapse menu', 'メニューを折りたたむ', '메뉴 접기', '收起菜单', '收合選單', 'Contraer el menú', 'Comprimi il menu']
   };
   const lang = () => { const at = langs.indexOf(document.documentElement.lang); return at < 0 ? 1 : at; };
@@ -163,14 +181,15 @@
       ${row.count ? `<span class="po-jour">${row.minutes ? `${bars(row)}<span><b>${safe(spent(row))}</b> ${say('in24')}</span>` : `<span>${say('quietDay')}</span>`}</span>` : ''}</button>`;
   };
 
-  const kinds = new Set(['question', 'plan', 'form', 'approval', 'turn', 'report']);
+  const kinds = new Set(['question', 'plan', 'form', 'approval', 'turn', 'report', 'ask']);
   const wait = (one, named = true) => {
+    const shownAsk = one.ask && asked('ask-' + one.ask);
     const what = kinds.has(one.kind) ? tr(one.kind) : one.name;
     const where = toolNames[one.tool] ? tr('answer', { t: toolNames[one.tool] }) + (one.terminal ? ` · ${one.terminal}` : '') : '';
     return `<li class="po-attente" data-k="${one.id}" ${one.quiet ? 'data-doute' : ''}>
       ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
       <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
-      ${one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
+      ${shownAsk ? `<p class="po-texte">${safe(shownAsk.question)}</p><p class="po-voir"><button type="button" class="b" data-p="ask-${shownAsk.id}">${say('askSee', { n: shownAsk.options.length })}</button></p>` : one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
       ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}${one.tool === 'codex' ? ' ' + say('maybeCodex') : ''}</p>` : one.kind === 'turn' ? `<p class="po-note">${say('guessed')}</p>` : ''}
       ${where ? `<p class="po-ou">${window.marquePixel?.(marks[one.tool]) || ''}${safe(where)}</p>` : ''}</li>`;
   };
@@ -243,6 +262,75 @@
       ${row.count ? block('sessions', say('sessionsTitle'), `<ul class="po-sessions">${row.sessions.map(session).join('')}</ul>${row.count > row.sessions.length ? `<p class="po-note">${say('shown', { n: row.sessions.length })}</p>` : ''}${row.sessions.some(one => one.state === 'unknown') ? `<p class="po-note">${say('unknownWhy')}</p>` : ''}${missing()}`, `<span class="po-n">${count(row.count)}</span>`) : ''}${decisions(row.decisions ?? [], row.moreDecisions ?? 0)}</div>
       <div>${block('jour', say('day'), row.minutes ? `<p class="po-total"><b>${safe(spent(row))}</b></p>${bars(row, true)}<p class="po-reperes"><span>${safe(clock(S.since))}</span><span>${safe(clock(S.since + 43200000))}</span><span>${safe(clock(S.since + 86400000))}</span></p><p class="po-note">${say('measure')}${row.partial ? ' ' + say('partial') : ''}</p>` : `<p class="po-calme">${say('quietDay')}</p>`)}</div></div>`;
 
+  // The questions of "pelote ask". Only a real click sends, and only what is on the screen. What was picked and written here stays until Pelote says that it is saved.
+  const letters = ['A', 'B', 'C', 'D'], isAsk = name => /^ask-[0-9a-f]{24}$/.test(name), asked = name => S?.asks?.find(one => 'ask-' + one.id === name);
+  const drafts = new Map(), pictures = new Map();
+  const draft = one => {
+    let mine = drafts.get(one.id);
+    if (!mine) drafts.set(one.id, mine = { comment: '' });
+    // Another question under the same name, or Pelote started again: what was picked was not for this one.
+    if (mine.token !== one.token && !mine.status?.startsWith('send')) { if (mine.token) { mine.option = undefined; mine.status = 'changed'; } mine.token = one.token; }
+    return mine;
+  };
+  const picture = (one, i) => pictures.get(`${one.token} ${i}`);
+  const load = async (one, i) => {
+    const key = `${one.token} ${i}`;
+    if (pictures.has(key)) return;
+    pictures.set(key, {});
+    try {
+      const answer = await window.peloteOpen.image(one.id, i + 1);
+      if (!answer.ok) pictures.set(key, { bad: true });
+      else {
+        const url = URL.createObjectURL(await answer.blob()), image = new Image();
+        image.src = url;
+        try { await image.decode(); pictures.set(key, { url, high: image.naturalHeight > image.naturalWidth * 1.15 }); } catch { URL.revokeObjectURL(url); pictures.set(key, { bad: true }); }
+      }
+      if (page === 'ask-' + one.id) dessine();
+    } catch { pictures.delete(key); }  // Pelote is away: again at the next look.
+  };
+  const forget = () => {
+    const live = new Set(S.asks?.map(one => one.token));
+    for (const [key, { url }] of pictures) if (!live.has(key.split(' ')[0]) && ![...drafts.values()].some(mine => mine.status === 'saved' && mine.token === key.split(' ')[0])) { if (url) URL.revokeObjectURL(url); pictures.delete(key); }
+  };
+  const face = (one, i) => {
+    const { image, text } = one.options[i], seen = image === undefined ? undefined : picture(one, i);
+    return image === undefined ? `<span class="po-mots">${safe(text)}</span>` : seen?.url ? `<img src="${seen.url}" alt="">` : `<span class="po-sans">${say(seen?.bad ? 'askUnseen' : 'askLoading')}</span>`;
+  };
+  const ready = (one, i) => one.options[i].image === undefined || Boolean(picture(one, i)?.url);
+  const home = `<button type="button" class="b" data-p="">`;
+  const askView = name => {
+    const one = asked(name), mine = drafts.get(name.slice(4));
+    if (mine?.status === 'saved') return `${head(say('askSaved', { t: mine.option }), say('askSavedWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p class="po-note">${safe(mine.one.question)}</p>
+      <div class="po-pris">${face(mine.one, letters.indexOf(mine.option))}</div>${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}<p>${home}${say('home')}</button></p></div>`;
+    if (!one) return `${head(say('askOver'), say(mine?.status === 'answered' ? 'askTaken' : 'askOverWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p>${home}${say('home')}</button></p></div>`;
+    const now = draft(one), sending = now.status === 'sending', high = one.options.every((option, i) => picture(one, i)?.high), words = one.options.every(option => option.image === undefined);
+    one.options.forEach((option, i) => { if (option.image !== undefined) load(one, i); });
+    const status = sending ? 'askSending' : now.status === 'changed' ? 'askChanged' : now.status === 'failed' ? 'askFailed' : now.option ? 'askOnce' : 'askFirst';
+    return `<div class="tete po-entete" data-brut><div><h1 id="po-demande" ${one.question.length > 90 ? 'data-long' : ''}>${safe(one.question)}</h1></div><p class="sous"><b>${safe(one.project)}</b> · ${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })} · ${say('askBy')}</p></div>${notes()}
+      <div class="po-demande" data-brut data-k="po-${one.token}"><div class="po-choix" role="radiogroup" aria-labelledby="po-demande" data-n="${one.options.length}" data-forme="${words ? 'mots' : high ? 'haut' : 'large'}">${one.options.map((option, i) => {
+        const letter = letters[i];
+        return `<label data-k="po-${letter}"><span class="po-vue">${face(one, i)}</span><span class="po-nom-choix"><input type="radio" name="po-choix" value="${letter}" ${now.option === letter ? 'checked' : ''} ${!ready(one, i) || sending ? 'disabled' : ''}><b>${letter}</b>${option.image === undefined ? '' : ` <span>${safe(option.image)}</span>`}</span></label>`;
+      }).join('')}</div>
+      <div class="po-envoi" data-k="po-envoi"><label for="po-mot">${say('askNote')}</label><textarea id="po-mot" rows="2" maxlength="1000" ${sending ? 'readonly' : ''}>${safe(now.comment)}</textarea>
+        <p class="po-note" role="status" ${['changed', 'failed'].includes(now.status) ? 'data-grave' : ''}>${say(status)}</p><button type="button" class="b" data-po-envoi="${one.id}" ${!now.option || sending ? 'disabled' : ''}>${now.option ? say('askSendOne', { t: now.option }) : say('askSend')}</button></div></div>`;
+  };
+  const send = async one => {
+    const mine = drafts.get(one.id), { option, comment } = mine;
+    if (!option || mine.status === 'sending' || !ready(one, letters.indexOf(option))) return;
+    mine.status = 'sending';
+    dessine();
+    try {
+      const { status } = await window.peloteOpen.choose({ ask: one.id, token: one.token, option, comment });
+      if (status === 200) Object.assign(mine, { status: 'saved', one });
+      else if (status === 410) mine.status = 'over';
+      else if (status === 409) mine.status = 'answered';
+      else mine.status = 'failed';
+    } catch { mine.status = 'failed'; }
+    if (mine.status === 'saved' || mine.status === 'over' || mine.status === 'answered') { await ask(); if (mine.status === 'answered' && asked('ask-' + one.id)) { mine.status = 'changed'; mine.option = undefined; } }
+    dessine();
+    scrollTo(0, mine.status === 'saved' ? 0 : scrollY);
+  };
+
   const settingsBefore = V.reglages;
   const settingsView = () => {
     // The look, the colour, the mascot and the language come from the page itself: they act in this browser only.
@@ -262,7 +350,7 @@
     Object.assign(ecrans, { '': ['jour', tr('home')], projets: ['projets', tr('projects')], reglages: ['reglages', tr('settings')] });
     const tabs = S.projects.length ? ['', 'projets', 'reglages'] : ['', 'reglages'];
     const n = sure(), badge = name => !name && n ? `<span class="nb">${n}</span>` : '<span></span>';
-    const item = (name, tab = '') => `<button type="button" data-p="${name}" ${tab} ${(tab && project(page) ? 'projets' : page) === name ? 'aria-current="page"' : ''}>${ic(ecrans[name][0])}${safe(ecrans[name][1])}${badge(name)}</button>`;
+    const item = (name, tab = '') => `<button type="button" data-p="${name}" ${tab} ${(tab && project(page) ? 'projets' : isAsk(page) ? '' : page) === name ? 'aria-current="page"' : ''}>${ic(ecrans[name][0])}${safe(ecrans[name][1])}${badge(name)}</button>`;
     const mark = `<button type="button" class="mel" data-p="" aria-label="Pelote · ${say('home')}">${CHAT.menu || ''}<span>pelote</span></button>`;
     rendre($('#nav'), `${mark}<button id="en-replier" aria-label="${say('menu')}" aria-controls="nav" type="button">${ic('ga')}</button>
       ${S.projects.length ? `<button type="button" data-cher aria-label="${say('find')}">${ic('loupe')}${say('find')}<kbd>${/Mac/.test(navigator.platform) ? '⌘K' : ''}</kbd></button>` : ''}
@@ -278,15 +366,16 @@
   // Only one way to draw and one way to move: those of the demo also look after teams, images and machines.
   dessine = () => {
     if (!S) return;
-    if (!(page in V) && !project(page)) page = '';
+    if (!(page in V) && !project(page) && !isAsk(page)) page = '';
     menus();
-    rendre(m, project(page) ? projectView(project(page)) : V[page](), shown !== page);
+    forget();
+    rendre(m, isAsk(page) ? askView(page) : project(page) ? projectView(project(page)) : V[page](), shown !== page);
     shown = page;
     const input = document.getElementById('po-q');
     if (input && input.value !== wanted) input.value = wanted;
   };
   va = (name, _event, back) => {
-    if (!(name in V) && !project(name)) name = '';
+    if (!(name in V) && !project(name) && !isAsk(name)) name = '';
     copied = '';
     if (name === page && !back) return scrollTo(0, 0);
     haut[page] = scrollY;
@@ -306,6 +395,12 @@
     else if (day) { own(event); va(day.dataset.irJour); }
     else if (at('[data-cher]')) { own(event); search(); }
     else if (choice) { own(event); filter = choice.dataset.poFiltre; dessine(); }
+    else if (at('[data-po-envoi]')) {
+      own(event);
+      const one = asked('ask-' + at('[data-po-envoi]').dataset.poEnvoi);
+      // Not a click that a script of the page made.
+      if (one && event.isTrusted) send(one);
+    } else if (at('.po-demande')) own(event);
     else if (at('[data-po-copie]')) {
       own(event);
       const what = at('[data-po-copie]').dataset.poCopie;
@@ -331,7 +426,17 @@
     event.preventDefault();
     data.dropEffect = 'none';
   }, true);
-  document.addEventListener('input', event => { if (event.target.id === 'po-q') { wanted = event.target.value; dessine(); } });
+  document.addEventListener('input', event => {
+    if (event.target.id === 'po-q') { wanted = event.target.value; dessine(); }
+    else if (event.target.id === 'po-mot' && asked(page)) draft(asked(page)).comment = event.target.value;
+  });
+  document.addEventListener('change', event => {
+    if (event.target.name !== 'po-choix' || !asked(page)) return;
+    const mine = draft(asked(page));
+    mine.option = event.target.value;
+    mine.status = undefined;
+    dessine();
+  });
 
   // What the page of the demo needs to draw the landscape and the icons.
   const take = state => {
@@ -342,7 +447,7 @@
   };
   const chosen = () => { const text = String(getSelection()); return text && document.activeElement?.id !== 'po-q'; };
   // A selection is kept while only the times change. It never hides a wait that came, or one that is over.
-  const calls = () => JSON.stringify([stopped, sure(), waiting().map(one => [one.id, one.quiet]), S.hooks]);
+  const calls = () => JSON.stringify([stopped, sure(), waiting().map(one => [one.id, one.quiet]), S.asks?.map(one => one.token), S.hooks]);
   let timer, drawn;
   const ask = async () => {
     clearTimeout(timer);

@@ -120,3 +120,39 @@
 #m#m :is([data-if-ciel=jour],[data-if-ciel=aube]) .if-paysage{color:light-dark(#101729,#f6f7ff)}
 
 .po-option { white-space: nowrap; }
+
+/* The choices of "pelote ask": side by side, as large as the window allows, and never cropped. */
+#m .po-demande{display:grid;gap:18px}
+#m h1[data-long]{font-size:1.5rem;line-height:1.25;letter-spacing:-.02em}
+#m .po-choix{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+:root[data-encre] #m .po-choix label{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:0;min-width:0;border-radius:12px;overflow:hidden;background:var(--c1);box-shadow:0 0 0 1px var(--l);cursor:pointer}
+#m .po-vue{display:grid;place-items:center;min-height:160px;background:var(--c2)}
+#m .po-vue img{display:block;max-width:100%;max-height:max(340px,100dvh - 440px);width:auto;height:auto;object-fit:contain}
+#m .po-mots{display:block;justify-self:stretch;align-self:start;padding:18px 20px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.06rem;line-height:1.55;color:var(--ink)}
+#m [data-forme=mots] .po-vue{background:none;min-height:88px}
+#m .po-sans{padding:24px;color:var(--g);font-size:.93rem;line-height:1.45;text-align:center;text-wrap:balance}
+#m .po-nom-choix{display:flex;align-items:center;gap:10px;min-width:0;min-height:52px;padding:8px 16px;border-top:1px solid var(--l)}
+#m .po-nom-choix input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--ton)}
+#m .po-nom-choix b{font:640 1.2rem/1 var(--titre,system-ui);color:var(--ink)}
+#m .po-nom-choix span{min-width:0;overflow-wrap:anywhere;color:var(--g);font-size:.87rem;line-height:1.3}
+:root[data-encre] #m .po-choix label:has(:checked){box-shadow:0 0 0 3px var(--ton)}
+#m .po-choix label:has(:checked) .po-nom-choix{background:var(--lavis)}
+#m .po-choix label:has(:checked) .po-nom-choix span{color:var(--ink)}
+#m .po-choix label:has(:disabled){cursor:default}
+#m .po-choix label:has(:focus-visible){outline:2px solid var(--ton);outline-offset:5px}
+#m .po-nom-choix input:focus-visible{outline:none}
+@media(hover:hover){:root[data-encre] #m .po-choix label:not(:has(:disabled,:checked)):hover{box-shadow:0 0 0 1px var(--ton)}}
+#m .po-envoi{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:760px}
+#m .po-envoi label{font-size:.93rem;font-weight:560;color:var(--ink)}
+:root[data-encre] #m .po-envoi textarea{background:var(--c1);box-shadow:inset 0 0 0 1px var(--l);min-height:72px}
+#m .po-envoi .po-note{margin:0;min-height:1.45em;max-width:none}
+#m .po-note[data-grave]{color:var(--ink);font-weight:560}
+:root[data-encre] #m :is(.po-envoi,.po-voir) .b{justify-self:start;min-height:48px;padding-inline:22px;background:var(--ton);color:var(--c1);font-weight:620}
+:root[data-encre] #m .po-envoi .b:disabled{background:var(--c2);color:var(--g)}
+#m .po-attente .po-voir{margin-top:12px}
+#m .po-pris{justify-self:start;max-width:min(100%,520px);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--l)}
+#m .po-pris img{display:block;max-width:100%;max-height:50dvh;width:auto;height:auto}
+#m .po-demande>.po-texte{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-width:68ch}
+@media(max-width:699px){#m .po-choix[data-forme=haut]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#m [data-forme=haut] .po-nom-choix{padding:8px 10px}:root[data-encre] #m .po-envoi .b{justify-self:stretch;justify-content:center;text-align:center}}
+@media(min-width:700px){#m .po-choix{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}#m .po-choix[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}#m .po-choix[data-n="4"][data-forme=haut]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(forced-colors:active){#m .po-choix label{border:1px solid}#m .po-choix label:has(:checked){border:4px solid Highlight}}
