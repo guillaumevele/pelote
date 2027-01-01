@@ -370,8 +370,22 @@ export function installReceiver(home = peloteHome()) {
   // Not the folder that fnm makes for one terminal: it goes away with it.
   const node = onpath && !onpath.includes('fnm_multishells') && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
   // A copy, so that Pelote's own folder can move.
-  save(join(home, 'receive.mjs'), readFileSync(new URL('./receive.mjs', import.meta.url)), 0o600);
-  save(hookFile(home), `#!/bin/sh
+  save(join(home, 'receive.mjs'), readFileSync(shipped), 0o600);
+  // Readable by all, as it holds no secret: where sh is dash, a script that cannot be read ends with 2 too.
+  save(hookFile(home), hookScript(home, quote(node)), 0o755);
+}
+
+// An update of Pelote changes nothing in the folder that the hooks use, until connect runs again.
+export function fromAnotherVersion(home = peloteHome()) {
+  try {
+    const script = read(hookFile(home))?.toString('utf8'), receiver = read(join(home, 'receive.mjs'));
+    const node = script?.match(/^node=('.*')$/m)?.[1];
+    return Boolean(script && receiver) && (!node || !receiver.equals(readFileSync(shipped)) || script !== hookScript(home, node));
+  } catch { return false; }  // Said by the other checks.
+}
+
+const shipped = new URL('./receive.mjs', import.meta.url);
+const hookScript = (home, node) => `#!/bin/sh
 # Written by "pelote connect". Usage: hook.sh claude|codex|vibe|opencode open|close settings-folder [text], with the event on standard input.
 # It never stops the client: no output, always exit 0, and the work goes on in the background.
 # "close" does nothing while no wait is open and none has been left for a day. The marker file keeps the time and the order of the events.
@@ -385,7 +399,7 @@ PATH=/usr/bin:/bin$folders
 trap 'exit 0' EXIT  # Where sh is dash, a failure would end with 2, and 2 blocks the client.
 home=${quote(home)}
 receiver=$home/receive.mjs
-node=${quote(node)}
+node=${node}
 input=$(cat)
 unset NODE_OPTIONS
 [ -f "$home/settings-$1-$3.json" ] || exit 0  # Disconnected: a session still open may keep the old hooks.
@@ -449,8 +463,7 @@ client=$1 mode=$2 folder=$3 texts=\${4:-quiet}
 # Vibe kills what a hook leaves in the background, so there the hook ends with the work: a blink, and only while a wait is open.
 if [ "$client" = vibe ]; then note </dev/null >/dev/null 2>&1; else ( note ) </dev/null >/dev/null 2>&1 & fi
 exit 0
-`, 0o755);  // Readable by all, as it holds no secret: where sh is dash, a script that cannot be read ends with 2 too.
-}
+`;
 
 // This receiver is new: what the earlier one could not read says nothing about it.
 export const forgetUnread = ({ id, folder }, home = peloteHome()) => remove(unreadFile(home, id, folder));

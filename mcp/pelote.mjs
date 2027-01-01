@@ -5,7 +5,7 @@ import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync 
 import { basename, delimiter, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
+import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
@@ -171,7 +171,10 @@ function screen(rows, kinds = new Map(), note) {
     !empty && signals,
     no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`
   ].filter(Boolean).join(' ');
-  lines.push(paint('90', plain(status)), ...(note ? [note] : []), '', ...listOf(imported, kinds));
+  // Nothing is unheard, so this is no doubt: but what the update corrected is not at work yet. Version 1.2.0 did not note "asked".
+  const [row] = connections();
+  const update = row && fromAnotherVersion() ? [`The hooks are those of another version of Pelote. To use this one, run: ${again({ ...row, asked: row.asked ?? row.file })}`] : [];
+  lines.push(paint('90', plain(status)), ...update, ...(note ? [note] : []), '', ...listOf(imported, kinds));
   const twice = name => lists.filter(list => list.name === name).length > 1;
   if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, address, imported, at, lost }) => `${twice(name) ? address : name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
