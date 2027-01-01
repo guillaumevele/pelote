@@ -18,5 +18,5 @@ New:
 Corrected:
 
 - Many sessions no longer slow an agent down.
-- When `connect` cannot edit your settings, because they are read-only or damaged for example, it leaves them as they are and says why. Empty settings are accepted. With `sudo`, it changes nothing.
+- When `connect` cannot edit your settings, because they are read-only or damaged for example, it leaves them as they are and says why. Empty settings are accepted. With `sudo` in your own home, it changes nothing.
 - "Finished" is now "Turn ended": Pelote knows that the turn ended, not that the work is done.
