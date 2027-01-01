@@ -445,7 +445,11 @@ session=\${session#*'"'}
 session=\${session%%'"'*}
 # The end of a turn is noted too: the agent may have asked something in plain text, or be done.
 turn=
-case $1 in claude|codex) case $input in *'"hook_event_name":"Stop"'*|*'"hook_event_name": "Stop"'*) turn=turn ;; esac ;; esac
+case $1 in claude|codex) case $input in
+  *'"hook_event_name":"Stop"'*|*'"hook_event_name": "Stop"'*) turn=turn ;;
+  *'"hook_event_name":"'*|*'"hook_event_name": "'*) ;;
+  *) case $(printf '%s' "$input" | tr -d ' \\t\\r\\n') in *'"hook_event_name":"Stop"'*) turn=turn ;; esac ;;  # Rare: other spaces.
+esac ;; esac
 if [ "$2" = close ] && [ -z "$turn" ]; then
   # An ended turn concerns its own session only: do not start Node.js for every step of the others.
   # One search for all of them: one for each would slow every step of the agent once many sessions have ended.

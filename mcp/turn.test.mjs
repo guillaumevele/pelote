@@ -225,6 +225,18 @@ test('a reply is heard even when its session is named at the end of a long event
   assert.doesNotMatch(see(w), /Asked you in chat/);
 });
 
+test('the end of a turn is heard however the tool spaces its JSON', t => {
+  for (const client of ['claude', 'codex']) for (const gap of [':', ': ', ' : ', ':  ', '\n\t:\r\n  ']) {
+    const w = start(t);
+    const input = JSON.stringify({ session_id: 's1', cwd: w.project, ...stop('Shall I go on?'), hook_event_name: 'Stop' }).replace('"hook_event_name":', '"hook_event_name"' + gap);
+    assert.equal(JSON.parse(input).hook_event_name, 'Stop');
+    const [{ hooks: [{ command }] }] = JSON.parse(readFileSync(w.file(client), 'utf8')).hooks.Stop;
+    assert.equal(spawnSync('/bin/sh', ['-c', command], { env: w.env, input }).status, 0);
+    w.settle();
+    assert.match(see(w), /Asked you in chat/, client + JSON.stringify(gap));
+  }
+});
+
 test('without any process to look at, a question in chat stays to check, and an agent that is done goes', t => {
   const w = start(t), file = name => join(w.state, 'waits', name), only = () => readdirSync(join(w.state, 'waits')).find(name => name.endsWith('.json'));
   for (const [text, left] of [['Shall I go on?', 1], ['All done.', 0]]) {
