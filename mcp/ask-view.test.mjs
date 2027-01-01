@@ -1,0 +1,154 @@
+// What the page of "pelote ask" shows and sends: the real script of the page, with just enough of a page around it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createContext, runInContext } from 'node:vm';
+import { snapshot } from './open.mjs';
+import { createReader } from './sessions.mjs';
+
+const id = 'a'.repeat(24), other = 'b'.repeat(24), name = 'ask-' + id;
+const texts = { id, token: 'T1', question: 'Blue <b>or</b> green?', project: 'Atlas', at: Date.now(), options: [{ text: 'Blue\n<img src=x>' }, { text: 'Green' }] };
+const images = { ...texts, question: 'Which cover?', options: [{ image: 'calm.png' }, { image: 'bold.png' }] };
+const later = { ...texts, id: other, token: 'T9', question: 'Another one?' };
+const state = (...asks) => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), folders: {}, command: 'x', run: 'x', asks,
+  waits: asks.map(one => ({ key: one.id, client: 'ask', kind: 'ask', place: 'a', project: 'Atlas', name: 'Choice', at: new Date().toISOString(), text: one.question })) });
+const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
+
+async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {} } = {}) {
+  const heard = {}, drawn = {}, sent = [], nothing = () => '', asked = [];
+  const element = key => ({ id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
+  const on = (type, act) => { (heard[type] ??= []).push(act); };
+  const view = { now, sent, asked, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
+  const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: nothing, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
+    URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; },
+    peloteOpen: { ask: async () => ({ ok: true, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
+    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: () => null, querySelectorAll: () => [], createElement: element },
+    eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: { id: 'm' }, D: {}, CHAT: {}, $: key => ({ id: key }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
+    rendre: (where, html) => { drawn[where.id] = html; }, menus: nothing, dessine: nothing, va: nothing, lit: nothing, frais: nothing, pose1: nothing, entre: nothing, reveil: nothing, ecris: nothing });
+  page.window = page;
+  runInContext(readFileSync(join(import.meta.dirname, 'open-view.js'), 'utf8'), page);
+  await settle();
+  const fire = (type, event) => { for (const act of heard[type] ?? []) act({ type, isTrusted: true, preventDefault: nothing, stopImmediatePropagation: nothing, ...event }); };
+  return Object.assign(view, {
+    go: async where => { page.va(where); await settle(); },
+    look: async next => { view.now = next; fire('visibilitychange', {}); await settle(); },
+    pick: async value => { fire('change', { target: { name: 'po-choix', value } }); await settle(); },
+    write: value => fire('input', { target: { id: 'po-mot', value } }),
+    send: async (real = true) => { fire('click', { isTrusted: real, target: { closest: one => one === '[data-po-envoi]' ? { dataset: { poEnvoi: id } } : null } }); await settle(); }
+  });
+}
+const button = view => view.html.match(/<button[^>]*data-po-envoi[^>]*>[^<]*/)[0];
+
+test('the home page leads to the choices, and opens none by itself', async () => {
+  const view = await screen(state(images));
+  assert.match(view.text, /A choice to make[^]*Which cover\?[^]*See the 2 choices/);
+  assert.match(view.html, new RegExp(`data-p="${name}"`));
+  assert.deepEqual(view.asked, []);
+});
+
+test('the words of an agent are never read as a page, and the page says who asks', async () => {
+  const view = await screen(state(texts));
+  await view.go(name);
+  assert.match(view.text, /Asked by an agent or a script, not by Pelote/);
+  assert.doesNotMatch(view.html, /<b>or|<img src=x/);
+  assert.equal(view.html.match(/type="radio"/g).length, 2);
+});
+
+test('nothing is sent before a choice, nor by a click that a script made', async () => {
+  const view = await screen(state(texts));
+  await view.go(name);
+  assert.match(button(view), /disabled/);
+  await view.send();
+  await view.pick('B');
+  assert.doesNotMatch(button(view), /disabled/);
+  assert.match(button(view), /Send B$/);
+  await view.send(false);
+  assert.deepEqual(view.sent, []);
+  view.write('warmer');
+  await view.send();
+  assert.deepEqual(JSON.parse(JSON.stringify(view.sent)), [{ ask: id, token: 'T1', option: 'B', comment: 'warmer' }]);
+  assert.match(view.text, /Answer saved: B[^]*Green[^]*warmer/);
+  assert.doesNotMatch(view.text, /received|has read/);
+  await view.look(state());
+  assert.match(view.text, /Answer saved: B/, 'still there once the question is gone');
+});
+
+test('two clicks send once', async () => {
+  const view = await screen(state(texts));
+  let done;
+  view.reply = () => new Promise(answer => { done = () => answer({ status: 200 }); });
+  await view.go(name);
+  await view.pick('A');
+  await view.send();
+  await view.send();
+  assert.match(view.text, /Sending/);
+  done();
+  await settle();
+  assert.equal(view.sent.length, 1);
+});
+
+test('when Pelote cannot save, the choice and the comment stay, and nothing says that it is done', async () => {
+  for (const reply of [async () => ({ status: 500 }), async () => { throw new Error('gone'); }]) {
+    const view = await screen(state(texts));
+    view.reply = reply;
+    await view.go(name);
+    await view.pick('A');
+    view.write('keep me');
+    await view.send();
+    assert.match(view.text, /did not confirm/);
+    assert.doesNotMatch(view.text, /Answer saved/);
+    assert.match(view.html, /value="A" checked/);
+    assert.match(view.html, /<textarea[^>]*>keep me</);
+    assert.doesNotMatch(button(view), /disabled/);
+  }
+});
+
+test('a question that changed asks for a new look: the choice is forgotten, not the comment', async () => {
+  const view = await screen(state(texts));
+  await view.go(name);
+  await view.pick('A');
+  view.write('keep me');
+  await view.look(state({ ...texts, token: 'T2' }));
+  assert.match(view.text, /the question changed/);
+  assert.doesNotMatch(view.html, /checked/);
+  assert.match(view.html, />keep me</);
+  assert.match(button(view), /disabled/);
+  // The same when the server is the one that says so.
+  await view.pick('B');
+  view.reply = async () => ({ status: 409 });
+  await view.send();
+  assert.match(view.text, /the question changed/);
+  assert.doesNotMatch(view.html, /checked/);
+});
+
+test('a question that ends under the eyes is said to be over, and no other one takes its place', async () => {
+  const view = await screen(state(texts, later));
+  await view.go(name);
+  await view.pick('A');
+  await view.look(state(later));
+  assert.match(view.text, /This question is over/);
+  assert.doesNotMatch(view.text, /Another one/);
+  assert.doesNotMatch(view.html, /data-po-envoi/);
+  // Answered elsewhere a moment before this click.
+  const late = await screen(state(texts));
+  await late.go(name);
+  await late.pick('A');
+  late.reply = async () => { late.now = state(); return { status: 409 }; };
+  await late.send();
+  assert.match(late.text, /over An answer was already saved[^]*changed nothing/);
+});
+
+test('an image that is not on the screen cannot be chosen', async () => {
+  const view = await screen(state(images), { image: async (_, number) => ({ ok: number === 1, blob: async () => ({}) }) });
+  await view.go(name);
+  assert.match(view.html, /value="A"\s*>/);
+  assert.match(view.html, /value="B"\s+disabled/);
+  assert.match(view.text, /cannot be shown, so it cannot be chosen/);
+  await view.pick('B');
+  await view.send();
+  assert.deepEqual(view.sent, []);
+  const broken = await screen(state(images), { decode: async () => { throw new Error('not an image'); } });
+  await broken.go(name);
+  assert.equal(broken.html.match(/value="."\s+disabled/g).length, 2);
+});

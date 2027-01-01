@@ -4,6 +4,7 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 
 - Start: [install](#install-the-command), [the page](#the-app-in-your-browser), [connect your tools](#connect-your-tools), [first signal](#first-signal)
 - The list: [in a terminal](#from-any-folder), [in a status bar](extras/README.md), [GitHub issues and your own file](#your-other-decisions-in-the-same-list), [from a script](#from-a-script-or-another-agent)
+- Choices: [an agent shows you images or texts, and you click one](#ask-the-person-to-choose)
 - Know what it does: [what is kept, what it cannot see](#what-it-does), [leave Pelote](#taking-it-out)
 - MCP: [add it to a client](#add-it-to-a-client), [tools](#tools), [plan limits](#plan-limits), [snapshots](#write-your-own-snapshot)
 
@@ -44,13 +45,14 @@ It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` 
 - **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown.
 - **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and the page names the settings folders it does not hear.
 - **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought.
+- **What it writes.** Nothing in your sessions or your settings. It saves the choice that you click for [`pelote ask`](#ask-the-person-to-choose), and never answers for you.
 - **Who can open it.** Only this computer: it listens on `127.0.0.1`. The address holds a key that changes at each start, and other sites are refused.
 
 [Which files, how many, and what may be missing](LIMITS.md#the-page)
 
 ### Notifications
 
-While `pelote open` runs, your computer shows a notification when a new wait lasts. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools), or a script that uses [`pelote report`](#from-a-script-or-another-agent). To check that yours can be seen:
+While `pelote open` runs, your computer shows a notification when a new wait lasts. It comes from the command in your terminal, so the page may be closed. It needs [connected tools](#connect-your-tools), or a script that uses [`pelote report`](#from-a-script-or-another-agent) or [`pelote ask`](#ask-the-person-to-choose). To check that yours can be seen:
 
 ```sh
 pelote notify
@@ -58,7 +60,7 @@ pelote notify
 
 | The wait | The notification comes |
 | --- | --- |
-| A question, a form or a plan, a `pelote report`, or an approval in OpenCode | After about five seconds |
+| A question, a form or a plan, a `pelote report`, a `pelote ask`, or an approval in OpenCode | After about five seconds |
 | An approval in Claude Code | Once Claude Code says that its prompt is still on the screen, after about seven seconds. None for a command that you already approved. |
 | An approval in Codex or Mistral Vibe | After thirty seconds, once. They do not say when you answered, so it only says that they asked. None if the main settings of Codex give approvals to its own reviewer. |
 
@@ -226,13 +228,68 @@ pelote report --done "$id"
 
 Until `--done`, and for an hour at most, the line is under "Needs your answer", as `Reported: Which headline? (Short / Long)`. It then goes to "No news". Your other agents read it through MCP like any other wait.
 
-- Pelote only shows the wait. It never sends the answer back: the script or the agent asks for it where it runs.
+- `report` only shows the wait, and never sends an answer back: the script or the agent asks for it where it runs. To get back a click, use [`pelote ask`](#ask-the-person-to-choose).
 - `--waiting` is one line of up to 200 characters. `--project` is a name of your choice, and `--choice` may be repeated. Both are optional.
 - The text is always kept in `~/.pelote/reports`, whatever you chose with `--show-questions`.
 - In a shell script, `trap 'pelote report --done "$id"' EXIT` closes it if the script stops first.
 - An agent that runs in a sandbox needs the right to write in `~/.pelote`.
 
 To have an agent do it, add this to its instructions: "Before you wait for me, run `pelote report --waiting` with your question in a few words. When I have answered, run `pelote report --done` with the identifier it printed." Whether it does depends on the agent. [Exit codes, long texts and old reports](LIMITS.md#reports)
+
+## Ask the person to choose
+
+An agent or a script shows 2 to 4 images or texts, and gets back the one that the person clicked. It works without `connect`.
+
+```sh
+pelote ask "Which cover?" --image blue.png --image green.png
+```
+
+It prints an identifier. The choices are on the page of `pelote open`, side by side, with a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. Then, with that identifier:
+
+```sh
+pelote ask --wait IDENTIFIER
+```
+
+It waits for 90 seconds at most, or for `--timeout SECONDS`, up to 3600, and prints one line of JSON.
+
+| `status` | What it means | Ends with |
+| --- | --- | --- |
+| `answered` | `option` is the letter, `A` for the first choice that you gave. `image` or `text` says what it was, `sha256` is the fingerprint of the image that was shown, and `comment` holds the words of the person. | 0 |
+| `waiting` | **No answer yet. This is not a yes.** Run the same line again: nothing is lost. | 3 |
+| `already_read` | The answer was given before, and is given only once | 4 |
+| `unknown` | No question has this identifier, or it is over | 4 |
+
+An error prints no JSON, and ends with 1, or with 2 when an option is wrong.
+
+### For your agents
+
+Put these lines in the `CLAUDE.md` or the `AGENTS.md` of your project:
+
+```markdown
+## Let me choose
+
+When I have to choose between 2 to 4 images or texts, show them to me with Pelote. Never choose for me.
+
+1. Run `pelote ask "Your question" --image a.png --image b.png`, or `--text "..."` for words. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
+2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
+3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else.
+4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.
+5. Anything else: you have no answer. Ask again, or ask me here.
+
+Do not open the page of Pelote, and do not touch its folder. To publish, pay or delete something, ask me in your own tool.
+```
+
+- **Claude Code** asks before it runs a command. To allow this one, add `"Bash(pelote ask:*)"` to `permissions.allow` in its settings.
+- **Codex** runs commands in a sandbox that cannot write in your home. Make the folder of the questions once with `(umask 077; mkdir -p ~/.pelote/asks)`, then start Codex with `codex --add-dir ~/.pelote/asks`. Never give it the whole of `~/.pelote`: your hooks run from there, outside the sandbox.
+
+### What protects an answer
+
+- **Only the page answers.** No command does, and `ask` never says where the page is. The page accepts an answer with its secret address, from itself only, and for the very question and choices that it showed.
+- **A click of a program.** Pelote refuses a click made by a script of the page. It cannot tell you from a program that runs under your name and drives your browser, or that writes in `~/.pelote` itself. For what matters, such as to publish, to pay or to delete, rely on the approval of your tool.
+- **Only the images that were named.** They are copied when the question is asked, and recognized by their content: PNG, JPEG or WebP. A link is refused, and no path is shown.
+- **The words come from the agent.** The page says so. Do not write a password in the comment: the agent reads it, and so does its model provider.
+
+Without an answer, a question goes away after 24 hours. [Sizes, times and rare cases](LIMITS.md#choices)
 
 ## What it does
 
@@ -244,6 +301,7 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 | Any of them asks to run a command or edit a file, or a sandboxed command of Claude Code asks for the network | `active`, with a waiting agent: needs an approval |
 | You answer, refuse, interrupt or close the session | The line goes away |
 | A script or an agent runs [`pelote report`](#from-a-script-or-another-agent) | `decision`, until `--done`. After an hour without it, `idle` |
+| A script or an agent runs [`pelote ask`](#ask-the-person-to-choose) | `decision`, until you click or for a day |
 | You add [imported issues or a file](#your-other-decisions-in-the-same-list) | `decision`, "Imported at" or "File dated", until the next `refresh` or change of the file |
 | Claude Code is killed, or OpenCode is closed or killed, before an answer | `idle`, "No news since". [Codex and Mistral Vibe differ](LIMITS.md#when-a-tool-stops-before-an-answer) |
 
@@ -264,7 +322,7 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 
 ## Taking it out
 
-This takes Pelote out of every connected folder, puts the settings back, and erases your lists and reports. Do it before you uninstall the command, or go back to an older Claude Code.
+This takes Pelote out of every connected folder, puts the settings back, and erases your lists, your reports and the questions of `pelote ask`. Do it before you uninstall the command, or go back to an older Claude Code.
 
 ```sh
 pelote disconnect

@@ -4,7 +4,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 - [What Pelote cannot see](#what-pelote-cannot-see) and [when a tool stops before an answer](#when-a-tool-stops-before-an-answer)
 - [The page](#the-page), [several settings folders](#several-settings-folders), [terminal labels](#terminal-labels), [going to a session](#going-to-a-session)
-- [Your lists](#your-lists), [reports](#reports)
+- [Your lists](#your-lists), [reports](#reports), [choices](#choices)
 - [What is kept](#what-is-kept), [settings files](#settings-files)
 - [The MCP server](#the-mcp-server), [plan limits](#plan-limits)
 
@@ -128,6 +128,21 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 - `report --waiting` prints 12 characters, the identifier for `--done`. The command fails with status 1 when the note cannot be written or nothing is open under that identifier, and with status 2 when an option is wrong.
 - The next `report --waiting` removes report files last modified more than 24 hours ago.
 - A report is a small file in `~/.pelote/reports`, readable by you only: project, fingerprint of the folder or of the project name, date, text. `--done` removes only that report, and `disconnect` erases them all.
+
+## Choices
+
+What `pelote ask` accepts, and what it does in rare cases.
+
+- A question has up to 300 characters, a text 2,000 characters and 40 lines, a comment 1,000. An image has up to 10 MB and 50 million points. Twenty questions may be open at the same time, with 200 MB of images in all. Nothing is cut: beyond that, `ask` refuses and says why.
+- SVG and GIF are refused: an SVG can hold a program, and an animation is not one image.
+- Signs that hide or turn text are taken out. A control character becomes a space.
+- A question never changes. If its files were changed on the disk after the page showed them, the page refuses the click and shows them again.
+- The first click that is saved is the only one, with two tabs, two windows or two `pelote open`. The others are told that it was too late.
+- If an agent is stopped at the very moment it takes the answer, that answer is lost, and the next `--wait` says `already_read`. It is never given twice. If the answer could not be printed, it is put back.
+- If the disk is full, the page says that the answer was not saved, and keeps your choice and your comment on the screen.
+- When Pelote starts again, its address changes, and so does its page: open the new one. Questions and answers are still there.
+- A question without an answer, and an answer that nobody read, go away after 24 hours. What was read is erased at once. An empty folder stays for a day, only to say "already read".
+- Everything is in `~/.pelote/asks`, readable by you only. Your other agents see the question through MCP, never its identifier. `disconnect` erases it all.
 
 ## What is kept
 

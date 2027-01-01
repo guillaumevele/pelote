@@ -15,7 +15,7 @@ cd && npx pelote-cli@latest open
 
 This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. The line starts with `cd`, to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command). You need macOS or Linux, and Node.js 20.19 or later.
 
-- **You answer in the tool that asked.** Pelote never answers for you.
+- **Pelote never answers for you.** You answer in the tool that asked. When an agent shows you [images or texts to choose from](#let-an-agent-show-you-choices), you click one on the page.
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
 - **An empty list is not proof that nothing waits.** It means that nothing was reported. [What it cannot see](#what-it-can-and-cannot-see)
 
@@ -119,9 +119,26 @@ pelote disconnect && npm uninstall -g pelote-cli pelote
 </picture>
 </p>
 
-- **`open` only reads your sessions.** Once you are connected, it also notes its own process number in `~/.pelote`, so that only one Pelote notifies. Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on with `--show-questions`. Vibe never gives it.
+- **`open` reads your sessions and never changes them.** It writes in `~/.pelote` only: the choice that you click for [`pelote ask`](#let-an-agent-show-you-choices), and, once you are connected, its own process number, so that only one Pelote notifies. Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on with `--show-questions`. Vibe never gives it.
 - **Keep `~/.pelote` private.** Copies of your settings can contain keys, and [`pelote report`](mcp/README.md#from-a-script-or-another-agent) always saves its text.
 - **Pelote contacts no service to build this page or the list.** `npx` and `npm` fetch Pelote from npm. Two options ask others when you use them: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) and [plan limits](mcp/README.md#plan-limits).
+
+## Let an agent show you choices
+
+Two covers, four colors, three first lines: an agent can put them side by side on the page, as large as it can, and get back the one you click with your comment.
+
+```sh
+pelote ask "Which poster?" --image dawn.png --image chart.png --image cut.png
+```
+
+<p>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="assets/readme/ask-dark.webp">
+<img src="assets/readme/ask-light.webp" width="100%" alt="The page of Pelote with a question, Which poster for the spring walks? Three posters stand side by side, A, B and C. B is chosen. Under them, a comment and a button, Send B.">
+</picture>
+</p>
+
+It works without `connect`. No answer is never taken for a yes, and an answer is given only once. [How to use it, its limits, and the lines for your `CLAUDE.md` or `AGENTS.md`](mcp/README.md#ask-the-person-to-choose)
 
 ## The same list in a terminal
 
