@@ -311,11 +311,15 @@ test('an event that could not be noted does not pass for silence', t => {
   const calm = () => w.run('waiting', '--short').stdout;
   w.fire('claude', 'UserPromptSubmit');
   assert.equal(calm(), '');
-  const mktemp = join(w.root, 'bin', 'mktemp');  // What a full disk does.
+  const mktemp = join(w.root, 'bin', 'mktemp');  // What a full disk does. The hook takes the one of the system first, except here.
   writeFileSync(mktemp, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const hook = join(w.state, 'hook.sh'), script = readFileSync(hook, 'utf8');
+  writeFileSync(hook, script.replace('\nPATH=', '\nPATH=$folders:'));
+  assert.notEqual(readFileSync(hook, 'utf8'), script);
   w.fire('claude', 'PermissionRequest', command);
   assert.match(calm(), /Claude Code not heard/);
   unlinkSync(mktemp);
+  writeFileSync(hook, script);
   w.fire('claude', 'UserPromptSubmit');
   assert.equal(calm(), '');
   const receiver = join(w.state, 'receive.mjs'), good = readFileSync(receiver);

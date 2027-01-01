@@ -89,7 +89,7 @@ pelote waiting
 pelote disconnect
 ```
 
-`connect` looks for four tools on your PATH, and follows the variable that moves the settings of each:
+`connect` looks for four tools on your PATH, and follows the variable that moves the settings of each. Pelote may start in a project that you do not know: it never runs a program from a relative folder of PATH, nor from a `node_modules/.bin`, and a tool found only there counts as missing.
 
 | Tool | From version | What `connect` writes | Follows |
 | --- | --- | --- | --- |

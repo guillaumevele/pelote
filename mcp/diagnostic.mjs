@@ -2,6 +2,7 @@ import { isMain } from './main.mjs';
 import { accessSync, constants, lstatSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
+import { outside, program } from './programs.mjs';
 import { execFileSync } from 'node:child_process';
 
 const entry = join(import.meta.dirname, 'server.mjs');
@@ -47,9 +48,9 @@ function executable(path) {
   } catch { return false; }
 }
 
-function capture(program, args) {
-  return execFileSync(program, args, {
-    cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+function capture(file, args) {
+  return execFileSync(file, args, {
+    ...outside(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
     maxBuffer: 2_000_000, timeout: 15_000
   });
 }
@@ -171,10 +172,10 @@ export function inspectClients({ home, claudeDir, bins, codexList } = {}) {
   // Like Claude Code itself: another settings folder replaces the one in the home directory.
   claudeDir ??= home === undefined && process.env.CLAUDE_CONFIG_DIR || undefined;
   home ??= homedir();
-  const dirs = [...(process.env.PATH ?? '').split(':').filter(dir => dir.startsWith('/')), join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
+  const more = [join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'].join(':');
   return ids.map(id => {
     try {
-      const binary = bins ? bins[id] : dirs.map(dir => join(dir, id)).find(executable);
+      const binary = bins ? bins[id] : program(id) ?? program(id, more);
       if (!binary) return { id, state: 'missing' };
       if (id === 'codex') {
         const raw = codexList ? codexList() : capture(binary, ['mcp', 'list', '--json']);

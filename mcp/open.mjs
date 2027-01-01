@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
 import { systemNotifier, wording } from './notify.mjs';
+import { outside, program } from './programs.mjs';
 import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
 
 const usualPort = 4763;  // The same address each time, so that the browser keeps the theme and the language.
@@ -224,9 +225,9 @@ export async function listen(server, port) {
 }
 
 function openBrowser(address, failed) {
-  const [command, usable] = process.platform === 'darwin' ? ['/usr/bin/open', true] : ['xdg-open', Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY || process.env.WSL_DISTRO_NAME)];
-  if (!usable) return failed();
-  const child = spawn(command, [address], { stdio: 'ignore', detached: true });
+  const [command, usable] = process.platform === 'darwin' ? ['/usr/bin/open', true] : [program('xdg-open'), Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY || process.env.WSL_DISTRO_NAME)];
+  if (!command || !usable) return failed();
+  const child = spawn(command, [address], { ...outside(), stdio: 'ignore', detached: true });
   child.once('error', failed);
   child.once('exit', code => { if (code) failed(); });
   child.unref();

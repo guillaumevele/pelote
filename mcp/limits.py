@@ -13,7 +13,9 @@ import signal, struct, subprocess, sys, termios, threading, time
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "pelote")
 EMPTY = CACHE + "/empty"
-PATH = os.pathsep.join([os.environ.get("PATH", ""), HOME + "/.local/bin", HOME + "/.grok/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+# Never a program of the folder where this starts, nor of its "node_modules/.bin": it may be the project of a stranger.
+PATH = os.pathsep.join([p for p in os.environ.get("PATH", "").split(os.pathsep) if p.startswith("/") and not os.path.normpath(p).endswith("/node_modules/.bin")]
+                       + [HOME + "/.local/bin", HOME + "/.grok/bin", "/opt/homebrew/bin", "/usr/local/bin"])
 KEEP = 600
 LAST = 6 * 3600  # how long the last good measure still stands in when a client does not answer
 MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}

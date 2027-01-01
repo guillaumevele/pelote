@@ -2,9 +2,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
+import { outside, program } from './programs.mjs';
 import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
@@ -97,15 +98,9 @@ function save(file, data, mode, before) {
   } catch (error) { if (error.code !== 'EEXIST') remove(next); throw error; }
 }
 
-function onPath(name) {
-  return (process.env.PATH ?? '').split(delimiter).map(dir => join(dir, name)).find(file => {
-    try { return statSync(file).isFile(); } catch { return false; }
-  });
-}
-
 function version(binary) {
   try {
-    return execFileSync(binary, ['--version'], { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] })
+    return execFileSync(binary, ['--version'], { ...outside(), encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] })
       .match(/\d+\.\d+\.\d+/)?.[0];
   } catch { return undefined; }
 }
@@ -273,7 +268,7 @@ function plan(id, home, asked) {
   const file = formats[id], showQuestions = asked && !clients[id].silent;
   const { least } = clients[id];
   const step = { id, name: clientNames[id], file: settingsFile(id), texts: showQuestions };
-  const binary = onPath(id);
+  const binary = program(id);
   if (!binary) return { ...step, state: 'missing' };
   const found = version(binary);
   if (!found) return { ...step, state: 'refused', why: 'its version could not be read' };
@@ -358,7 +353,7 @@ export const strangers = (home = peloteHome()) => Object.keys(written).map(name 
 export function installReceiver(home = peloteHome()) {
   mkdirSync(join(home, 'waits'), { recursive: true, mode: 0o700 });
   // Prefer the name on PATH: the real file moves at each Node.js update.
-  const found = onPath('node'), onpath = found && resolve(found);
+  const onpath = program('node');
   // Not the folder that fnm makes for one terminal: it goes away with it.
   const node = onpath && !onpath.includes('fnm_multishells') && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
   // A copy, so that Pelote's own folder can move.
@@ -368,6 +363,12 @@ export function installReceiver(home = peloteHome()) {
 # It never stops the client: no output, always exit 0, and the work goes on in the background.
 # "close" does nothing while no wait is open and none has been left for a day. The marker file keeps the time and the order of the events.
 LC_ALL=C; export LC_ALL  # Bytes: much quicker on a large event.
+# The tool works in a project that may come from a stranger: no program of that project runs here, even if PATH begins with its folder.
+folders=
+IFS=:; set -f
+for folder in $PATH; do case $folder in */node_modules/*) ;; /*) folders=$folders:$folder ;; esac; done
+unset IFS; set +f
+PATH=/usr/bin:/bin$folders
 trap 'exit 0' EXIT  # Where sh is dash, a failure would end with 2, and 2 blocks the client.
 home=${quote(home)}
 receiver=$home/receive.mjs
@@ -376,7 +377,7 @@ input=$(cat)
 unset NODE_OPTIONS
 [ -f "$home/settings-$1-$3.json" ] || exit 0  # Disconnected: a session still open may keep the old hooks.
 [ -z "$GROK_HOOK_EVENT" ] || exit 0  # Grok also runs the hooks of Claude Code.
-[ -x "$node" ] || node=$(command -v node) || { rm -f "$home/heard-$1-$3"; exit 0; }
+[ -x "$node" ] || node=$(PATH=/dev/null$folders; command -v node) || { rm -f "$home/heard-$1-$3"; exit 0; }  # An empty folder would mean this one.
 cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
 # Only now, when an event can be noted, does this client count as heard. The date tells when.
 # Events of Grok and Cursor carry these keys: the receiver looks closer and leaves them out.

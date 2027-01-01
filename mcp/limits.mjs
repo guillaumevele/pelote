@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { z } from 'zod';
+import { outside, program } from './programs.mjs';
 
 const script = join(import.meta.dirname, 'limits.py');
 const shape = z.strictObject({
@@ -28,7 +29,7 @@ export function readLimits(provider) {
   if (!key) throw new TypeError('Unknown provider.');
   if (!running.has(key)) {
     const args = ['-I', '-B', script, ...(provider ? ['--only', key] : [])];
-    running.set(key, promisify(execFile)('python3', args, { timeout: 90_000, maxBuffer: 1_000_000 })
+    running.set(key, promisify(execFile)(program('python3') ?? 'python3', args, { ...outside(), timeout: 90_000, maxBuffer: 1_000_000 })
       .then(({ stdout }) => decodeLimits(JSON.parse(stdout)))
       .finally(() => running.delete(key)));
   }
