@@ -29,7 +29,9 @@ export function locate({ pid, started, client, process: name = client }, process
   const owner = processes.get(pid);
   if (!owner || !started || owner.started !== started) return { where: 'terminal not known' };
   const serves = at => servers[client]?.(wordsOf(at));
-  if (serves(pid)) {
+  // ps may give no words, or only the name between signs: then it may be such a server.
+  const unread = words => /^\s*(?:[([]\S*[)\]]\s*)?$/.test(words.join(' '));
+  if (servers[client] && unread(wordsOf(pid)) || serves(pid)) {
     const fronts = [...processes].filter(([at, { front, name: seen }]) => front && seen.includes(name) && !serves(at)).map(([, { tty }]) => '/dev/' + tty);
     const maybe = panes.filter(pane => !pane.dead && fronts.includes(pane.tty)).map(pane => pane.id);
     return maybe.length ? { where: `maybe tmux pane ${maybe.join(' or ')}`, maybe } : { where: 'window not known' };
@@ -45,7 +47,8 @@ export function locate({ pid, started, client, process: name = client }, process
   return { pane: mine[0].id };
 }
 
-const waits = row => !row.quiet && !row.reviewed && !isDone(row) && !['list', 'report'].includes(row.kind);
+// A list, a report or a choice has no session to go to: the last one is answered on the page.
+const waits = row => !row.quiet && !row.reviewed && !isDone(row) && !['list', 'report', 'ask'].includes(row.kind);
 
 // Oldest first, as in the list. From a pane that waits itself, the one after it.
 // When that one cannot be found for sure, the person chooses: going to another one would hide it.

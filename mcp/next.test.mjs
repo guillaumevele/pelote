@@ -58,6 +58,10 @@ test('one doubt is enough to open nothing', () => {
   no('a parent of itself', wait(101), p => { p.get(101).parent = 101; });
   for (const [client, ...words] of [['codex', '/usr/bin/codex', 'app-server'], ['opencode', 'opencode', 'serve', '--port', '4096']])
     no('one server answers several windows', wait(101, { client, name: client }), undefined, words);
+  // ps gives nothing, an empty line, or the bare name between signs for a process whose words it may not read.
+  for (const client of ['codex', 'opencode']) for (const words of [[], [''], [`(${client})`], [`[${client}]`]])
+    no('it may be such a server: its words cannot be read', wait(101, { client, name: client }), p => { p.get(101).name = client; }, words);
+  assert.equal(at(wait(101), undefined, []).pane, '%1', 'Claude Code has no such server: its words are not needed');
 });
 
 test('Codex answers through one server for all its windows: they are named, and never opened without being chosen', () => {
@@ -112,9 +116,16 @@ test('with two windows of Codex, no wait is skipped and none hides another', () 
 });
 
 test('what waits for nobody, or in no session, is left out', () => {
-  for (const more of [{ quiet: true }, { kind: 'turn', asks: false }, { kind: 'list', client: 'list' }, { kind: 'report', client: 'report' }, { reviewed: true, kind: 'approval' }])
+  for (const more of [{ quiet: true }, { kind: 'turn', asks: false }, { kind: 'list', client: 'list' }, { kind: 'report', client: 'report' }, { kind: 'ask', client: 'ask', pid: undefined }, { reviewed: true, kind: 'approval' }])
     assert.deepEqual(pick([wait(101, more)]), { sessions: [] });
   assert.equal(pick([wait(101, { kind: 'turn', asks: true })]).pane, '%1');
+});
+
+test('a choice of pelote ask, even older, never holds back the session that waits: only the page can answer it', () => {
+  const ask = { client: 'ask', name: 'Choice', kind: 'ask', title: 'Atlas', project: 'Atlas', place: 'p', quiet: false, text: 'Which cover?', at: '2027-01-01T09:00:00Z', key: 'a' };
+  assert.deepEqual(pick([ask, wait(101)]), { pane: '%1' });
+  assert.deepEqual(pick([ask, wait(101), wait(201)], '%1'), { pane: '%2' });
+  assert.deepEqual(pick([ask, wait(101)], '%1'), { already: true });
 });
 
 test('the answers of ps and tmux are read strictly', () => {
@@ -131,6 +142,35 @@ test('without any wait, next says the same as waiting, and a wrong word is named
   assert.deepEqual([status, stdout], [1, w.run('waiting').stdout]);
   assert.equal(w.run('next', 'Atlas').stderr.split('\n')[0], 'After next, give a tmux pane such as %5, or nothing.');
   assert.match(w.run('--help').stdout, /\n {2}next /);
+});
+
+test('a choice alone is shown like in waiting, with the place to answer it', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  w.run('ask', 'Which cover?', '--text', 'Blue', '--text', 'Green');
+  const { status, stdout } = w.run('next');
+  assert.deepEqual([status, stdout], [1, w.run('waiting').stdout]);
+  assert.match(stdout, /Choose on the page of "pelote open": Which cover\?/);
+  // And never in the list of the places to go to.
+  w.fire('claude', 'PermissionRequest', { tool_name: 'AskUserQuestion', tool_use_id: 'a', tool_input: { questions: [{ question: 'Blue?' }] } });
+  const both = w.run('next').stdout;
+  assert.match(both, /^Nothing was opened/);
+  assert.match(both, /Claude Code/);
+  assert.doesNotMatch(both, /undefined|Choose on/);
+});
+
+test('a question at the end of a turn, written with other spaces, is a place to go to until the person replies', t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const command = event => JSON.parse(readFileSync(w.file('claude'), 'utf8')).hooks[event][0].hooks[0].command;
+  const send = (event, more) => { spawnSync('/bin/sh', ['-c', command(event)], { env: w.env, input: JSON.stringify({ session_id: 's1', cwd: w.project, hook_event_name: event, ...more }, null, 3).replaceAll('": ', '"  :\t') }); w.settle(); };
+  send('Stop', { stop_hook_active: false, last_assistant_message: 'Done. Shall I also write the tests?' });
+  const { stdout } = w.run('next');
+  assert.match(stdout, /^Nothing was opened/);
+  assert.match(stdout, /Atlas {2}Reply to a question in the chat of Claude Code/);
+  send('UserPromptSubmit', { prompt: 'Yes' });
+  assert.equal(w.run('next').stdout, w.run('waiting').stdout);
+  assert.doesNotMatch(w.run('next').stdout, /Reply/);
 });
 
 // A fake tmux writes down what it was asked: nothing but these words may ever reach the real one.
