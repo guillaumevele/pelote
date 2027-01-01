@@ -49,6 +49,7 @@ test('one doubt is enough to open nothing', () => {
   no('ps does not work', wait(101), p => p.clear());
   no('the client has no terminal', wait(101), p => { p.get(101).tty = '?'; });
   no('the client has no terminal, as macOS writes it', wait(101), p => { p.get(101).tty = '??'; });
+  assert.equal(at(wait(101, { client: 'opencode' }), p => { p.get(101).name = 'opencode'; }, ['opencode', '--prompt', 'serve', 'a', 'web', 'page']).pane, '%1', 'these words are in a prompt');
   assert.match(no('another program is in front of it', wait(101), p => { p.get(101).front = false; }), /%1.*another program/);
   assert.match(no('it runs outside tmux', wait(999)), /pts\/9/);
   no('the pane is dead', wait(101), (p, t) => { t[0].dead = true; });
@@ -93,6 +94,21 @@ test('a session that cannot be found is never passed over in silence', () => {
   assert.equal(pick(rows, '%7', '%2').pane, '%2');
   assert.equal(pick(rows, '%7', '%5').pane, undefined, 'nobody waits there');
   assert.equal(pick([wait(201), wait(999)], '%2').pane, undefined, 'the next one is unsure');
+});
+
+test('with two windows of Codex, no wait is skipped and none hides another', () => {
+  const maybe = ['%4', '%5'], codex = more => wait(300, { client: 'codex', name: 'Codex', ...more });
+  const go = (rows, here) => choose(rows, row => row.pid === 300 ? { where: 'maybe tmux pane %4 or %5', maybe } : { pane: '%1' }, here);
+  // The one that asks may be the other window.
+  assert.equal(go([codex()], '%4').already, undefined);
+  assert.equal(go([codex()], '%4').sessions.length, 1);
+  assert.equal(go([codex(), wait(101)], '%4').pane, undefined, 'not over to the next one in silence');
+  // Even one window only: the one that asks may be outside tmux.
+  const one = choose([codex()], () => ({ where: 'maybe tmux pane %4', maybe: ['%4'] }), '%4');
+  assert.deepEqual([one.already, one.sessions.length], [undefined, 1]);
+  // One server, two projects: two lines. Two questions in one pane: one line.
+  assert.equal(go([codex({ place: 'a' }), codex({ place: 'b', key: 'other' })], '%7').sessions.length, 2);
+  assert.equal(go([codex(), wait(101), wait(101, { key: 'second question' })], '%7').sessions.length, 2);
 });
 
 test('what waits for nobody, or in no session, is left out', () => {

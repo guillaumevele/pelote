@@ -18,13 +18,17 @@ export const panesOf = text => text.split('\n').flatMap(line => {
 });
 
 // Such a process answers for windows that are elsewhere. Codex starts one for all its windows, and none of them is named in the note.
-const servers = { codex: ['app-server', 'mcp-server'], opencode: ['serve', 'web', 'acp'] };
+const servers = {
+  codex: words => words.some(word => ['app-server', 'mcp-server'].includes(word)),
+  // Just after the name of the program: "web" is also a word of many prompts.
+  opencode: words => ['serve', 'web', 'acp'].includes(words[words.findIndex(word => /opencode[^/]*$/i.test(word)) + 1])
+};
 
 // The pane of a wait, or only the place to look at. The note names a process: each of these must agree, because its number may belong to another one since.
 export function locate({ pid, started, client, process: name = client }, processes, panes, wordsOf) {
   const owner = processes.get(pid);
   if (!owner || !started || owner.started !== started) return { where: 'terminal not known' };
-  const serves = at => servers[client]?.some(word => wordsOf(at).includes(word));
+  const serves = at => servers[client]?.(wordsOf(at));
   if (serves(pid)) {
     const fronts = [...processes].filter(([at, { front, name: seen }]) => front && seen.includes(name) && !serves(at)).map(([, { tty }]) => '/dev/' + tty);
     const maybe = panes.filter(pane => !pane.dead && fronts.includes(pane.tty)).map(pane => pane.id);
@@ -46,17 +50,18 @@ const waits = row => !row.quiet && !row.reviewed && !isDone(row) && !['list', 'r
 // Oldest first, as in the list. From a pane that waits itself, the one after it.
 // When that one cannot be found for sure, the person chooses: going to another one would hide it.
 export function choose(rows, find, here, asked) {
+  // Several questions in one pane are one place. A server has one number for all its windows: there, each project keeps its line.
   const sessions = new Map();
   for (const row of rows.filter(waits)) {
-    const key = row.pid ?? row.key;
-    if (!sessions.has(key)) sessions.set(key, { row, ...find(row) });
+    const found = find(row), key = found.pane ?? JSON.stringify([row.pid ?? row.key, row.place]);
+    if (!sessions.has(key)) sessions.set(key, { row, ...found });
   }
   const all = [...sessions.values()];
-  const at = (wanted, { pane, maybe }) => Boolean(wanted) && (pane === wanted || Boolean(maybe?.includes(wanted)));
-  if (asked) return all.some(one => at(asked, one)) ? { pane: asked } : { sessions: all };
-  const last = all.findLastIndex(one => at(here, one));
-  const next = [...all.slice(last + 1), ...all.slice(0, last + 1)].find(one => !at(here, one));
-  if (!next) return all.length ? { already: true } : { sessions: all };
+  if (asked) return all.some(({ pane, maybe }) => pane === asked || maybe?.includes(asked)) ? { pane: asked } : { sessions: all };
+  // In front of the only window it can be, the person has seen it. With two, it may be the other one.
+  const seen = ({ pane, maybe }) => Boolean(here) && (pane === here || maybe?.length === 1 && maybe[0] === here);
+  const last = all.findLastIndex(seen), next = [...all.slice(last + 1), ...all.slice(0, last + 1)].find(one => !seen(one));
+  if (!next) return all.length && all.every(({ pane }) => pane) ? { already: true } : { sessions: all };
   return next.pane ? { pane: next.pane } : { sessions: all };
 }
 
