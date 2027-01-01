@@ -22,6 +22,12 @@ Every command below starts with `pelote`. This installs it, and updates it later
 npm install -g --allow-git=all github:guillaumevele/pelote
 ```
 
+That line always gives the latest version. To stay on one version, name its tag, in quotes. Nothing then changes until you run the line with another tag:
+
+```sh
+npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.0"
+```
+
 After an update, run `pelote connect` again, with `--show-questions` if you use it: without the option, question text is turned off. Before you uninstall it, run `pelote disconnect`.
 
 ### From a copy of the code
