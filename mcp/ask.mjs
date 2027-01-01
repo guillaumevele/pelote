@@ -108,12 +108,18 @@ function readAsk(folder) {
   if (!isAsk(note)) throw new SyntaxError('not a question of Pelote');
   return { ...note, raw };
 }
+// Nothing when there is no answer. When the folder itself is away, that is an error.
 function readAnswer(folder) {
-  try {
+  for (let tries = 1; ; tries++) try {
     const note = JSON.parse(readFileSync(join(folder, 'answer.json'), 'utf8'));
     if (!isAnswer(note)) throw new SyntaxError('not an answer of Pelote');
     return note;
-  } catch (error) { if (!absent(error)) throw error; }
+  } catch (error) {
+    if (!absent(error)) throw error;
+    // An agent that could not print puts the answer back: it was missing for an instant only, so look again.
+    if (!readdirSync(folder).includes('answer.json')) return;
+    if (tries > 2) throw error;
+  }
 }
 
 function names(home) {
@@ -126,9 +132,9 @@ export function readAsks(home, lost = []) {
     const folder = join(asksFolder(home), name);
     try {
       if (!lstatSync(folder).isDirectory()) return [];
-      const ask = readAsk(folder);
-      // The last look sees the folder at one moment: an answer that an agent is taking is missing for an instant, and the question does not wait any more.
-      return old(Date.parse(ask.at)) || readAnswer(folder) || readdirSync(folder).includes('answer.json') ? [] : [{ name, ...ask }];
+      // In this order: if an agent takes the answer during the first look, the second one finds no question, and nothing waits any more.
+      const answer = readAnswer(folder), ask = readAsk(folder);
+      return answer || old(Date.parse(ask.at)) ? [] : [{ name, ...ask }];
     } catch (error) {
       // Read or erased between the two looks, or a folder of the person.
       if (!absent(error)) lost.push(folder);
@@ -141,8 +147,16 @@ export function readAsks(home, lost = []) {
 function erase(folder) {
   try {
     if (!lstatSync(folder).isDirectory()) return;
-    for (const name of readdirSync(folder)) if (fileName.test(name)) unlinkSync(join(folder, name));
-    rmdirSync(folder);
+    let place = folder;
+    // Away in one go, then file by file: a question without its answer, for an instant, would take a second click. Stopped here, the rest goes after a day.
+    // A folder where the person put something keeps its name.
+    if (!basename(folder).includes('.new-') && readdirSync(folder).every(name => fileName.test(name))) try {
+      const away = `${folder.replace(/\.read$/, '')}.new-${randomBytes(4).toString('hex')}`;
+      renameSync(folder, away);
+      place = away;
+    } catch (error) { if (absent(error)) return; /* not allowed: what can be erased goes from where it is */ }
+    for (const name of readdirSync(place)) if (fileName.test(name)) unlinkSync(join(place, name));
+    rmdirSync(place);
   } catch (error) { if (!absent(error) && !['ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error; }
 }
 

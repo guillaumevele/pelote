@@ -10,6 +10,8 @@ Corrected:
 
 - On a slow computer, `pelote ask --wait` could say `waiting` when the answer was there, if another reader had just put it back. Nothing was lost: the next `--wait` gave it. It now looks a last time.
 - For an instant, the page could still show a question whose answer an agent was taking. A click at that moment saved nothing.
+- While `disconnect` erased a question that already had an answer, a click at that very moment could be saved as a second one. The question now goes away in one go.
+- An answer given the day after its question could be erased, if its agent could not print it at the very moment of the daily cleaning.
 
 ## 1.5.1
 

@@ -8,7 +8,7 @@ import { request } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import { connect as wire } from 'node:net';
 import { join } from 'node:path';
-import { openAsk, readAsks, saveAnswer, waitAnswer } from './ask.mjs';
+import { clearAsks, openAsk, readAsks, saveAnswer, sweepAsks, waitAnswer } from './ask.mjs';
 import { jpeg, png, webp } from './ask.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
 import { readWaits } from './live.mjs';
@@ -390,6 +390,56 @@ test('a question whose answer is being taken is not shown as waiting', async t =
   assert.equal(readAsks(w.state).length, 1);
   assert.equal(saveAnswer(w.state, nameOf(id), { option: 'A', comment: '' }, () => true), 'saved');
   assert.deepEqual(await putBack(folder(w, id), moments[0], () => readAsks(w.state)), []);
+});
+
+test('the same when its agent takes it while the names in the folder are read', t => {
+  const w = world(t), id = two(w), dir = folder(w, id), { readFileSync: read, readdirSync: names } = fs;
+  assert.equal(saveAnswer(w.state, nameOf(id), { option: 'A', comment: '' }, () => true), 'saved');
+  let step = 0;
+  fs.readFileSync = (path, ...rest) => {
+    if (step || path !== join(dir, 'answer.json')) return read(path, ...rest);
+    step = 1;
+    throw Object.assign(new Error('taken, and put back'), { code: 'ENOENT' });
+  };
+  // Names are read one after the other: the answer is gone by the time its turn comes.
+  fs.readdirSync = (path, ...rest) => {
+    if (step !== 1 || path !== dir) return names(path, ...rest);
+    step = 2;
+    const seen = names(path).filter(name => name !== 'answer.json');
+    renameSync(dir, dir + '.read');
+    return seen;
+  };
+  syncBuiltinESMExports();
+  try { assert.deepEqual(readAsks(w.state), []); } finally { Object.assign(fs, { readFileSync: read, readdirSync: names }); syncBuiltinESMExports(); }
+  assert.equal(step, 2);
+});
+
+test('an answer of today to a question of yesterday is not swept away while an agent puts it back', async t => {
+  const w = world(t), id = two(w), dir = folder(w, id), given = [];
+  assert.equal(saveAnswer(w.state, nameOf(id), { option: 'B', comment: '' }, () => true), 'saved');
+  for (const [name, hours] of [['ask.json', 25], ['answer.json', 2]]) {
+    const file = join(dir, name);
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: new Date(Date.now() - hours * 3_600_000).toISOString() }));
+  }
+  await putBack(dir, moments[0], () => sweepAsks(w.state));
+  assert.deepEqual([await waitAnswer(id, w.state, 0, note => given.push(note.option)), given], ['answered', ['B']]);
+});
+
+test('while "disconnect" erases an answered question, no second click is saved', t => {
+  const w = world(t), id = two(w), real = fs.unlinkSync, said = [], click = option => saveAnswer(w.state, nameOf(id), { option, comment: '' }, () => true);
+  assert.equal(click('A'), 'saved');
+  let busy = false;
+  fs.unlinkSync = path => {
+    real(path);
+    if (busy) return;
+    busy = true;
+    try { said.push(click('B')); } finally { busy = false; }
+  };
+  syncBuiltinESMExports();
+  try { assert.equal(clearAsks(w.state), true); } finally { fs.unlinkSync = real; syncBuiltinESMExports(); }
+  assert.ok(said.length >= 4);
+  assert.deepEqual([...new Set(said)], ['over']);
+  assert.equal(existsSync(asks(w)), false);
 });
 
 test('a reader that is killed while it gives the answer: the next one is told that it may be lost, and never gets it twice', async t => {
