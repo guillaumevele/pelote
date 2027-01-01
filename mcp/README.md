@@ -58,7 +58,7 @@ pelote notify
 | --- | --- |
 | A question, a form or a plan, a `pelote report`, or an approval in OpenCode | After about five seconds |
 | An approval in Claude Code | Once Claude Code says that its prompt is still on the screen, after about seven seconds. None for a command that you already approved. |
-| An approval in Codex or Mistral Vibe | After thirty seconds, once. They do not say when you answered, so it only says that they asked. None if your Codex settings give approvals to its own reviewer. |
+| An approval in Codex or Mistral Vibe | After thirty seconds, once. They do not say when you answered, so it only says that they asked. None if the main settings of Codex give approvals to its own reviewer. |
 
 - **What it says.** The project, the tool and the kind of wait, or only how many when several arrive together. Never the text of a question, even with `--show-questions`. The name of the project may then be seen on your lock screen, as your system decides. A question in chat is a guess, and the words say so.
 - **What sends none.** Waits that were there before `open`, your lists, and a turn that only ended.

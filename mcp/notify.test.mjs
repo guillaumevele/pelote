@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newCalls, readWaits } from './live.mjs';
 import { world } from './world.fixture.mjs';
@@ -236,6 +236,34 @@ test('one Pelote at a time notifies, the other one says so and takes over', asyn
   await rest(2500);
   assert.equal(second.notes.length, 1);
   assert.match(second.out, /This one sends the notifications now/);
+});
+
+test('a Pelote folder that cannot be read for a moment does not stop "open"', { skip: process.getuid?.() === 0 && 'the administrator reads everything' }, async t => {
+  const w = world(t);
+  assert.equal(w.run('connect', '--yes').status, 0);
+  const one = await opened(t, w);
+  await rest(1500);
+  chmodSync(w.state, 0o000);
+  await rest(2500);
+  chmodSync(w.state, 0o700);
+  assert.deepEqual([one.child.exitCode, one.child.signalCode], [null, null]);
+  w.fire('claude', 'PermissionRequest', ask('Blue?'));
+  for (let i = 0; i < 200 && !one.notes.length; i++) await rest(100);
+  assert.equal(one.notes.length, 1);
+});
+
+test('a file of the person that has the name of a note of Pelote is never replaced nor erased', async t => {
+  const w = world(t);
+  assert.equal(w.run('connect', '--yes').status, 0);
+  const file = join(w.state, 'notifier.json'), mine = '{"sound": "my own settings"}';
+  writeFileSync(file, mine);
+  const one = await opened(t, w);
+  await rest(1500);
+  one.child.kill('SIGINT');
+  for (let i = 0; i < 50 && one.child.exitCode === null; i++) await rest(100);
+  assert.equal(readFileSync(file, 'utf8'), mine);
+  w.run('disconnect');
+  assert.equal(readFileSync(file, 'utf8'), mine);
 });
 
 test('before "connect", "open" writes nothing at all', async t => {

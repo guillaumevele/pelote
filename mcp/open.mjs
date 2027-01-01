@@ -283,9 +283,11 @@ export async function open({ browser = true, port, command, say = console.log, n
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
   let other;
   const mine = () => {
-    if (!isUsed()) return true;  // Nothing can wait, and nothing is written.
     const before = other;
-    other = (place ??= onlyOne(peloteHome())).other();
+    try {
+      if (!isUsed()) return true;  // Nothing can wait, and nothing is written.
+      other = (place ??= onlyOne(peloteHome())).other();
+    } catch { return false; }  // The folder cannot be read for now: the page says so, and Pelote goes on.
     if (other && !before) say(`Another Pelote already sends the notifications (process ${other}). This one stays silent while it runs.`);
     if (before && !other) say('The other Pelote is gone. This one sends the notifications now.');
     return !other;

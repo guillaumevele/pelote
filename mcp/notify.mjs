@@ -42,8 +42,13 @@ export function systemNotifier({ platform = process.platform, path = process.env
 
 // Two windows of Pelote would say everything twice: the first one notes its number in the Pelote folder, and the other one stays silent until it is gone.
 const startOf = pid => { try { return execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { TZ: 'UTC', LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] }).trim().replace(/\s+/g, ' '); } catch { return ''; } };
+const noteOf = home => join(home, 'notifier.json');
+// Erased only when it is a note of Pelote, or nothing at all: PELOTE_HOME may be a folder that holds other things.
+export function dropNote(home) {
+  try { if (/^(\{"pid":\d+,"started":"[^"]*"\})?$/.test(readFileSync(noteOf(home), 'utf8'))) unlinkSync(noteOf(home)); } catch { /* none, or out of reach */ }
+}
 export function onlyOne(home) {
-  const file = join(home, 'notifier.json'), me = { pid: process.pid, started: startOf(process.pid) };
+  const file = noteOf(home), me = { pid: process.pid, started: startOf(process.pid) };
   let known;
   const noted = () => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
   const holder = () => {
@@ -63,12 +68,12 @@ export function onlyOne(home) {
     other() {
       let pid = holder();
       if (pid === undefined) {
-        try { unlinkSync(file); } catch { /* none */ }
+        dropNote(home);
         try { writeFileSync(file, JSON.stringify(me), { flag: 'wx', mode: 0o600 }); } catch { /* another one was faster, or nothing can be written here: then twice is better than never */ }
         pid = holder();
       }
       return pid === me.pid ? undefined : pid;
     },
-    leave() { if (holder() === me.pid) try { unlinkSync(file); } catch { /* already gone */ } }
+    leave() { if (holder() === me.pid) dropNote(home); }
   };
 }
