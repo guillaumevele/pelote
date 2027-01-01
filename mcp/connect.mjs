@@ -318,7 +318,10 @@ function plan(id, home, asked) {
     step.off = hooksOff(id, step.file, data);
     if (same && record && !step.switched) return { ...step, state: 'already' };
     // The new version takes the place of the file, so a protection that the person chose would not stop it. Disconnect still gives back what it took.
-    if (step.before) try { accessSync(step.target, constants.W_OK); } catch { return { ...step, state: 'refused', why: 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' }; }
+    if (step.before) try { accessSync(step.target, constants.W_OK); } catch {
+      const other = process.getuid && statSync(step.target).uid !== process.getuid();
+      return { ...step, state: 'refused', why: other ? `this file belongs to another user of this computer, as a command run with sudo may leave it. If it should be yours, run: sudo chown "$(id -un)" ${quote(step.target)}` : 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' };
+    }
     step.after = file.write(wanted, text);
     // Entries left by a lost Pelote folder are not part of the original.
     // What an earlier connect kept is the original, as long as nobody changed the file since.

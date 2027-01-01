@@ -84,6 +84,17 @@ test('settings that someone made read-only are left as they are, and can still b
   assert.equal(readFileSync(file, 'utf8'), '{"model":"opus"}');
 });
 
+test('settings left to the administrator by an earlier sudo get the command that gives them back', { skip }, t => {
+  const w = world(t, { codex: null }), file = w.file('claude');
+  put(file, '{"model":"opus"}');
+  chmodSync(file, 0o444);
+  // Nobody can give a file away without being the administrator, so here the person is another one.
+  const { status, stdout } = spawnSync(process.execPath, ['--import', `data:text/javascript,process.getuid=()=>${process.getuid() + 1}`, join(import.meta.dirname, 'pelote.mjs'), 'connect', '--yes'], { env: w.env, encoding: 'utf8' });
+  assert.equal(status, 1);
+  assert.match(stdout, /Claude Code: not connected, this file belongs to another user[^\n]* sudo chown "\$\(id -un\)" '[^\n]*settings\.json'/);
+  assert.doesNotMatch(stdout, /read-only|Make it writable/);
+});
+
 test('with sudo in the home of a person, connect and disconnect change nothing', { skip }, t => {
   const w = world(t, { codex: null }), cli = join(import.meta.dirname, 'pelote.mjs');
   const root = (...args) => spawnSync(process.execPath, ['--import', 'data:text/javascript,process.getuid=()=>0', cli, ...args], { env: { ...w.env, SUDO_UID: '501' }, encoding: 'utf8' });
