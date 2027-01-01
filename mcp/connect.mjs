@@ -554,6 +554,7 @@ export function tidy(home = peloteHome()) {
   removeEmpty(waits);
   const foreign = strangers(home);
   for (const name of Object.keys(written)) if (!foreign.includes(join(home, name))) remove(join(home, name));
+  remove(join(home, 'notifier.json'));
   for (const name of readdirSync(home)) if (/^heard-(claude|codex|vibe|opencode)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
   // The folder behind a link was chosen by the user, and the link would lead nowhere without it.
   if (!lstatSync(askedHome(), { throwIfNoEntry: false })?.isSymbolicLink()) removeEmpty(home);

@@ -1,13 +1,13 @@
 // "pelote open": the interface of docs/index.html, with the sessions of this computer instead of the made-up ones.
-// One local address, for reading only. Nothing leaves the computer and nothing is written.
+// One local address, for reading only. Nothing leaves the computer. Once tools are connected, it notes its number in the Pelote folder, so that only one Pelote notifies.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
-import { systemNotifier, wording } from './notify.mjs';
+import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
+import { onlyOne, systemNotifier, wording } from './notify.mjs';
 import { outside, program } from './programs.mjs';
 import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
 
@@ -235,18 +235,19 @@ function openBrowser(address, failed) {
 
 const rest = ms => new Promise(done => setTimeout(done, ms));
 
-// Looks at the waits from this process, whatever the page does. "send" gets a title and a body.
+// Looks at the waits from this process, whatever the page does. "send" gets the names of the projects and a sentence.
+// "mine" says whether this Pelote is the one that notifies. The other one looks too, so that it can take over without saying all again.
 // The same rule as the bell of "waiting --watch": see newCalls.
-export function watchWaits({ send, read = readHooks, every = 1000 }) {
+export function watchWaits({ send, read = readHooks, every = 1000, mine = () => true }) {
   let seen;
   const look = () => {
-    const { waits, hooks } = read();
+    const { waits, hooks } = read(), here = mine();
     // What was seen is kept: otherwise everything would be new again once the notes can be read.
     if (hooks.unreadable) return;
     const next = newCalls(waits, seen);
     // The same for one damaged note: what is missing may only be unread.
     seen = hooks.doubt && seen ? new Map([...seen, ...next.seen]) : next.seen;
-    if (next.fresh.length) send(wording(next.fresh));
+    if (next.fresh.length && here) send(wording(next.fresh));
   };
   look();
   const timer = setInterval(look, every);
@@ -256,7 +257,7 @@ export function watchWaits({ send, read = readHooks, every = 1000 }) {
 // "notify" is false to stay silent, or what shows a notification.
 export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier() }) {
   const folders = everyFolder(), reader = createReader({ folders });
-  let working, told = notify ? 'on' : notify === false ? 'off' : 'none', unwatch = () => {};
+  let working, place, told = notify ? 'on' : notify === false ? 'off' : 'none', unwatch = () => {};
   // By slices, so that a page which asks meanwhile gets what is already known.
   // Forgotten only once it was noted: a reading may end before the first "await".
   const work = () => working ??= (async () => { while (!reader.step(150)) await rest(5); })().finally(() => { working = undefined; });
@@ -270,14 +271,26 @@ export async function open({ browser = true, port, command, say = console.log, n
   work().catch(() => {});
   const address = app.address();
   // Before the address is shown: the signal may come right after.
-  const stop = () => { unwatch(); app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
+  const stop = () => { unwatch(); place?.leave(); app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop);
+  // A terminal that closes ends what it shows. Started in the background, with its words in a file, Pelote goes on:
+  // Node.js forgets what "nohup" asked for, so it has to be said here.
+  process.on('SIGHUP', process.stdout.isTTY ? stop : () => {});
   say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes nothing. Press Ctrl C to stop.`);
   // Said once in the terminal. The next ones are still tried, and the page follows.
   let complained = false;
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
-  if (notify) unwatch = watchWaits({ send: note => notify(note, shown) });
-  say(told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
+  let other;
+  const mine = () => {
+    if (!isUsed()) return true;  // Nothing can wait, and nothing is written.
+    const before = other;
+    other = (place ??= onlyOne(peloteHome())).other();
+    if (other && !before) say(`Another Pelote already sends the notifications (process ${other}). This one stays silent while it runs.`);
+    if (before && !other) say('The other Pelote is gone. This one sends the notifications now.');
+    return !other;
+  };
+  if (notify) unwatch = watchWaits({ send: note => notify(note, shown), mine });
+  if (!other) say(told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'off' ? 'Notifications are off.' : 'No notification will come: this computer has no notify-send command.');
   if (browser) openBrowser(app.launch(), () => say('No browser could be started from here. Open the address above yourself.'));
   return app;
