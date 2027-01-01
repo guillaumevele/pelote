@@ -179,7 +179,12 @@ open(home + '/.grok/auth.json', 'w').close()
 server = '''import fcntl, signal, sys, time
 signal.signal(signal.SIGHUP, signal.SIG_IGN); signal.signal(signal.SIGTERM, signal.SIG_IGN)
 f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); print('ready', flush=True); time.sleep(60)'''
-client = '''import json, os, subprocess, sys, tty
+update = '''import os, signal, sys, time
+def told(*_):
+    with open(sys.argv[1], 'w') as f: f.write(str(time.monotonic() - float(sys.argv[2])))
+    os._exit(0)
+signal.signal(signal.SIGTERM, told); print('ready', flush=True); time.sleep(60)'''
+client = '''import json, os, subprocess, sys, time, tty
 tty.setraw(0)
 p = subprocess.Popen([sys.executable, '-c', SERVER, os.environ['HOME'] + '/left'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, start_new_session=True)
 p.stdout.readline()
@@ -188,11 +193,12 @@ print('.' * 500, flush=True)
 seen = b''
 while not seen.endswith(bytes([13])):
     k = os.read(0, 1); seen += k; os.write(1, k)
-# An update that needs a moment: cut, it could leave its work half done.
-subprocess.Popen([sys.executable, '-c', 'import os,time; time.sleep(1.5); open(os.environ["HOME"] + "/updated", "w")'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, start_new_session=True)
+# An update that needs a moment: cut, it could leave its work half done. It notes how long it had before it was told to stop.
+p = subprocess.Popen([sys.executable, '-c', UPDATE, os.environ['HOME'] + '/told', str(time.monotonic())], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, start_new_session=True)
+p.stdout.readline()
 print('Weekly limit \\u2502 \\u2588\\u2591 33% \\u2502 Resets: December 30, 01:21', flush=True); os.read(0, 1)'''
 path = home + '/grok'
-with open(path, 'w', encoding='utf-8') as f: f.write('#!' + sys.executable + '\\n' + client.replace('SERVER', repr(server)))
+with open(path, 'w', encoding='utf-8') as f: f.write('#!' + sys.executable + '\\n' + client.replace('SERVER', repr(server)).replace('UPDATE', repr(update)))
 os.chmod(path, 0o700)
 def alive(name):
     try: fcntl.flock(open(home + '/' + name, 'a'), fcntl.LOCK_EX | fcntl.LOCK_NB); return False
@@ -200,7 +206,7 @@ def alive(name):
 near = subprocess.Popen([sys.executable, '-c', server, home + '/near'], stdout=subprocess.PIPE, start_new_session=True); near.stdout.readline()
 try:
     m['close']({near.pid: 'the start time of another program'})
-    print([l['used'] for l in m['grok'](path)], json.load(open(home + '/seen')), alive('left'), alive('near'), os.path.exists(home + '/updated'))
+    print([l['used'] for l in m['grok'](path)], json.load(open(home + '/seen')), alive('left'), alive('near'), float(open(home + '/told').read()) > 3)
 finally: near.kill()`;
   const home = mkdtempSync(join(tmpdir(), 'pelote-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
