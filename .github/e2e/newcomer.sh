@@ -4,13 +4,15 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 export MCP="$here/../../mcp"
-HOME=$(cd "$(mktemp -d)" && pwd -P)
+made=$(mktemp -d)
+HOME=$(cd "$made" && pwd -P)
 export HOME TERM=xterm-256color
 unset CLAUDE_CONFIG_DIR CODEX_HOME VIBE_HOME OPENCODE_CONFIG_DIR PELOTE_HOME ANTHROPIC_API_KEY OPENAI_API_KEY MISTRAL_API_KEY XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 mkdir -p "$HOME/website" "$HOME/.claude" "$HOME/.codex" "$HOME/.vibe" "$HOME/.config/opencode" "$HOME/before"
 git -C "$HOME/website" init -q
 model=
-trap '[ -z "$model" ] || kill "$model" 2>/dev/null || true; pkill -f "^$HOME/.codex/packages/" || true' EXIT
+# The made-up home weighs about 700 MB. Only the folder made above is removed. Vibe leaves read-only files in it.
+trap '[ -z "$model" ] || kill "$model" 2>/dev/null || true; pkill -f "^$HOME/.codex/packages/" || true; cd /; chmod -R u+w "${made:?}" || true; rm -rf -- "${made:?}" || true' EXIT
 
 say() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
 drive() { (cd "$HOME/website" && python3 "$here/drive.py" "$@"); }
