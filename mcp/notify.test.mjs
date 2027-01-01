@@ -28,7 +28,8 @@ test('with no page open, a new wait that lasts sends one notification, without i
   const app = await opened(t, w);
   await rest(2500);
   w.fire('claude', 'PermissionRequest', ask('Private blue or green?'));
-  w.fire('codex', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });  // Its own reviewer may handle it.
+  w.fire('codex', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } });  // It never says when this was given, so it waits longer.
+  w.fire('claude', 'PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'sleep 3600' }, session_id: 's2' });  // No notification of Claude Code: given, and running.
   for (let i = 0; i < 200 && !app.notes.length; i++) await rest(100);
   await rest(4500);
   assert.deepEqual(app.notes, [{ title: 'Pelote · Atlas', body: 'A question is waiting in Claude Code.' }]);
@@ -87,18 +88,24 @@ test('when Vibe asks for something else in the same session, that is a new wait'
   assert.deepEqual([first.length, second.length], [1, 1]);
   let { seen } = newCalls([], undefined, 0);
   ({ seen } = newCalls(first, seen, 1000));
-  const rung = newCalls(first, seen, 7000);
+  const rung = newCalls(first, seen, 32_000);
   assert.equal(rung.calls, 1);
-  assert.equal(newCalls(second, newCalls(second, rung.seen, 8000).seen, 14_000).calls, 1);
+  assert.equal(newCalls(second, newCalls(second, rung.seen, 33_000).seen, 64_000).calls, 1);
 });
 
 test('what came together makes one notification, and what is not sure is said', async () => {
   const { wording } = await import('./notify.mjs');
-  const row = (title, client, kind) => ({ title, client, kind, text: 'Private' });
+  const row = (title, client, kind) => ({ title, client, kind, text: 'Private', ...client === 'claude' && kind === 'approval' && { confirmed: true } });
   assert.deepEqual(wording([row('site', 'claude', 'question'), row('shop', 'codex', 'question'), row('shop', 'codex', 'turn')]),
-    { title: 'Pelote · site and shop', body: '3 requests are waiting in Claude Code and Codex.' });
+    { title: 'Pelote · site and shop', body: '3 requests came from Claude Code and Codex. Some may need nothing from you.' });
+  assert.equal(wording([row('site', 'claude', 'question'), row('shop', 'claude', 'approval')]).body, '2 requests are waiting in Claude Code.');
+  assert.match(wording([row('site', 'claude', 'question'), row('shop', 'vibe', 'approval')]).body, /^2 requests came from Claude Code and Mistral Vibe\. Some may/);
   assert.equal(wording(['a', 'b', 'c', 'd', 'e'].map(name => row(name, 'claude', 'plan'))).title, 'Pelote · a, b and 3 more');
-  assert.match(wording([row('site', 'claude', 'approval')]).body, /approval in Claude Code, unless it is already running\.$/);
+  // Claude Code confirmed it. Vibe and Codex never say that it was given: what is said stays true either way.
+  assert.match(wording([row('site', 'claude', 'approval')]).body, /approval in Claude Code\.$/);
+  for (const [client, name] of [['vibe', 'Mistral Vibe'], ['codex', 'Codex']]) assert.equal(wording([row('site', client, 'approval')]).body, `${name} asked for an approval 30 seconds ago.`);
+  // A question read in a message is a guess.
+  assert.equal(wording([row('site', 'codex', 'turn')]).body, 'Codex may have a question for you.');
   assert.match(wording([row('site', 'opencode', 'approval')]).body, /approval in OpenCode\.$/);
   assert.equal(wording([row('site', 'report', 'report')]).body, 'A script reported that it is waiting.');
   assert.equal(wording([row('site', 'report', 'report'), row('shop', 'report', 'report')]).body, '2 requests were reported by scripts.');

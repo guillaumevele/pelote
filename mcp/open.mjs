@@ -236,7 +236,7 @@ function openBrowser(address, failed) {
 const rest = ms => new Promise(done => setTimeout(done, ms));
 
 // Looks at the waits from this process, whatever the page does. "send" gets a title and a body.
-// The same rule as the bell of "waiting --watch": new, still open after five seconds, and surely for a person.
+// The same rule as the bell of "waiting --watch": see newCalls.
 export function watchWaits({ send, read = readHooks, every = 1000 }) {
   let seen;
   const look = () => {
@@ -277,7 +277,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   let complained = false;
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
   if (notify) unwatch = watchWaits({ send: note => notify(note, shown) });
-  say(told === 'on' ? 'A notification comes when a new wait lasts five seconds, even with the page closed. To turn that off, add --no-notify.'
+  say(told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'off' ? 'Notifications are off.' : 'No notification will come: this computer has no notify-send command.');
   if (browser) openBrowser(app.launch(), () => say('No browser could be started from here. Open the address above yourself.'));
   return app;

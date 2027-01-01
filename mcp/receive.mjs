@@ -214,10 +214,15 @@ function put(file, wait) {
 function known() {
   if (name !== 'Notification') return false;
   // It does not say which agent asks, so any wait of the session may be the same prompt.
-  return readdirSync(waits).some(row => {
-    if (!row.startsWith(session) || !row.endsWith('.json')) return false;
-    try { const wait = JSON.parse(readFileSync(join(waits, row))); return wait.kind !== turn && !wait.unsure && (!wait.pid || alive(wait) && !another(wait)); } catch { return false; }
+  const same = readdirSync(waits).flatMap(row => {
+    if (!row.startsWith(session) || !row.endsWith('.json')) return [];
+    try { const wait = JSON.parse(readFileSync(join(waits, row))); return wait.kind !== turn && !wait.unsure && (!wait.pid || alive(wait) && !another(wait)) ? [{ file: join(waits, row), wait }] : []; } catch { return []; }
   });
+  // Claude Code sends it only while its prompt is on the screen. It says nothing when the person approves, so this is the one
+  // proof that an approval is still open. The one asked last: an older one may be a command that runs since.
+  const last = same.filter(({ wait }) => !newer(wait)).sort((a, b) => b.wait.at.localeCompare(a.wait.at))[0];
+  if (last?.wait.kind === 'approval' && !last.wait.confirmed && existsSync(last.file) && record()) put(last.file, { ...last.wait, confirmed: true });
+  return same.length > 0;
 }
 
 // Does this process still look like the client that asked?
@@ -253,7 +258,7 @@ if (mode === 'open' && !known()) {
   const root = projectRoot(event.cwd);
   const kind = name === 'Elicitation' ? 'form' : name === 'question.asked' || event.notification_type === 'question_asked' ? 'question' : questions[event.tool_name] ?? 'approval';
   const wait = { client, folder, kind, project: basename(root).trim() || 'Computer', place: short(root),
-    at: new Date(at).toISOString(), ...asker, ...asksPelote(event) };
+    at: new Date(at).toISOString(), ...asker, ...asksPelote(event), ...name === 'Notification' && { confirmed: true } };
   const noted = file => { try { return JSON.parse(readFileSync(file)); } catch { return {}; } };  // {}: the first one.
   let file = join(waits, mine + call(event) + '.json');
   if (another(noted(file))) file = join(waits, mine + twin() + '.json');

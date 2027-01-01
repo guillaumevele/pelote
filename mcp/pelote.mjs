@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
-import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
+import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // npx puts its .bin on PATH for one command only. A new terminal needs
 // the actual script, even if its own folder has a file called pelote.mjs.
@@ -46,7 +46,7 @@ const usage = `Usage: ${me} <command>
 
   open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
                                        On this computer only. It reads and changes nothing.
-    --no-notify                        Without the notification for a new wait that lasts five seconds.
+    --no-notify                        Without the notification for a new wait that lasts.
   notify                               Show a made-up notification now, to check that yours can be seen.
   connect [--yes] [--show-questions]   Listen to ${every('and')}.
                                        Shows the change and asks first.
@@ -54,8 +54,8 @@ const usage = `Usage: ${me} <command>
                                        Only this one.
   waiting                              What needs you now.
     --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait
-                                       that lasts five seconds, except an approval of Codex:
-                                       its own reviewer may handle it.
+                                       that lasts five seconds, or thirty for an approval of
+                                       Codex or Mistral Vibe: they do not say when you answered.
     --short                            One line for a status bar. Empty only when nothing waits
                                        and every connected tool was heard.
     --json                             For a script. Doubts go to standard error.
@@ -82,8 +82,8 @@ function ago(at) {
 function view(kinds, bell) {
   try {
     const rows = readWaits();
-    const note = bell && connections().some(({ id }) => id === 'codex')
-      ? 'No bell for an approval of Codex: its own reviewer may handle it.' : undefined;
+    const note = bell && connections().some(({ id, asked, file }) => id === 'codex' && reviews(settingsFolder(id, asked ?? file)))
+      ? 'No bell for an approval of Codex: its settings give them to its own reviewer.' : undefined;
     return { rows, text: screen(rows, kinds, note) };
   } catch (error) {
     return { text: `Pelote cannot read its notes in ${peloteHome()} (${error.code ?? error.message}), so it does not know what is waiting.` };

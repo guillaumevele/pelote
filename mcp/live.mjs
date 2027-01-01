@@ -288,6 +288,14 @@ function exists(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
 
+// Codex can give every approval to its own reviewer. Only the choice written in its main settings: one made for a session, a profile or a project is not seen here.
+export function reviews(folder) {
+  try {
+    const [top] = readFileSync(join(folder, 'config.toml'), 'utf8').split(/^[ \t]*\[/m);
+    return /^[ \t]*["']?approvals_reviewer["']?[ \t]*=[ \t]*["'](?:auto_review|guardian_subagent)["']/m.test(top);
+  } catch { return false; }
+}
+
 export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   const from = new Map(connections(home).map(row => [row.id + row.folder, row]));
   const noted = list(join(home, 'waits')).filter(name => name.endsWith('.json')).flatMap(name => {
@@ -296,6 +304,8 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
       const settings = from.get(row.client + row.folder);
       if (!settings) return [];  // Disconnected.
       if (settings.texts !== true) delete row.text;
+      delete row.reviewed;
+      if (row.client === 'codex' && row.kind === 'approval' && typeof settings.file === 'string' && reviews(settingsFolder('codex', settings.asked ?? settings.file))) row.reviewed = true;
       return clientNames[row.client] && row.project && Number.isFinite(Date.parse(row.at)) ? [{ ...row, key: name + row.at }] : [];
     } catch { return []; }  // Answered between the two reads, or said by unread.
   });
@@ -412,17 +422,24 @@ export function fit(text, rows, columns, kinds = new Map()) {
   return [...top, more(top.length)].join('\n');
 }
 
-// Which waits deserve a sound or a notification: new, still open after five seconds, and surely for a person.
-// An approval of Codex may be handled by its own reviewer, so it stays silent.
+// How long a new wait must last before it deserves a sound or a notification. Infinity: not as long as nothing more is known.
+// Only OpenCode says that an action was approved. Claude Code says that its prompt is still on the screen, after a few seconds.
+// Vibe and Codex say neither: half a minute, and words that stay true when the command runs since.
+const patience = ({ client, kind, confirmed }) => kind !== 'approval' || client === 'opencode' || confirmed ? 5000 : client === 'claude' ? Infinity : 30_000;
+
+// An approval that was surely still open when it was last heard of.
+export const isOpen = row => patience(row) === 5000;
+
+// Which waits deserve a sound or a notification, once each. Not those that the reviewer of Codex answers.
 export function newCalls(rows, before, now = Date.now()) {
   const seen = new Map(), fresh = [];
   for (const row of rows) {
-    const { key, quiet, kind, client } = row;
+    const { key, quiet, kind, reviewed } = row;
     if (isDone(row)) continue;
-    if (quiet || kind === 'list' || kind === 'approval' && client === 'codex') continue;
+    if (quiet || kind === 'list' || reviewed) continue;
     // The time of the first look, or null once it rang or was there from the start.
     let since = before ? before.has(key) ? before.get(key) : now : null;
-    if (since !== null && now - since >= 5000) { fresh.push(row); since = null; }
+    if (since !== null && now - since >= patience(row)) { fresh.push(row); since = null; }
     seen.set(key, since);
   }
   return { calls: fresh.length, fresh, seen };

@@ -375,10 +375,10 @@ test('beyond the latest files, the page says that projects may be missing', asyn
   assert.match(view.go('projets'), /2 fichiers de session plus anciens ne sont pas ouverts/);
 });
 
-test('the settings say whether a notification will come, and why a wait of Codex may stay silent', async t => {
+test('the settings say whether a notification will come, and when one comes later', async t => {
   const settled = notify => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), folders: {}, command: 'x', run: 'x', notify });
   const text = async notify => (await screen(settled(notify))).go('reglages');
-  assert.match(await text('on'), /Notifications Une notification arrive[^]*Codex n’en envoie pas[^]*Éditeur de script/);
+  assert.match(await text('on'), /Notifications Une notification arrive[^]*trente pour une demande d’accord de Codex ou de Mistral Vibe[^]*Éditeur de script/);
   assert.match(await text('off'), /lancée avec --no-notify/);
   assert.match(await text('none'), /Aucune notification ne peut s’afficher ici/);
 });

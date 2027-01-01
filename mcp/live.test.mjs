@@ -846,7 +846,7 @@ test('the bell rings once, for a new wait that lasts and needs a person', () => 
   const row = (key, extra) => ({ key, client: 'claude', kind: 'question', quiet: false, ...extra });
   const every = seconds => list => { let seen; return list.map((rows, i) => { const next = newCalls(rows, seen, i * seconds * 1000); seen = next.seen; return next.calls; }); };
   const looks = every(5);
-  const [a, b] = [row('a'), row('b', { kind: 'approval' })];
+  const [a, b] = [row('a'), row('b', { client: 'opencode', kind: 'approval' })];
   assert.deepEqual(looks([[a], [a], [a]]), [0, 0, 0]);                 // there before the start
   assert.deepEqual(looks([[], [a], [a], [a]]), [0, 0, 1, 0]);
   assert.deepEqual(looks([[], [b], []]), [0, 0, 0]);                   // refused at once
@@ -855,9 +855,68 @@ test('the bell rings once, for a new wait that lasts and needs a person', () => 
   // Five seconds, however often it is looked at. An answer before that keeps it silent.
   assert.deepEqual(every(1)([[], ...Array(7).fill([a])]), [0, 0, 0, 0, 0, 0, 1, 0]);
   assert.deepEqual(every(1)([[], [a], [a], [a], [a], [], []]), [0, 0, 0, 0, 0, 0, 0]);
-  const codex = row('c', { client: 'codex', kind: 'approval' });
-  assert.deepEqual(looks([[], [codex], [codex]]), [0, 0, 0]);
   assert.deepEqual(looks([[], [row('d', { quiet: true })], [row('d', { quiet: true })]]), [0, 0, 0]);
+});
+
+test('an approval that may already be given never rings as if it were open', () => {
+  const row = (client, extra) => ({ key: client, client, kind: 'approval', quiet: false, ...extra });
+  const rings = (rows, before) => { let seen = before; return rows.map((list, i) => { const next = newCalls(list, seen, i * 1000); seen = next.seen; return next.calls; }); };
+  const at = list => rings([[], ...list]).flatMap((n, i) => n ? [i - 1] : []);
+  const claude = row('claude'), sure = row('claude', { confirmed: true }), many = (one, n = 90) => Array(n).fill([one]);
+  // Claude Code says nothing when the person approves: a command may run for an hour after that.
+  assert.deepEqual(at(many(claude)), []);
+  // It says when its prompt is still on the screen. That may come late, and it counts once.
+  assert.deepEqual(at([...many(claude, 40), ...many(sure)]), [40]);
+  assert.deepEqual(at(many(sure)), [5]);
+  // Vibe and Codex never say: once, after half a minute.
+  for (const client of ['vibe', 'codex']) {
+    assert.deepEqual(at(many(row(client))), [30], client);
+    assert.deepEqual(at(many(row(client), 29)), [], client);
+  }
+  assert.deepEqual(at(many(row('codex', { reviewed: true }))), []);
+  assert.deepEqual(at(many(row('opencode'))), [5]);
+  // There before the start: it stays silent, also when it is confirmed later.
+  assert.deepEqual(rings([[claude], [claude], ...many(sure, 20)], undefined).filter(Boolean), []);
+});
+
+test('the notification of Claude Code confirms the approval on the screen, and no other wait', t => {
+  const w = world(t);
+  w.run('connect', '--yes');
+  const call = (id, more) => ({ tool_name: 'Bash', tool_input: { command: 'sleep ' + id }, ...more }), notice = { notification_type: 'permission_prompt' };
+  const state = () => readWaits(w.state).filter(row => !isDone(row)).map(row => row.kind + (row.confirmed ? '!' : '')).join(' ');
+  const keys = () => readWaits(w.state).map(row => row.key).join();
+  w.fire('claude', 'PermissionRequest', call(1));
+  assert.equal(state(), 'approval');
+  const before = keys();
+  w.fire('claude', 'Notification', notice);
+  assert.equal(state(), 'approval!');
+  assert.equal(keys(), before, 'the same wait, which began at the same time');
+  // The first one was given and still runs: only the one asked last is on the screen.
+  w.fire('claude', 'PostToolUse', call(1));
+  w.fire('claude', 'PermissionRequest', call(2));
+  w.fire('claude', 'PermissionRequest', call(3));
+  w.fire('claude', 'Notification', notice);
+  assert.equal(state(), 'approval approval!');
+  // A question was asked last: the older approval learns nothing from this.
+  w.fire('claude', 'UserPromptSubmit');
+  w.fire('claude', 'PermissionRequest', call(4));
+  w.fire('claude', 'PermissionRequest', question);
+  w.fire('claude', 'Notification', notice);
+  assert.equal(state(), 'approval question');
+  // A network request is known by its notification alone.
+  w.fire('claude', 'UserPromptSubmit');
+  w.fire('claude', 'Notification', notice);
+  assert.equal(state(), 'approval!');
+});
+
+test('the settings of Codex say when its own reviewer answers', t => {
+  const w = world(t), config = join(w.env.CODEX_HOME, 'config.toml');
+  w.run('connect', '--yes');
+  w.fire('codex', 'PermissionRequest', command);
+  const reviewed = text => { writeFileSync(config, text); return Boolean(readWaits(w.state)[0].reviewed); };
+  assert.equal(Boolean(readWaits(w.state)[0].reviewed), false);
+  for (const text of ['approvals_reviewer = "auto_review"', 'model = "x"\n  approvals_reviewer=\'auto_review\' # mine\n[tui]\n', '"approvals_reviewer" = "guardian_subagent"\r\n']) assert.equal(reviewed(text), true, text);
+  for (const text of ['approvals_reviewer = "user"', '# approvals_reviewer = "auto_review"', '[profiles.x]\napprovals_reviewer = "auto_review"', '']) assert.equal(reviewed(text), false, text);
 });
 
 test('each settings folder answers for its own waits and its own choice about texts', t => {
