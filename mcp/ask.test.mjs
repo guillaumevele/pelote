@@ -1,0 +1,396 @@
+// "pelote ask": a question with 2 to 4 choices, one answer by a click on the page, given once.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { connect as wire } from 'node:net';
+import { join } from 'node:path';
+import { jpeg, png, webp } from './ask.fixture.mjs';
+import { decodeSnapshot } from './contract.mjs';
+import { world } from './world.fixture.mjs';
+
+const cli = join(import.meta.dirname, 'pelote.mjs');
+const mark = data => createHash('sha256').update(data).digest('hex');
+const asks = w => join(w.state, 'asks');
+const nameOf = id => mark(id).slice(0, 24);
+const folder = (w, id) => join(asks(w), nameOf(id));
+const put = (w, name, data = png()) => { writeFileSync(join(w.project, name), data); return join(w.project, name); };
+const run = (w, args, more = {}) => spawnSync(process.execPath, [cli, 'ask', ...args], { env: w.env, cwd: w.project, encoding: 'utf8', ...more });
+function ask(w, ...args) {
+  const { status, stdout, stderr } = run(w, args);
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /^[0-9a-f]{24}\n$/);
+  return stdout.trim();
+}
+const two = w => ask(w, 'Which cover?', '--image', put(w, 'calm.png'), '--image', put(w, 'bold.png', png(4, 3, [200, 60, 20])));
+const wait = (w, id, seconds = 1) => { const { status, stdout, stderr } = run(w, ['--wait', id, '--timeout', String(seconds)]); return { status, stderr, out: stdout && JSON.parse(stdout) }; };
+const waitLater = (w, id, seconds) => new Promise(done => {
+  const child = spawn(process.execPath, [cli, 'ask', '--wait', id, '--timeout', String(seconds)], { env: w.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  child.stdout.on('data', data => { out += data; });
+  child.once('exit', status => done({ status, out: out && JSON.parse(out) }));
+});
+
+// The real page server, as the person starts it.
+async function open(t, w) {
+  const child = spawn(process.execPath, [cli, 'open', '--no-browser', '--no-notify', '--port', '0'], { env: w.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  t.after(() => child.kill('SIGKILL'));
+  let out = '';
+  const url = new URL(await new Promise((done, failed) => {
+    child.stdout.on('data', data => { out += data; const [found] = out.match(/http:\/\/\S+/) ?? []; if (found) done(found); });
+    child.once('exit', () => failed(new Error(out)));
+  }));
+  const own = `http://127.0.0.1:${url.port}`;
+  const send = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((done, failed) => {
+    const query = request({ host: '127.0.0.1', port: url.port, path, method, headers }, response => {
+      const parts = [];
+      response.on('data', data => parts.push(data)).on('end', () => done({ code: response.statusCode, headers: response.headers, body: Buffer.concat(parts) })).on('error', failed);
+    });
+    query.on('error', failed).end(body);
+  });
+  const page = (name, options) => send(url.pathname + name, options);
+  return {
+    url, own, send, page, stop: () => child.kill('SIGKILL'),
+    state: async () => JSON.parse((await page('state.json')).body),
+    answer: (body, headers = {}, name = 'answer') => page(name, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { origin: own, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...headers } })
+  };
+}
+const shown = async (app, i = 0) => (await app.state()).asks[i];
+const click = async (app, one, option = 'B', comment = '') => (await app.answer({ ask: one.id, token: one.token, option, comment })).code;
+
+test('an answer goes from the page to the agent, once', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app);
+  assert.deepEqual([one.question, one.project, one.options], ['Which cover?', 'Atlas', [{ image: 'calm.png' }, { image: 'bold.png' }]]);
+  const before = wait(w, id);
+  assert.deepEqual([before.status, before.out], [3, { status: 'waiting' }]);
+  assert.match(before.stderr, /No answer yet\. This is not a yes\./);
+  assert.match(before.stderr, new RegExp(`ask --wait ${id}`));
+  assert.equal(await click(app, one, 'B', 'Warmer, please'), 200);
+  assert.deepEqual((await app.state()).asks, []);
+  const { status, out, stderr } = wait(w, id), { at, ...rest } = out;
+  assert.deepEqual([status, rest, stderr], [0, { status: 'answered', question: 'Which cover?', option: 'B', image: 'bold.png', sha256: mark(png(4, 3, [200, 60, 20])), comment: 'Warmer, please' }, '']);
+  assert.ok(Math.abs(Date.now() - Date.parse(at)) < 60_000);
+  const again = wait(w, id);
+  assert.deepEqual([again.status, again.out], [4, { status: 'already_read' }]);
+  assert.match(again.stderr, /already read/);
+  // Nothing of it stays: only an empty folder that says "read".
+  assert.deepEqual(readdirSync(asks(w), { recursive: true }), [nameOf(id) + '.read']);
+});
+
+test('texts keep their lines, and come back whole', async t => {
+  const w = world(t), long = 'One line.\nAnother, with "quotes" <b>and</b> signs.', id = ask(w, 'Which words?', '--text', long, '--text', 'Short', '--image', put(w, 'x.png')), app = await open(t, w), one = await shown(app);
+  assert.deepEqual(one.options, [{ text: long }, { text: 'Short' }, { image: 'x.png' }]);
+  assert.equal(await click(app, one, 'A'), 200);
+  const { out } = wait(w, id);
+  assert.deepEqual([out.option, out.text, out.comment, 'image' in out], ['A', long, '', false]);
+});
+
+test('from 2 to 4 choices, a real question, and nothing else on the line', t => {
+  const w = world(t), a = put(w, 'a.png'), image = ['--image', a], many = n => Array.from({ length: n }, () => image).flat();
+  for (const args of [[], ['Which?'], ['Which?', ...many(1)], ['Which?', ...many(5)], [...many(2)], ['   ', ...many(2)], ['Which?', ...many(2), '--text'], ['Which?', ...many(2), '--html', 'x'], ['Which?', ...image, '--text', ' \n '],
+    ['--wait'], ['--wait', 'x'], ['--wait', 'a'.repeat(24), '--timeout'], ['--wait', 'a'.repeat(24), '--timeout', '0'], ['--wait', 'a'.repeat(24), '--timeout', '99999'], ['--wait', 'a'.repeat(24), '--answer', 'A'], ['--answer', 'a'.repeat(24), 'A']]) {
+    const { status, stdout } = run(w, args);
+    assert.deepEqual([status, stdout], [2, ''], args.join(' '));
+  }
+  assert.equal(existsSync(w.state), false);
+  for (const [args, why] of [[['x'.repeat(301), ...many(2)], /longer than 300/], [['Which?', ...image, '--text', 'x'.repeat(2001)], /longer than 2,000/], [['Which?', ...image, '--text', 'x\n'.repeat(41) + 'x'], /40 lines/]]) {
+    const { status, stdout, stderr } = run(w, args);
+    assert.deepEqual([status, stdout], [1, '']);
+    assert.match(stderr, why);
+  }
+});
+
+test('only a PNG, a JPEG or a WebP, known by its content, and never through a link', t => {
+  const w = world(t), good = put(w, 'good.png'), refused = (name, why) => {
+    const { status, stdout, stderr } = run(w, ['Which?', '--image', good, '--image', name], { timeout: 20_000 });
+    assert.deepEqual([status, stdout], [1, ''], name);
+    assert.match(stderr, why, name);
+    assert.deepEqual(existsSync(asks(w)) ? readdirSync(asks(w)) : [], [], name);
+  };
+  const notImage = /not a PNG, JPEG or WebP/;
+  put(w, 'page.png', '<!doctype html><script>alert(1)</script>');
+  put(w, 'draw.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+  put(w, 'draw.png', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  put(w, 'key.png', '-----BEGIN PRIVATE KEY-----');
+  put(w, 'empty.png', '');
+  put(w, 'cut.png', png().subarray(0, 20));
+  put(w, 'cut.jpg', jpeg().subarray(0, 9));
+  for (const name of ['page.png', 'draw.svg', 'draw.png', 'key.png', 'empty.png', 'cut.png', 'cut.jpg']) refused(name, notImage);
+  put(w, 'bomb.png', png(60_000, 60_000));
+  put(w, 'bomb.jpg', jpeg(60_000, 60_000));
+  put(w, 'bomb.webp', webp(16_000, 16_000));
+  for (const name of ['bomb.png', 'bomb.jpg', 'bomb.webp']) refused(name, /50 million/);
+  put(w, 'big.png', Buffer.concat([png(), Buffer.alloc(10_000_001)]));
+  refused('big.png', /larger than 10 MB/);
+  symlinkSync(good, join(w.project, 'link.png'));
+  refused('link.png', /a link/);
+  spawnSync('mkfifo', [join(w.project, 'pipe.png')]);
+  refused('pipe.png', /not a file/);
+  refused('src', /not a file/);
+  refused('/dev/zero', /not a file/);
+  refused('missing.png', /cannot be read \(ENOENT\)/);
+  put(w, 'photo', jpeg());
+  put(w, 'light', webp());
+  // The name does not matter, and a folder above may be a link.
+  symlinkSync(w.project, join(w.root, 'there'));
+  ask(w, 'Which?', '--image', join(w.root, 'there', 'photo'), '--image', 'light');
+});
+
+test('the image that is shown is the one of the moment of the question', async t => {
+  const w = world(t), first = png(4, 3, [1, 2, 3]), file = put(w, 'a.png', first), id = ask(w, 'Which?', '--image', file, '--text', 'None'), app = await open(t, w), one = await shown(app);
+  writeFileSync(file, png(4, 3, [9, 9, 9]));
+  const image = await app.page(`image-${one.id}-1`);
+  assert.deepEqual([image.code, image.headers['content-type'], image.headers['x-content-type-options'], mark(image.body)], [200, 'image/png', 'nosniff', mark(first)]);
+  // Changed in the folder of Pelote itself: no longer what was asked, so it is not shown.
+  writeFileSync(join(folder(w, id), '1'), png(4, 3, [9, 9, 9]));
+  assert.equal((await app.page(`image-${one.id}-1`)).code, 404);
+});
+
+test('only the images of an open question are served, and only to the page', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), { id: name } = await shown(app), good = `image-${name}-1`;
+  assert.equal(name, nameOf(id));
+  assert.equal((await app.page(good)).code, 200);
+  for (const path of [`image-${name}-0`, `image-${name}-3`, `image-${name}-11`, `image-${name}-1.png`, `image-${'0'.repeat(24)}-1`, `image-${name}`, `image-${id}-1`, 'image-..-1', `image-${name.toUpperCase()}-1`, 'ask.json', 'asks']) assert.equal((await app.page(path)).code, 404, path);
+  for (const path of [`image/${name}/1`, `../asks/${name}/1`, `image-${name}-1/..`]) assert.equal((await app.page(path)).code, 403, path);
+  for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'none' }, { host: 'evil.example' }, { origin: 'https://evil.example' }]) assert.equal((await app.page(good, { headers })).code, 403, JSON.stringify(headers));
+  assert.equal((await app.send(`/x/${good}`)).code, 403);
+  const text = ask(w, 'Words?', '--text', 'a', '--text', 'b');
+  assert.equal((await app.page(`image-${nameOf(text)}-1`)).code, 404);
+});
+
+test('another site, another start or an older question never creates an answer', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app), good = { ask: one.id, token: one.token, option: 'A', comment: '' };
+  const none = async (code, body, headers, name) => {
+    assert.equal((await app.answer(body, headers, name)).code, code, JSON.stringify([body, headers, name]));
+    assert.equal(existsSync(join(folder(w, id), 'answer.json')), false);
+  };
+  for (const origin of ['https://evil.example', 'null', 'http://127.0.0.1:1', `http://localhost:${app.url.port}`]) await none(403, good, { origin });
+  for (const site of ['cross-site', 'same-site', 'none']) await none(403, good, { 'sec-fetch-site': site });
+  await none(403, good, { host: `evil.example:${app.url.port}` });
+  // Without any origin, it is no page of a browser.
+  const bare = await app.page('answer', { method: 'POST', body: JSON.stringify(good), headers: { 'content-type': 'application/json' } });
+  assert.equal(bare.code, 403);
+  assert.equal((await app.send('/x/answer', { method: 'POST', body: JSON.stringify(good), headers: { origin: app.own, 'content-type': 'application/json' } })).code, 403);
+  for (const type of ['text/plain', 'application/x-www-form-urlencoded', '']) await none(415, good, { 'content-type': type });
+  for (const method of ['PUT', 'DELETE', 'PATCH', 'OPTIONS']) assert.equal((await app.page('answer', { method, headers: { origin: app.own } })).code, 405, method);
+  assert.equal((await app.page('answer')).code, 404);
+  for (const name of ['state.json', '', `image-${one.id}-1`]) await none(405, good, {}, name);
+  for (const body of ['', '{', '[]', 'null', '1', { ...good, option: 'C' }, { ...good, option: 'a' }, { ...good, option: 1 }, { ...good, option: '' }, { ...good, comment: 1 }, { ...good, more: 1 }, { ask: one.id, token: one.token, option: 'A' }, { ...good, ask: '../x' }, { ...good, ask: [one.id] }, { ...good, comment: 'x'.repeat(1001) }]) await none(400, body);
+  await none(413, { ...good, comment: 'x'.repeat(20_000) });
+  for (const token of ['', 'x', one.token.slice(1), one.token.toLowerCase() + 'x', null]) await none(token === null ? 400 : 409, { ...good, token });
+  const other = ask(w, 'Another?', '--text', 'a', '--text', 'b'), second = (await app.state()).asks.find(row => row.id === nameOf(other));
+  await none(409, { ...good, token: second.token });
+  // The page of before a restart: its key and its token are both over.
+  const next = await open(t, w);
+  assert.equal((await next.answer(good)).code, 409);
+  assert.equal(await click(next, await shown(next), 'A'), 200);
+});
+
+test('a question that changed after it was shown takes no answer', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app), file = join(folder(w, id), 'ask.json');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('Which cover?', 'Erase all?'));
+  assert.equal(await click(app, one), 409);
+  assert.equal(wait(w, id).status, 3);
+  // Shown again as it is now, with another token.
+  const now = await shown(app);
+  assert.deepEqual([now.question, now.token === one.token], ['Erase all?', false]);
+});
+
+test('a double click, two tabs or two windows of Pelote give one answer: the first', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), other = await open(t, w), one = await shown(app), two2 = await shown(other);
+  assert.equal(one.token, (await shown(app)).token);  // Reading again does not cancel the first tab.
+  assert.notEqual(one.token, two2.token);
+  const codes = await Promise.all([click(app, one, 'A'), click(app, one, 'B'), click(other, two2, 'B'), click(other, two2, 'A')]);
+  assert.deepEqual([...codes].sort(), [200, 409, 409, 409]);
+  const { out } = wait(w, id);
+  assert.equal(out.option, ['A', 'B', 'B', 'A'][codes.indexOf(200)]);
+  assert.equal(await click(app, one, 'A'), 410);  // Read since.
+  assert.equal(wait(w, id).status, 4);
+});
+
+test('two agents that wait at the same time: one gets the answer, the other one learns that it was read', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), both = Array.from({ length: 4 }, () => waitLater(w, id, 20));
+  await new Promise(done => setTimeout(done, 800));
+  assert.equal(await click(app, await shown(app)), 200);
+  const ends = (await Promise.all(both)).map(({ status, out }) => [status, out.status]).sort();
+  assert.deepEqual(ends, [[0, 'answered'], [4, 'already_read'], [4, 'already_read'], [4, 'already_read']]);
+});
+
+test('an answer is never lost to a reader that closed, and never given twice', { skip: !existsSync('/dev/full') && 'needs /dev/full' }, async t => {
+  const w = world(t), id = two(w), app = await open(t, w);
+  await click(app, await shown(app));
+  const full = openSync('/dev/full', 'w');
+  const lost = spawnSync(process.execPath, [cli, 'ask', '--wait', id], { env: w.env, encoding: 'utf8', stdio: ['ignore', full, 'pipe'] });
+  closeSync(full);
+  assert.equal(lost.status, 1);
+  assert.match(lost.stderr, /still there/);
+  assert.equal(wait(w, id).out.option, 'B');
+});
+
+test('the same when the reader of a pipe is gone', async t => {
+  const w = world(t), id = two(w), app = await open(t, w);
+  await click(app, await shown(app));
+  const child = spawn(process.execPath, [cli, 'ask', '--wait', id], { env: w.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.destroy();
+  assert.equal(await new Promise(done => child.once('exit', done)), 1);
+  assert.equal(wait(w, id).out.option, 'B');
+});
+
+test('stopped halfway: a question or an answer is whole or absent', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app), dir = folder(w, id);
+  // What a stop leaves: a folder in preparation, and an answer in preparation.
+  mkdirSync(join(asks(w), 'a'.repeat(24) + '.new-' + 'b'.repeat(8)));
+  writeFileSync(join(asks(w), 'a'.repeat(24) + '.new-' + 'b'.repeat(8), 'ask.json'), '{"question":"Ha');
+  writeFileSync(join(dir, 'answer-' + 'c'.repeat(8) + '.new'), '{"option":"A');
+  assert.deepEqual((await app.state()).asks.map(row => row.id), [one.id]);
+  assert.equal(wait(w, id).status, 3);
+  assert.equal(await click(app, one), 200);
+  // Taken, then stopped before it was printed: lost, said, and never an answer.
+  renameSync(dir, dir + '.read');
+  const { status, out } = wait(w, id);
+  assert.deepEqual([status, out], [4, { status: 'already_read' }]);
+});
+
+test('a full or closed disk: nothing half done, and the page is told', { skip: process.getuid?.() === 0 && 'rights do not stop root' }, async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app);
+  chmodSync(folder(w, id), 0o500);
+  try { assert.equal(await click(app, one), 500); } finally { chmodSync(folder(w, id), 0o700); }
+  assert.equal(wait(w, id).status, 3);
+  assert.equal(await click(app, one), 200);  // The same page tries again.
+  chmodSync(asks(w), 0o500);
+  try {
+    const { status, stdout, stderr } = run(w, ['Which?', '--text', 'a', '--text', 'b']);
+    assert.deepEqual([status, stdout], [1, '']);
+    assert.match(stderr, /^Nothing was asked: Pelote cannot write in .+\(EACCES\)/);
+  } finally { chmodSync(asks(w), 0o700); }
+  chmodSync(asks(w), 0);
+  try {
+    assert.deepEqual([wait(w, id).status, wait(w, id).out], [1, '']);
+    assert.match(w.run('waiting').stdout, /cannot be read/);
+    assert.equal((await app.state()).hooks.doubt, true);
+  } finally { chmodSync(asks(w), 0o700); }
+});
+
+test('a question that nobody answers goes away after a day, and its images with it', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), one = await shown(app), file = join(folder(w, id), 'ask.json');
+  const old = hours => writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: new Date(Date.now() - hours * 3_600_000).toISOString() }));
+  old(23);
+  assert.equal((await app.state()).asks.length, 1);
+  assert.match(w.run('waiting').stdout, /^Needs your answer\n {2}Atlas {2}Choose on the page of "pelote open": Which cover\? {2}23 h ago/);
+  const late = await shown(app);
+  old(24.1);
+  assert.deepEqual((await app.state()).asks, []);
+  assert.equal(await click(app, late), 410);
+  assert.equal((await app.page(`image-${one.id}-1`)).code, 404);
+  assert.match(w.run('waiting').stdout, /^Nothing reported/);
+  const { status, out } = wait(w, id);
+  assert.deepEqual([status, out], [4, { status: 'unknown' }]);
+  const next = ask(w, 'Next?', '--text', 'a', '--text', 'b');
+  assert.deepEqual(readdirSync(asks(w)), [nameOf(next)]);
+});
+
+test('an answer waits a day for its agent, from the click', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), at = hours => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const set = (name, hours) => { const file = join(folder(w, id), name); writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: at(hours) })); };
+  await click(app, await shown(app));
+  set('ask.json', 40);
+  set('answer.json', 20);
+  ask(w, 'Another?', '--text', 'a', '--text', 'b');
+  assert.equal(wait(w, id).out.option, 'B');
+  const late = two(w);
+  await click(app, (await app.state()).asks.find(row => row.id === nameOf(late)));
+  const file = join(folder(w, late), 'answer.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: at(24.1) }));
+  assert.equal(wait(w, late).status, 4);
+});
+
+test('Pelote only erases what it wrote', t => {
+  const w = world(t), mine = [join(asks(w), 'holiday'), join(asks(w), 'd'.repeat(24)), join(asks(w), 'note.txt')];
+  mkdirSync(mine[0], { recursive: true });
+  mkdirSync(mine[1]);
+  writeFileSync(join(mine[1], 'photo.jpg'), 'mine');
+  writeFileSync(mine[2], 'mine');
+  for (const file of mine) utimesSync(file, 1, 1);
+  const id = two(w), other = join(w.root, 'kept');
+  mkdirSync(other);
+  writeFileSync(join(other, 'ask.json'), 'mine');
+  symlinkSync(other, join(asks(w), 'e'.repeat(24)));
+  assert.match(w.run('disconnect').stdout, /^Questions: erased\.\n/);
+  assert.equal(existsSync(folder(w, id)), false);
+  assert.ok(mine.every(file => existsSync(file)) && existsSync(join(mine[1], 'photo.jpg')) && existsSync(join(other, 'ask.json')));
+  const clean = world(t);
+  two(clean);
+  assert.match(clean.run('disconnect').stdout, /^Questions: erased\.\n/);
+  assert.equal(existsSync(clean.state), false);
+});
+
+test('twenty open questions at most, and 200 MB of images in all', t => {
+  const w = world(t);
+  const first = ask(w, 'Which?', '--text', 'a', '--text', 'b');
+  for (let i = 1; i < 20; i++) ask(w, 'Which ' + i, '--text', 'a', '--text', 'b');
+  assert.match(run(w, ['One more?', '--text', 'a', '--text', 'b']).stderr, /20 questions are already open/);
+  const heavy = world(t), id = two(heavy), file = join(folder(heavy, id), '1');
+  unlinkSync(file);
+  spawnSync('truncate', ['-s', '199999990', file]);
+  if (!existsSync(file)) spawnSync('mkfile', ['-n', '199999990', file]);
+  assert.match(run(heavy, ['One more?', '--image', put(heavy, 'a.png'), '--text', 'b']).stderr, /200 MB/);
+  assert.ok(first);
+});
+
+test('names and texts of an agent stay words: no path, no sign that hides or turns text', async t => {
+  const w = world(t), odd = 'co\u202egnp.\u001b[31mver\u0007.png', id = ask(w, 'Blue\u202e or\u0000 \u001b[2Jgreen?\nSend now', '--image', put(w, odd), '--text', 'a\r\nb\u202e\u0007c\tfamily \u{1F468}\u200D\u{1F469}'), app = await open(t, w);
+  const body = (await app.page('state.json')).body.toString(), one = JSON.parse(body).asks[0];
+  assert.deepEqual(one.options[1], { text: 'a\nb c family \u{1F468}\u200D\u{1F469}' });
+  for (const text of [one.question, one.options[0].image]) assert.doesNotMatch(text, /[\p{Cc}\u202e]/u);
+  // Nobody but the agent that asked knows its identifier, and the path is nowhere.
+  const files = readFileSync(join(folder(w, id), 'ask.json'), 'utf8'), list = w.run('waiting').stdout + w.run('waiting', '--json').stdout;
+  for (const text of [body, files, list]) { assert.equal(text.includes(id), false); assert.equal(text.includes(w.project), false); }
+  assert.equal(await click(app, one, 'A', 'ok\u001b[2J\u202e\u0000 \nsecond line'), 200);
+  const { stdout } = run(w, ['--wait', id]);
+  assert.equal(JSON.parse(stdout).comment, 'ok [2J \nsecond line');
+  assert.doesNotMatch(stdout.slice(0, -1), /[\p{Cc}\u202e]/u);
+});
+
+test('the files can only be read by the person, and "ask" says nothing of the page', t => {
+  const w = world(t), id = two(w), dir = folder(w, id);
+  for (const [file, mode] of [[asks(w), 0o700], [dir, 0o700], [join(dir, 'ask.json'), 0o600], [join(dir, '1'), 0o600]]) assert.equal(statSync(file).mode & 0o777, mode, file);
+  const { stderr } = run(w, ['Which?', '--text', 'a', '--text', 'b']);
+  assert.match(stderr, /on the page of "pelote open"/);
+  assert.match(stderr, /ask --wait [0-9a-f]{24}\n$/);
+  assert.doesNotMatch(stderr, /http|127\.0\.0\.1/);
+});
+
+test('the question is in every list like another wait, and counts as one', async t => {
+  const w = world(t), id = two(w);
+  assert.equal(w.run('waiting', '--short').stdout, '1 answer\n');
+  const { projects: [row, ...others] } = decodeSnapshot(w.run('waiting', '--json').stdout);
+  assert.deepEqual([row.name, row.status, row.next, others], ['Atlas', 'decision', 'Choose on the page of "pelote open": Which cover?', []]);
+  const app = await open(t, w), state = await app.state(), [project] = state.projects;
+  assert.deepEqual([project.state, project.waits.map(({ kind, ask, text }) => [kind, ask, text])], ['waiting', [['ask', nameOf(id), 'Which cover?']]]);
+  await click(app, await shown(app));
+  assert.match(w.run('waiting').stdout, /^Nothing reported/);
+});
+
+test('a body that never ends does not hold the page', async t => {
+  const w = world(t), app = await open(t, w), line = wire(app.url.port, '127.0.0.1');
+  two(w);
+  let out = '';
+  line.on('error', () => {}).on('data', data => { out += data; });
+  line.write(`POST ${app.url.pathname}answer HTTP/1.1\r\nHost: 127.0.0.1:${app.url.port}\r\nOrigin: ${app.own}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n`);
+  for (let i = 0; i < 40; i++) line.write('400\r\n' + 'x'.repeat(1024) + '\r\n');
+  await new Promise(done => line.once('close', done));
+  assert.match(out, /^HTTP\/1\.1 413 /);
+  assert.equal((await app.state()).asks.length, 1);
+});
+
+test('no command answers a question', t => {
+  const w = world(t), id = two(w);
+  for (const args of [['ask', '--answer', id, 'A'], ['ask', id, 'A'], ['answer', id, 'A'], ['ask', '--wait', id, 'A'], ['ask', '--choose', 'A'], ['report', '--done', id]]) assert.notEqual(w.run(...args).status, 0, args.join(' '));
+  assert.equal(wait(w, id).status, 3);
+  const code = readdirSync(import.meta.dirname).filter(name => /\.(mjs|js)$/.test(name) && !/\.(test|fixture)\.mjs$/.test(name)).filter(name => /\bsaveAnswer\b/.test(readFileSync(join(import.meta.dirname, name), 'utf8')));
+  assert.deepEqual(code.sort(), ['ask.mjs', 'open.mjs']);
+  appendFileSync(join(folder(w, id), 'ask.json'), ' ');  // Still one question, whatever is around it.
+  assert.equal(wait(w, id).status, 3);
+});
