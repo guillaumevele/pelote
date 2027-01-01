@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { world } from './world.fixture.mjs';
 
 test('disconnect gives back the same bytes, through a symlink and with its rights', t => {
@@ -1177,4 +1177,18 @@ test('repairing one client leaves the settings and the texts of the other alone'
   assert.equal(w.run('connect', '--yes', ...command.split(' ')).status, 0);
   assert.equal(readFileSync(w.file('codex'), 'utf8'), codex);
   assert.match(readFileSync(w.file('claude'), 'utf8'), / text"/);
+});
+
+test('the approval hook of another program stays as it is, next to the one of Pelote: after connect, connect again and disconnect', t => {
+  const w = world(t), other = { matcher: 'Bash', hooks: [{ type: 'command', command: '/opt/other/bin/answer --from "my phone"', timeout: 120 }] };
+  const before = JSON.stringify({ hooks: { PermissionRequest: [other], Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } }, null, 2) + '\n';
+  for (const name of ['claude', 'codex']) { mkdirSync(dirname(w.file(name)), { recursive: true }); writeFileSync(w.file(name), before); }
+  const theirs = name => JSON.parse(readFileSync(w.file(name), 'utf8')).hooks.PermissionRequest.filter(group => JSON.stringify(group) === JSON.stringify(other)).length;
+  const all = name => JSON.parse(readFileSync(w.file(name), 'utf8')).hooks.PermissionRequest.length;
+  for (const options of [[], ['--show-questions'], []]) {
+    assert.equal(w.run('connect', '--yes', ...options).status, 0);
+    for (const name of ['claude', 'codex']) assert.deepEqual([theirs(name), all(name) > 1], [1, true], name + options);
+  }
+  assert.equal(w.run('disconnect').status, 0);
+  for (const name of ['claude', 'codex']) assert.equal(readFileSync(w.file(name), 'utf8'), before);
 });
