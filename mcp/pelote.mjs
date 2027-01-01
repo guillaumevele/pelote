@@ -456,7 +456,7 @@ else if (command === 'open') {
     process.exitCode = 1;
   }
 } else if (command === 'ask') {
-  const home = peloteHome(), again = id => `${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ask --wait ${id}`;
+  const home = peloteHome(), again = id => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ask --wait ${id}`);
   // Written at once and whole: the answer is given only when it really went out. JSON leaves some signs as they are, and a terminal obeys them.
   const give = note => {
     const text = Buffer.from(JSON.stringify(note).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')) + '\n');

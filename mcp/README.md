@@ -261,6 +261,8 @@ It waits for 90 seconds at most, or for `--timeout SECONDS`, up to 3600, and pri
 
 An error prints no JSON, and ends with 1, or with 2 when an option is wrong.
 
+With `npx`, the line starts from your home folder: give the full address of each image. The question is then under the name of that folder, and not under your project. For your agents, better [install the command](#install-the-command).
+
 ### For your agents
 
 Put these lines in the `CLAUDE.md` or the `AGENTS.md` of your project:
