@@ -3,6 +3,7 @@
 import './needs-node.mjs';
 import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
+import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
@@ -310,6 +311,8 @@ const barred = () => {
     if (['EACCES', 'EPERM'].includes(error.code) && (!home || ['connect', 'disconnect'].includes(command))) return `Pelote cannot read its folder, so nothing was changed: ${plain(home ?? askedHome())} (${error.code}).\nCorrect its rights, or those of the folder around it, then try again.`;
   }
 };
+// With sudo, macOS keeps the home of the person: every file written there would then belong to the administrator.
+const borrowed = () => process.getuid?.() === 0 && +process.env.SUDO_UID > 0 && statSync(homedir(), { throwIfNoEntry: false })?.uid > 0;
 const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined;
@@ -324,6 +327,9 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
   process.exitCode = 2;
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
+  process.exitCode = 1;
+} else if (['connect', 'disconnect'].includes(command) && borrowed()) {
+  console.error('Nothing was changed. Run this without sudo: your settings would belong to the administrator, and your tools could no longer read them.');
   process.exitCode = 1;
 } else if (command !== 'demo' && barred()) {
   console.error(barred());

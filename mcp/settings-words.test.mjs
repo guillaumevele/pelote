@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { world } from './world.fixture.mjs';
 
@@ -82,4 +82,22 @@ test('settings that someone made read-only are left as they are, and can still b
   assert.match(w.run('connect', '--yes').stdout, /already connected/);
   assert.equal(w.run('disconnect').status, 0);
   assert.equal(readFileSync(file, 'utf8'), '{"model":"opus"}');
+});
+
+test('with sudo in the home of a person, connect and disconnect change nothing', { skip }, t => {
+  const w = world(t, { codex: null }), cli = join(import.meta.dirname, 'pelote.mjs');
+  const root = (...args) => spawnSync(process.execPath, ['--import', 'data:text/javascript,process.getuid=()=>0', cli, ...args], { env: { ...w.env, SUDO_UID: '501' }, encoding: 'utf8' });
+  put(w.file('claude'), '{"model":"opus"}');
+  const refused = root('connect', '--yes');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /^Nothing was changed\. Run this without sudo/);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), '{"model":"opus"}');
+  assert.ok(!existsSync(w.state));
+  w.run('connect', '--yes');
+  const connected = readFileSync(w.file('claude'), 'utf8');
+  assert.equal(root('disconnect').status, 1);
+  assert.equal(readFileSync(w.file('claude'), 'utf8'), connected);
+  // In a container, the administrator is at home: nothing was borrowed.
+  delete w.env.SUDO_UID;
+  assert.equal(spawnSync(process.execPath, ['--import', 'data:text/javascript,process.getuid=()=>0', cli, 'connect', '--yes'], { env: w.env, encoding: 'utf8' }).status, 0);
 });
