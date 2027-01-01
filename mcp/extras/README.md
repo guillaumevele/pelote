@@ -39,13 +39,13 @@ For SwiftBar, put your own plugin folder in the first line:
 
 ```sh
 plugins="$HOME/SwiftBar"
-install -m 755 "$(npm root -g)/pelote/mcp/extras/pelote.10s.sh" "$plugins/"
+install -m 755 "$(npm root -g)/pelote-cli/mcp/extras/pelote.10s.sh" "$plugins/"
 ```
 
 For xbar:
 
 ```sh
-install -m 755 "$(npm root -g)/pelote/mcp/extras/pelote.10s.sh" "$HOME/Library/Application Support/xbar/plugins/"
+install -m 755 "$(npm root -g)/pelote-cli/mcp/extras/pelote.10s.sh" "$HOME/Library/Application Support/xbar/plugins/"
 ```
 
 Then refresh the plugins in the app. To run it less often, rename your copy, for example to `pelote.1m.sh`. If the bar says `Pelote: error`, its menu says why: a menu bar app may not find `pelote` or `node`. Write their folder at the top of your copy, where the comment says.

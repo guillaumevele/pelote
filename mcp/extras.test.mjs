@@ -99,6 +99,6 @@ test('the installed command brings the script that the guide copies', t => {
   const root = join(import.meta.dirname, '..');
   const { files } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.ok(files.includes('mcp/extras/*.sh'));
-  for (const [, file] of guide().matchAll(/\$\(npm root -g\)\/pelote\/([^"]+)"/g)) assert.ok(existsSync(join(root, file)), file);
+  for (const [, file] of guide().matchAll(/\$\(npm root -g\)\/pelote-cli\/([^"]+)"/g)) assert.ok(existsSync(join(root, file)), file);
   assert.equal([...guide().matchAll(/^install -m 755 /gm)].length, 2);
 });

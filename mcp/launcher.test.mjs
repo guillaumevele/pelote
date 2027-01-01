@@ -57,12 +57,12 @@ test('installed for good, Pelote gives short commands, and only while that name 
 });
 
 test('fetched by npx, Pelote never sends anyone to the copy that npm may clear', t => {
-  const w = world(t, { codex: null }), copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote');
+  const w = world(t, { codex: null }), copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote-cli');
   cpSync(join(import.meta.dirname, '../package.json'), join(copy, 'package.json'));
   cpSync(import.meta.dirname, join(copy, 'mcp'), { recursive: true, filter: file => !/node_modules|\.test\.mjs$/.test(file) });
   delete w.env.PELOTE_HOME;
   const run = (...args) => spawnSync(process.execPath, [join(copy, 'mcp', 'pelote.mjs'), ...args], { cwd: w.project, env: w.env, encoding: 'utf8' }).stdout;
   const all = run('waiting') + run('connect', '--yes', '--claude') + run('waiting');
   assert.doesNotMatch(all, /_npx/);
-  assert.match(all, /\n {2}cd && npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+" open\n/);
+  assert.match(all, /\n {2}cd && npx pelote-cli@\d+\.\d+\.\d+ open\n/);
 });

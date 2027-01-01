@@ -6,6 +6,10 @@ After each update, run `pelote connect` again with the options you chose: until 
 
 Run `pelote connect` again after this update, with the options you chose: two corrections are in the files that your tools start. Until then, the hooks of the version before go on as they were. The lines in your settings stay the same, so Codex should not ask you to review them again.
 
+New:
+
+- Pelote is on npm, under the name `pelote-cli`: `npm install -g pelote-cli@1.4.2`. The command is still `pelote`, and Git is no longer needed. If you installed Pelote from GitHub, first run `npm uninstall -g pelote`: your connected tools stay as they are.
+
 Corrected:
 
 - The end of a turn was missed if Claude Code or Codex put other spaces in what they report. Neither does today.

@@ -15,12 +15,12 @@ import { askedHome, clientNames, connected, connections, describe, doubt, fit, f
 // the actual script, even if its own folder has a file called pelote.mjs.
 const linked = basename(process.argv[1]) === 'pelote' && basename(dirname(process.argv[1])) !== '.bin';
 // Another terminal may find a different npm installation on PATH.
-// npm may clear the copy that npx fetched, and npm 12 refuses packages from Git without this option. Older versions ignore it.
-// Without the tag, the line would run the newest code, and not the one that the person looked at.
+// npm may clear the copy that npx fetched. Without the number, the line would run the newest code, and not the one that the person looked at.
+// On npm the package is "pelote-cli", because "pelote" was refused there. The command stays "pelote".
 // And npx obeys the folder it starts in: the .npmrc or the node_modules/.bin of a project from a stranger could make it run
 // another program. So the line goes to the home folder first.
 const version = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; } catch { /* only this folder was copied */ } })();
-const fetched = import.meta.filename.includes('/_npx/') && `cd && npx --allow-git=all "github:guillaumevele/pelote${version ? '#v' + version : ''}"`;
+const fetched = import.meta.filename.includes('/_npx/') && `cd && npx pelote-cli@${version ?? 'latest'}`;
 const anywhere = fetched || `${linked ? quote(process.execPath) : 'node'} ${quote(import.meta.filename)}`;
 // The short name, only while the first "pelote" that this terminal would run is this very copy.
 function named() {

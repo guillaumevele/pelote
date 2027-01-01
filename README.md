@@ -10,10 +10,10 @@
 **An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote shows on one page which of your agents wait for you: Claude Code, Codex, Mistral Vibe and OpenCode. In Claude Code and Codex, it also notices a question left in plain chat, and tells it from a turn that only ended.
 
 ```sh
-cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.2" open
+cd && npx pelote-cli@latest open
 ```
 
-This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. The line starts with `cd`, to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command). You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub unless you allow them: the option does it for this command only.
+This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. The line starts with `cd`, to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command). You need macOS or Linux, and Node.js 20.19 or later.
 
 - **You answer in the tool that asked.** Pelote never answers for you.
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
@@ -57,10 +57,10 @@ The line goes away once the tool reports that the wait is over.
 
 <a name="try-it"></a>
 
-**1. Install the `pelote` command.** To update it later, come back here: this line always names the latest version. Then run step 2 again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
+**1. Install the `pelote` command.** On npm, its package is named `pelote-cli`. If you installed Pelote from GitHub, first run `npm uninstall -g pelote`. To update it later, come back here: this line always names the latest version. Then run step 2 again, with the options you chose. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
 ```sh
-npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.2"
+npm install -g pelote-cli@1.4.2
 ```
 
 **2. Connect.** This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--show-questions` to read each question in Pelote too: its text is then [kept on your disk](#what-stays-on-your-computer) until you answer. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.
@@ -89,7 +89,7 @@ Your project appears under **Waiting for you**. Pick a color in the tool, and th
 **To leave Pelote,** run this. It takes the hooks out of your settings, erases your Pelote lists and reports, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
 
 ```sh
-pelote disconnect && npm uninstall -g pelote
+pelote disconnect && npm uninstall -g pelote-cli pelote
 ```
 
 ## What it can and cannot see
@@ -121,7 +121,7 @@ pelote disconnect && npm uninstall -g pelote
 
 - **`open` only reads your sessions.** Once you are connected, it also notes its own process number in `~/.pelote`, so that only one Pelote notifies. Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on with `--show-questions`. Vibe never gives it.
 - **Keep `~/.pelote` private.** Copies of your settings can contain keys, and [`pelote report`](mcp/README.md#from-a-script-or-another-agent) always saves its text.
-- **Pelote contacts no service to build this page or the list.** `npx` and `git` fetch Pelote from GitHub. Two options ask others when you use them: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) and [plan limits](mcp/README.md#plan-limits).
+- **Pelote contacts no service to build this page or the list.** `npx` and `npm` fetch Pelote from npm. Two options ask others when you use them: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) and [plan limits](mcp/README.md#plan-limits).
 
 ## The same list in a terminal
 

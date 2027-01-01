@@ -145,7 +145,7 @@ test('Ctrl C as soon as the address appears still closes cleanly', t => {
 
 // Pelote as npx keeps it.
 function fetched(w) {
-  const copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote');
+  const copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote-cli');
   for (const folder of ['mcp', 'docs']) mkdirSync(join(copy, folder), { recursive: true });
   for (const name of readdirSync(import.meta.dirname).filter(name => /\.(mjs|js|css)$/.test(name) && !/\.(test|fixture)\./.test(name))) copyFileSync(join(import.meta.dirname, name), join(copy, 'mcp', name));
   copyFileSync(demo, join(copy, 'docs/index.html'));
@@ -153,14 +153,14 @@ function fetched(w) {
   return join(copy, 'mcp/pelote.mjs');
 }
 
-test('started through npx, the lines to copy work with npm 12, which refuses Git packages by default, and do not obey the current folder', async t => {
+test('started through npx, the lines to copy name this version, and do not obey the current folder', async t => {
   const w = world(t);
   // A folder given from here would be another one after the "cd".
   w.env.CODEX_HOME = relative(process.cwd(), join(w.root, 'codex'));
   const { state } = await settled(await start(t, w, { cli: fetched(w) }));
   assert.ok(state.run.includes(`CODEX_HOME=${quote(join(w.root, 'codex'))} `), state.run);
-  assert.match(state.run, /^cd && [^&]*npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+"$/);
-  assert.match(state.command, /^cd && [^&]*npx --allow-git=all "github:guillaumevele\/pelote#v\d+\.\d+\.\d+" connect$/);
+  assert.match(state.run, /^cd && [^&]*npx pelote-cli@\d+\.\d+\.\d+$/);
+  assert.match(state.command, /^cd && [^&]*npx pelote-cli@\d+\.\d+\.\d+ connect$/);
 });
 
 test('without any session: an empty list, the folders looked at and the command to connect', async t => {
@@ -228,7 +228,7 @@ test('each settings folder is heard or not on its own, and the command connects 
   assert.match(usual.command, /^CLAUDE_CONFIG_DIR='.*\/\.config\/claude' PELOTE_HOME=/);
   assert.match(usual.run, /^PELOTE_HOME=.*pelote\.mjs'$/);
   const { state: npx } = await settled(await start(t, w, { cli: fetched(w) }));
-  assert.match(npx.command, /^cd && CLAUDE_CONFIG_DIR='.*\/\.config\/claude' PELOTE_HOME=[^&]* npx --allow-git=all "[^"]+" connect$/);
+  assert.match(npx.command, /^cd && CLAUDE_CONFIG_DIR='.*\/\.config\/claude' PELOTE_HOME=[^&]* npx pelote-cli@[\d.]+ connect$/);
 });
 
 test('hooks that were taken out are a doubt, a tool that is only silent is not', async t => {

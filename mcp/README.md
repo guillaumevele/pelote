@@ -9,15 +9,17 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 
 ## Install the command
 
-You need macOS or Linux, Git, and Node.js 20.19 or later. npm 12 refuses packages from GitHub without the option.
+You need macOS or Linux, and Node.js 20.19 or later.
 
 ```sh
-npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.2"
+npm install -g pelote-cli@1.4.2
 ```
 
-The line names one version, in quotes: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. Until then the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
+On npm, the package is named `pelote-cli`, and the command `pelote`. If you installed Pelote from GitHub, first remove that copy with `npm uninstall -g pelote`: your connected tools stay as they are.
 
-Without installing, start a command with `cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.2"` in the place of `pelote`. It takes a few seconds more each time. Keep the `cd`, which goes to your home folder: `npx` obeys the folder it starts in, and a project that you do not trust could make it run another program. The installed command does not have this problem. If something comes before `pelote`, such as `nohup` or `PELOTE_HOME=...`, put it after the `&&`, as in [this line](#without-a-terminal). From your home folder, give `add` the full address of its file, and `report` the name of the project with `--project`.
+The line names one version: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. Until then the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
+
+Without installing, start a command with `cd && npx pelote-cli@latest` in the place of `pelote`. It takes a few seconds more each time. Keep the `cd`, which goes to your home folder: `npx` obeys the folder it starts in, and a project that you do not trust could make it run another program. The installed command does not have this problem. If something comes before `pelote`, such as `nohup` or `PELOTE_HOME=...`, put it after the `&&`, as in [this line](#without-a-terminal). From your home folder, give `add` the full address of its file, and `report` the name of the project with `--project`.
 
 Never use `sudo` with `pelote connect`. If you did with an earlier version, give the files back to yourself: `sudo chown -R "$(id -un)" ~/.pelote`, and the same for each settings file that `connect` names. Then run `pelote connect` again.
 
@@ -77,7 +79,7 @@ Notifications stop when `pelote open` stops. This line starts it in the backgrou
 Without installing:
 
 ```sh
-(umask 077; cd && nohup npx --allow-git=all "github:guillaumevele/pelote#v1.4.2" open > ~/.pelote-open.log 2>&1 &)
+(umask 077; cd && nohup npx pelote-cli@latest open > ~/.pelote-open.log 2>&1 &)
 ```
 
 The file holds the address of the page. To stop it:
@@ -254,7 +256,7 @@ pelote disconnect
 
 If the settings have not changed since `connect`, it restores the same bytes. If they have, it removes only its own lines and keeps your changes. When it is not sure, it leaves the file as it is, says why, and prints where it put your settings from before. That copy may hold a key: delete it when you no longer need it. [Settings that moved, changed or cannot be read](LIMITS.md#settings-files)
 
-If it asks you to correct something, do it and run it again. Then remove the command, with `npm uninstall -g pelote`. The usage figures of `pelote_limits` stay in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), which you can delete.
+If it asks you to correct something, do it and run it again. Then remove the command, with `npm uninstall -g pelote-cli pelote`: the second name is the copy installed from GitHub, if there is one. The usage figures of `pelote_limits` stay in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), which you can delete.
 
 `disconnect` does not touch the MCP server, which you added yourself. Remove it with the command of your client, and `pelote-issues` the same way if you added it:
 
