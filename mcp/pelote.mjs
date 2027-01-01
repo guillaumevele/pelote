@@ -37,6 +37,12 @@ const inFolder = (home, command) => `PELOTE_HOME=${quote(home)} ${me} ${command}
 const again = ({ id, asked, texts, list }) => (process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(peloteHome())} ` : '') + (list !== undefined ? `${me} remove ${quote(list)}` :
   (asked === settingsFile(id) ? '' : `${folderVariable[id]}=${quote(settingsFolder(id, asked))} `) + `${me} connect --${id}${texts === true ? ' --show-questions' : ''}`);
 
+// Nothing is unheard, so this is no doubt: but what the update corrected is not at work yet. Version 1.2.0 did not note "asked".
+function updated() {
+  const row = fromAnotherVersion();
+  return row ? [`The hooks are those of another version of Pelote. To use this one, run: ${again({ ...row, asked: row.asked ?? row.file })}`] : [];
+}
+
 const away = ({ name, other }) => `${name} reports to another Pelote folder. Run: ${inFolder(other, 'waiting')}`;
 
 const ids = Object.keys(clientNames);
@@ -171,10 +177,7 @@ function screen(rows, kinds = new Map(), note) {
     !empty && signals,
     no && `Not connected: ${no}. If you use ${no.includes(',') ? 'one' : 'it'}, run: ${me} connect`
   ].filter(Boolean).join(' ');
-  // Nothing is unheard, so this is no doubt: but what the update corrected is not at work yet. Version 1.2.0 did not note "asked".
-  const [row] = connections();
-  const update = row && fromAnotherVersion() ? [`The hooks are those of another version of Pelote. To use this one, run: ${again({ ...row, asked: row.asked ?? row.file })}`] : [];
-  lines.push(paint('90', plain(status)), ...update, ...(note ? [note] : []), '', ...listOf(imported, kinds));
+  lines.push(paint('90', plain(status)), ...updated(), ...(note ? [note] : []), '', ...listOf(imported, kinds));
   const twice = name => lists.filter(list => list.name === name).length > 1;
   if (lists.length) lines.push(paint('90', plain(`Lists: ${lists.map(({ name, address, imported, at, lost }) => `${twice(name) ? address : name} (${lost ? 'not read, see above' : (imported ? 'imported ' : '') + ago(at)})`).join(', ')}.`)));
   return lines.join('\n').trimEnd();
@@ -356,6 +359,7 @@ else if (command === 'open') {
   try {
     const { open } = await import('./open.mjs');
     await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere) });
+    for (const line of updated()) console.log(line);
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? `The port ${openPort} is already in use. Leave out --port to let Pelote choose.`
       : error.code === 'ENOENT' ? `Part of Pelote is missing, so the app cannot open: ${error.path}` : `Pelote could not open: ${error.message}`);

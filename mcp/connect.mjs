@@ -376,13 +376,22 @@ export function installReceiver(home = peloteHome()) {
   save(hookFile(home), hookScript(home, quote(node)), 0o755);
 }
 
-// An update of Pelote changes nothing in the folder that the hooks use, until connect runs again.
+// An update of Pelote changes nothing in what the tools run, until connect runs again. The settings to connect first, or nothing.
 export function fromAnotherVersion(home = peloteHome()) {
+  const rows = connections(home);
+  // The plugin of OpenCode is a file of its own for each folder: connecting another tool would not renew it.
+  const plugin = rows.find(({ id, file, folder }) => {
+    try {
+      const text = id === 'opencode' && read(file)?.toString('utf8');
+      return text && mentions(text) && ![true, false].some(texts => formats[id].with('', home, id, folder, texts) === text);
+    } catch { return false; }
+  });
+  if (plugin) return plugin;
   try {
     const script = read(hookFile(home))?.toString('utf8'), receiver = read(join(home, 'receive.mjs'));
     const node = script?.match(/^node=('.*')$/m)?.[1];
-    return Boolean(script && receiver) && (!node || !receiver.equals(readFileSync(shipped)) || script !== hookScript(home, node));
-  } catch { return false; }  // Said by the other checks.
+    if (script && receiver && (!node || !receiver.equals(readFileSync(shipped)) || script !== hookScript(home, node))) return rows[0];
+  } catch { /* said by the other checks */ }
 }
 
 const shipped = new URL('./receive.mjs', import.meta.url);

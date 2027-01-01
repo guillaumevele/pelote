@@ -1,7 +1,7 @@
 // Pelote was updated, and connect was not run again: the hooks still use the copy of the version before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { world } from './world.fixture.mjs';
@@ -42,4 +42,38 @@ test('a broken or absent Pelote folder is not called another version', t => {
   assert.doesNotMatch(w.run('waiting').stdout, said);
   w.run('disconnect');
   assert.doesNotMatch(w.run('waiting').stdout, said);
+});
+
+test('the plugin of OpenCode is asked for too, once the other tools are connected again', t => {
+  const w = world(t, { codex: null, opencode: '1.16.2' });
+  w.run('connect', '--yes');
+  assert.doesNotMatch(w.run('waiting').stdout, said);
+  const receiver = join(w.state, 'receive.mjs'), older = file => writeFileSync(file, readFileSync(file, 'utf8') + '\n// As the version before had it.\n');
+  older(receiver);
+  older(w.file('opencode'));
+  assert.equal(w.run('connect', '--yes', '--claude').status, 0);
+  // The receiver is new, and the plugin is still the earlier one.
+  assert.match(w.run('waiting').stdout.match(said)?.[1] ?? '', /connect --opencode$/);
+  assert.equal(w.run('connect', '--yes', '--opencode').status, 0);
+  assert.doesNotMatch(w.run('waiting').stdout, said);
+  // The choice about texts makes another plugin, of the same version.
+  assert.equal(w.run('connect', '--yes', '--show-questions').status, 0);
+  assert.doesNotMatch(w.run('waiting').stdout, said);
+});
+
+test('"open" says it too: many people never look at "waiting"', async t => {
+  const w = world(t, { codex: null });
+  w.run('connect', '--yes');
+  const look = () => new Promise(done => {
+    const child = spawn(process.execPath, [join(import.meta.dirname, 'pelote.mjs'), 'open', '--no-browser', '--no-notify', '--port', '0'], { env: w.env, stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    child.stdout.on('data', data => { out += data; });
+    // The line comes right after the last one of every start.
+    child.stdout.on('data', () => { if (/Notifications are off/.test(out)) setTimeout(() => child.kill(), 300); });
+    child.on('close', () => done(out));
+  });
+  assert.doesNotMatch(await look(), said);
+  const receiver = join(w.state, 'receive.mjs');
+  writeFileSync(receiver, readFileSync(receiver, 'utf8') + '\n// As the version before had it.\n');
+  assert.match(await look(), said);
 });
