@@ -503,7 +503,7 @@ else if (command === 'open') {
     if (open !== count) title(open ? `(${open}) Pelote` : 'Pelote');
     count = open;
     const next = newCalls(rows, seen);
-    seen = next.seen;
+    seen = new Map([...seen ?? [], ...next.seen]);  // A note that cannot be read for a moment must not ring twice.
     if (next.calls) process.stdout.write('\x07');
   };
   if (bell) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { title(''); process.exit(0); });

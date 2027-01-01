@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newCalls, readWaits } from './live.mjs';
 import { world } from './world.fixture.mjs';
@@ -70,6 +70,27 @@ test('notes that cannot be read for a moment make nothing new, and a start in th
   stop();
   now = { waits: [row('third')], hooks: {} };
   pass(20);
+  assert.equal(sent.length, 1);
+});
+
+test('a note of "connect" that is damaged for a moment never makes its waits new again', async t => {
+  const w = world(t), before = process.env.PELOTE_HOME;
+  assert.equal(w.run('connect', '--yes').status, 0);
+  process.env.PELOTE_HOME = w.state;
+  t.after(() => { if (before === undefined) delete process.env.PELOTE_HOME; else process.env.PELOTE_HOME = before; });
+  const { readHooks, watchWaits } = await import('./open.mjs');
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.now() });
+  const sent = [], pass = seconds => { for (let i = 0; i < seconds; i++) t.mock.timers.tick(1000); };
+  t.after(watchWaits({ send: note => sent.push(note.project) }));
+  w.fire('claude', 'PermissionRequest', ask('Blue or green?'));
+  assert.equal(readHooks().waits.length, 1);
+  pass(8);
+  assert.equal(sent.length, 1);
+  const file = join(w.state, readdirSync(w.state).find(name => name.startsWith('settings-claude-'))), kept = readFileSync(file);
+  writeFileSync(file, '{');
+  pass(3);
+  writeFileSync(file, kept);
+  pass(12);
   assert.equal(sent.length, 1);
 });
 

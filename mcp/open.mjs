@@ -245,8 +245,8 @@ export function watchWaits({ send, read = readHooks, every = 1000, mine = () => 
     // What was seen is kept: otherwise everything would be new again once the notes can be read.
     if (hooks.unreadable) return;
     const next = newCalls(waits, seen);
-    // The same for one damaged note: what is missing may only be unread.
-    seen = hooks.doubt && seen ? new Map([...seen, ...next.seen]) : next.seen;
+    // The same when one note, or the one of a connection, cannot be read: its waits are missing for a moment. A key holds the time of its wait, so a later one is always new.
+    seen = new Map([...seen ?? [], ...next.seen]);
     if (next.fresh.length && here) send(wording(next.fresh));
   };
   look();

@@ -36,6 +36,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 - It can let its own reviewer answer a request. Its hooks do not say so, and an approval may then be listed for a moment, or stay until the command ends, with nothing for you to do.
 - With its default settings, it asks questions that Pelote can see only in Plan mode.
+- If its `config.toml` already holds hooks, Codex may warn that it loads them from two files. Pelote only writes `hooks.json`.
 - It does not report the choice of a plan, or a question it asks without waiting for the answer.
 - When you refuse a tool of an MCP server, the line stays until Codex ends its turn: no hook says it earlier.
 
