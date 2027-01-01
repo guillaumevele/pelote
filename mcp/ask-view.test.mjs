@@ -77,6 +77,18 @@ test('the words of an agent are never read as a page, and the page says who asks
   assert.deepEqual([...view.html.matchAll(/type="radio"[^>]* value="(\w+)"/g)].map(([, value]) => value), ['A', 'B', 'none']);
 });
 
+test('the path at the top names the project of the question, and not the home page', async () => {
+  const view = await screen(state([{ ...texts, project: 'At<las' }]));
+  await view.go(name);
+  assert.match(view.html, /<h1 id="po-demande" tabindex="-1" data-fil="At&#60;las"/);
+  assert.match(readFileSync(join(import.meta.dirname, '..', 'docs', 'index.html'), 'utf8'), /const nom=vue\?\.dataset\.fil\|\|projet\?vue\.dataset\.fil\|\|vue\.textContent:/);
+});
+
+test('the button that sends ends where the choices end, on a wide window', () => {
+  const css = readFileSync(join(import.meta.dirname, 'open-view.css'), 'utf8');
+  assert.match(css, /@media\(min-width:900px\)\{#m \.po-envoi\{grid-template:[^}]*minmax\(0,1fr\) auto;column-gap:14px;max-width:none\}/);
+});
+
 test('the context is under the question, said by the agent, and never read as a page', async () => {
   const view = await screen(state([{ ...texts, context: 'I was <i>drawing</i> the map.' }]));
   await view.go(name);

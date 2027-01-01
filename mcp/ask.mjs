@@ -15,7 +15,7 @@ export const asksFolder = home => join(home, 'asks');
 
 const day = 86_400_000, most = 20, mega = 1_000_000;
 const limit = { question: 300, context: 400, text: 2000, lines: 40, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
-const old = (at, span = day) => !(Math.abs(Date.now() - at) < span);  // Also when the clock was moved, or is not a date.
+const old = at => !(Math.abs(Date.now() - at) < day);  // Also when the clock was moved, or is not a date.
 const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 
 // No sign that hides or turns text, or that a terminal obeys. Emoji made of several signs need the two joiners.
@@ -146,9 +146,11 @@ function erase(folder) {
 }
 
 // Whether a day has passed since the question, or since its answer. What was stopped halfway, or already read, only has the date of its folder.
-function over(folder, span) {
-  if (isName.test(basename(folder))) try { return old(Date.parse((readAnswer(folder) ?? readAsk(folder)).at), span); } catch (error) { if (!absent(error) && !(error instanceof SyntaxError)) return false; }
-  return old(statSync(folder).mtimeMs, span);
+// A date to come says that the clock went back, and not that a day has passed: what is there may still be awaited.
+function over(folder, span = day) {
+  const past = at => Date.now() - at >= span;
+  if (isName.test(basename(folder))) try { return past(Date.parse((readAnswer(folder) ?? readAsk(folder)).at)); } catch (error) { if (!absent(error) && !(error instanceof SyntaxError)) return false; }
+  return past(statSync(folder).mtimeMs);
 }
 // A minute after the last click that can be saved: a click of the last second is never swept away.
 export function sweepAsks(home) {
@@ -156,7 +158,8 @@ export function sweepAsks(home) {
 }
 
 // Gives the identifier. The images are copied now: what the person sees is what was there at this moment.
-export function openAsk({ question, context, options }, home, { project, place }) {
+// "tell" gets the identifier while the question is not there yet: nobody answers a question whose agent never knew its name.
+export function openAsk({ question, context, options }, home, { project, place }, tell = () => {}) {
   const asked = line(question), why = context && line(context);
   if (size(asked) > limit.question) throw refuse('the question is longer than 300 characters');
   if (why && size(why) > limit.context) throw refuse('the context is longer than 400 characters');
@@ -182,6 +185,7 @@ export function openAsk({ question, context, options }, home, { project, place }
     mkdirSync(draft, { mode: 0o700 });
     rows.forEach(({ data }, i) => { if (data) writeFileSync(join(draft, String(i + 1)), data, { mode: 0o600, flag: 'wx' }); });
     writeFileSync(join(draft, 'ask.json'), JSON.stringify({ question: asked, ...why && { context: why }, project, place, at: new Date().toISOString(), options: rows.map(({ row }) => row) }), { mode: 0o600, flag: 'wx' });
+    tell(id);
     renameSync(draft, folder);
   } catch (error) { try { erase(draft); } catch { /* after a day */ } throw error; }
   return id;
@@ -245,7 +249,7 @@ function take(folder, give) {
 
 // Gives the status: 'answered', 'waiting' when the time is over, 'already_read', or 'unknown'. A time that is over is never an answer.
 export async function waitAnswer(id, home, seconds, give) {
-  const folder = join(asksFolder(home), nameOf(id)), end = Date.now() + seconds * 1000;
+  const folder = join(asksFolder(home), nameOf(id)), end = performance.now() + seconds * 1000;
   for (let damaged = 0; ;) {
     let late = 'waiting', more = 0;
     try {
@@ -261,7 +265,7 @@ export async function waitAnswer(id, home, seconds, give) {
       else if (existsSync(folder)) { if (++damaged > 2) throw new SyntaxError('not a question of Pelote'); more = 1000; }
       else return existsSync(folder + '.read') ? 'already_read' : 'unknown';
     }
-    const left = end + more - Date.now();
+    const left = end + more - performance.now();
     if (left <= 0) return late;
     await new Promise(done => setTimeout(done, Math.min(left, 300)));
   }

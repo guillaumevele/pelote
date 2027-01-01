@@ -12637,7 +12637,7 @@ document.addEventListener("click",ev=>{const a=ev.target.closest("a[href]");if(a
    if(replier){replier.setAttribute('aria-expanded',String(!ferme));replier.title=replier.ariaLabel=ferme?'Déployer le menu':'Réduire le menu'}
    if(liste)liste.setAttribute('aria-expanded',String(!cache));
    const vue=document.querySelector('#m h1'),projet=document.querySelector('#m .ph');
-   const nom=projet?vue.textContent:nav.querySelector('[aria-current=page]')?.dataset.nom||vue?.textContent||'Aujourd’hui';
+   const nom=vue?.dataset.fil||projet?vue.dataset.fil||vue.textContent:nav.querySelector('[aria-current=page]')?.dataset.nom||vue?.textContent||'Aujourd’hui';
    const pere=projet?'Projets':'Pelote',destination=projet?'projets':'';
    if(chemin.dataset.ident===pere+'|'+nom)return;
    chemin.dataset.ident=pere+'|'+nom;

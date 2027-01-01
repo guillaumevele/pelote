@@ -7,7 +7,7 @@ import { appendFileSync, chmodSync, closeSync, cpSync, existsSync, mkdirSync, op
 import { request } from 'node:http';
 import { connect as wire } from 'node:net';
 import { join } from 'node:path';
-import { waitAnswer } from './ask.mjs';
+import { openAsk, readAsks, waitAnswer } from './ask.mjs';
 import { jpeg, png, webp } from './ask.fixture.mjs';
 import { decodeSnapshot } from './contract.mjs';
 import { readWaits } from './live.mjs';
@@ -274,6 +274,47 @@ test('an answer is never lost to a reader that closed, and never given twice', {
   assert.equal(lost.status, 1);
   assert.match(lost.stderr, /still there/);
   assert.equal(wait(w, id).out.option, 'B');
+});
+
+test('a question whose identifier could not be printed was never asked', async t => {
+  const w = world(t);
+  const child = spawn(process.execPath, [cli, 'ask', 'Which?', '--text', 'a', '--text', 'b'], { env: w.env, cwd: w.project, stdio: ['ignore', 'pipe', 'pipe'] });
+  let said = '';
+  child.stderr.on('data', data => { said += data; });
+  child.stdout.destroy();
+  assert.equal(await new Promise(done => child.once('close', done)), 1);
+  assert.match(said, /^Nothing was asked: its identifier could not be printed \(EPIPE\)/);
+  assert.deepEqual(readdirSync(asks(w)), []);
+});
+
+test('the identifier goes out before the question can be seen', t => {
+  const w = world(t);
+  let seen;
+  const id = openAsk({ question: 'Which?', options: [{ text: 'a' }, { text: 'b' }] }, w.state, { project: 'Atlas', place: '0123456789ab' }, told => { seen = [told, readAsks(w.state).length]; });
+  assert.deepEqual(seen, [id, 0]);
+  assert.equal(readAsks(w.state).length, 1);
+});
+
+test('a clock that goes back, even by years, erases no question and no answer', async t => {
+  const w = world(t), id = two(w), app = await open(t, w), at = time => new Date(time).toISOString();
+  await click(app, await shown(app));
+  const set = time => { for (const name of ['ask.json', 'answer.json']) { const file = join(folder(w, id), name); writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: at(time) })); } };
+  // The same as a clock that starts again in the past: what was written just before now comes from the future.
+  for (const ahead of [25 * 3_600_000, 50 * 365 * 86_400_000]) {
+    set(Date.now() + ahead);
+    ask(w, 'Another?', '--text', 'a', '--text', 'b');
+    assert.equal(wait(w, id).status, 3);
+  }
+  set(Date.now());
+  assert.equal(wait(w, id).out.option, 'B');
+});
+
+test('the time to wait does not follow the clock of the computer', async t => {
+  const w = world(t), id = two(w), real = Date.now, begin = performance.now();
+  const moved = setTimeout(() => { Date.now = () => real() - 3000; }, 200);
+  try { assert.equal(await waitAnswer(id, w.state, 1, () => {}), 'waiting'); } finally { clearTimeout(moved); Date.now = real; }
+  const spent = performance.now() - begin;
+  assert.ok(spent > 900 && spent < 2500, String(spent));
 });
 
 test('the same when the reader of a pipe is gone', async t => {

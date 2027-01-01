@@ -663,6 +663,24 @@ test('a file with a second name is left alone', t => {
   assert.equal(lstatSync(w.file('claude')).nlink, 2);
 });
 
+test('a link that was moved, or a file that was protected, while the question was on the screen: nothing is written', { skip: process.getuid?.() === 0 && 'rights do not stop root' }, t => {
+  for (const change of ["fs.unlinkSync(file); fs.symlinkSync(other, file)", "fs.chmodSync(real, 0o444)", "fs.linkSync(real, other + '.twin')"]) {
+    const w = world(t, { codex: null }), real = join(w.root, 'real.json'), other = join(w.root, 'other.json');
+    mkdirSync(w.env.CLAUDE_CONFIG_DIR);
+    for (const file of [real, other]) writeFileSync(file, '{}');
+    symlinkSync(real, w.file('claude'));
+    // The plan is what the person saw. The change comes before the yes.
+    const { stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', `import fs from 'node:fs';
+      import { apply, installReceiver, planAll } from ${JSON.stringify(new URL('./connect.mjs', import.meta.url).href)};
+      const [file, real, other] = ${JSON.stringify([w.file('claude'), real, other])}, [step] = planAll({ only: ['claude'] });
+      installReceiver(); ${change};
+      try { apply(step); console.log('written'); } catch (error) { console.log(error.constructor.name); }`], { env: w.env, encoding: 'utf8' });
+    assert.equal(stdout, 'Changed\n', change + stderr);
+    for (const file of [real, other]) assert.equal(readFileSync(file, 'utf8'), '{}', change);
+    assert.match(w.run('waiting').stdout + w.run('waiting').stderr, /not connected yet/, change);
+  }
+});
+
 test('texts stop being kept even when the settings cannot be edited or the client is gone', t => {
   const w = world(t);
   w.run('connect', '--yes', '--show-questions');

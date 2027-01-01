@@ -7,7 +7,7 @@
 </picture>
 </h1>
 
-**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote shows on one page which of your agents wait for you: Claude Code, Codex, Mistral Vibe and OpenCode. In Claude Code and Codex, it also notices a question left in plain chat, and tells it from a turn that only ended.
+**An agent asked you something in a window you are not looking at.** It has stopped, and you do not know. Pelote shows on one page which of your agents wait for you: Claude Code, Codex, Mistral Vibe and OpenCode. In Claude Code and Codex, it also notices a question left in plain chat, and tells it from a turn that only ended. It is free, its code is open, and it runs on your computer, without an account.
 
 ```sh
 cd && npx pelote-cli@latest open
@@ -17,7 +17,7 @@ This shows your Claude Code and Codex projects, with nothing to set up. To see w
 
 - **Pelote never answers for you.** You answer in the tool that asked. When an agent shows you [images or texts to choose from](#let-an-agent-show-you-choices), you click one on the page. [What another program could do](mcp/LIMITS.md#choices)
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
-- **An empty list is not proof that nothing waits.** It means that nothing was reported. [What it cannot see](#what-it-can-and-cannot-see)
+- **Pelote says what it does not know.** An empty list means that nothing was reported, not that nothing waits. [What it cannot see](#what-it-can-and-cannot-see)
 
 **You do not have to watch the page.** While `pelote open` runs, your computer shows a notification when a new wait lasts, even with the page closed. It names the project and the tool, never the question. Once the command is [installed](#connect-your-own-agents), `pelote notify` shows one right away. [When they come, and their limits](mcp/README.md#notifications)
 

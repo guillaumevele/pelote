@@ -458,8 +458,9 @@ else if (command === 'open') {
 } else if (command === 'ask') {
   const home = peloteHome(), again = id => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ask --wait ${id}`);
   // Written at once and whole: the answer is given only when it really went out. JSON leaves some signs as they are, and a terminal obeys them.
-  const give = note => {
-    const text = Buffer.from(JSON.stringify(note).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')) + '\n');
+  const give = note => print(JSON.stringify(note).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')));
+  const print = line => {
+    const text = Buffer.from(line + '\n');
     for (let sent = 0, tries = 0; sent < text.length;) try { sent += writeSync(1, text, sent); } catch (error) {
       if (error.code !== 'EAGAIN' || ++tries > 200) throw Object.assign(error, { partly: sent > 0 });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
@@ -474,14 +475,13 @@ else if (command === 'open') {
       if (status === 'already_read') console.error('An agent already read this answer, and it is given only once. It may have been stopped before it showed it: if you do not have the answer, ask again.');
       if (status === 'unknown') console.error('No question has this identifier. It may be over: a question stays for a day. This is not a yes.');
     } else {
-      const id = openAsk(asking, home, projectHere());
-      console.log(id);
+      const id = openAsk(asking, home, projectHere(), id => { try { print(id); } catch (error) { throw Object.assign(error, { untold: true }); } });
       console.error(`The person answers on the page of "pelote open". To read the answer, run: ${again(id)}`);
       const old = (await import('./notify.mjs')).earlier(home);
       if (old) console.error(`A Pelote of an earlier version still runs (process ${old}), and its page does not show choices. Ask the person to close it, and to start "pelote open" again.`);
     }
   } catch (error) {
-    console.error(error.why ? plain(`Nothing was asked: ${error.why}.`) : error.kept ? `The answer could not be printed (${error.code ?? error.message}). It is still there: run the same command again.`
+    console.error(error.why ? plain(`Nothing was asked: ${error.why}.`) : error.untold ? `Nothing was asked: its identifier could not be printed (${error.code ?? error.message}).` : error.kept ? `The answer could not be printed (${error.code ?? error.message}). It is still there: run the same command again.`
       : error.partly ? `The answer was cut while it was printed (${error.code ?? error.message}), and it is given only once. Ask again.`
       : asking.wait ? `Pelote cannot read its questions in ${home} (${error.code ?? 'damaged'}). This is not a yes.`
         : `Nothing was asked: Pelote cannot write in ${home} (${error.code === 'ENOSPC' ? 'the disk is full' : error.code ?? error.message}).`);

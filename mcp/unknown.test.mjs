@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { listening, unreadable } from './live.mjs';
@@ -125,6 +125,19 @@ test('an earlier wait that is noted late does not hide an event that could not b
   const earlier = new Date(Date.now() - 60_000);
   utimesSync(mark, earlier, earlier);
   raw(w, 'claude', 'PermissionRequest', good);
+  assert.equal(short(w), '1 approval\n');
+});
+
+test('a wait that could not be noted, because its folder refused it, is said', { skip: process.getuid?.() === 0 && 'rights do not stop root' }, t => {
+  const w = world(t, alone('claude')), waits = join(w.state, 'waits');
+  w.run('connect', '--yes');
+  const event = { session_id: 's1', cwd: w.project, hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } };
+  raw(w, 'claude', 'PostToolUse', { ...event, hook_event_name: 'PostToolUse' });
+  assert.equal(short(w), '');
+  chmodSync(waits, 0o500);
+  try { raw(w, 'claude', 'PermissionRequest', event); } finally { chmodSync(waits, 0o700); }
+  assert.equal(short(w), 'Claude Code not heard\n');
+  raw(w, 'claude', 'PermissionRequest', event);
   assert.equal(short(w), '1 approval\n');
 });
 

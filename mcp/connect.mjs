@@ -429,7 +429,7 @@ unset NODE_OPTIONS
 [ -f "$home/settings-$1-$3.json" ] || exit 0  # Disconnected: a session still open may keep the old hooks.
 [ -z "$GROK_HOOK_EVENT" ] || exit 0  # Grok also runs the hooks of Claude Code.
 [ -x "$node" ] || node=$(PATH=/dev/null$folders; command -v node) || { rm -f "$home/heard-$1-$3"; exit 0; }  # An empty folder would mean this one.
-cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
+cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || { rm -f "$home/heard-$1-$3"; ( : >"$home/unread-$1-$3" ) 2>/dev/null; exit 0; }
 # Only now, when an event can be noted, does this client count as heard. The date tells when.
 # Events of Grok and Cursor carry these keys: the receiver looks closer and leaves them out.
 # An event without a session is no event that Pelote knows: this tool may have changed. Its silence must not look calm.
@@ -518,6 +518,8 @@ function forgetRecord(home, id, folder) {
 export function apply(step, { home = peloteHome() } = {}) {
   const showQuestions = step.texts;
   unchanged(step.target, step.before);
+  // The same file, and still one that Pelote may write: a link can be moved, and a file protected, while the question is on the screen.
+  if (canonical(step.file) !== step.target || step.before && (statSync(step.target).nlink > 1 || !(statSync(step.target).mode & 0o200))) throw new Changed();
   const dir = dirname(step.target);
   const first = mkdirSync(dir, { recursive: true, mode: 0o700 }), made = step.made || (first ?? false);
   const mode = step.before ? statSync(step.target).mode & 0o777 : 0o600;
