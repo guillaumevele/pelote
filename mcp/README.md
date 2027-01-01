@@ -116,6 +116,7 @@ Start `pelote waiting --watch`, then open a fresh agent session in a second term
 | --- | --- |
 | `has not reported since connect` | Check the settings folder next to the tool. In Codex CLI, open `/hooks` to review the hooks. Silence alone cannot tell you whether you approved them. Hooks turned off by the project or by your organization look the same. |
 | `An event of ... cannot be read` | The tool sent something that Pelote does not know, often after an update of the tool. A wait may be missing: look in the tool. Update Pelote, then run `connect` again. The line goes away with the next wait of that tool that can be read. |
+| `An event of ... was lost` | Pelote could not finish its note: a full disk, a Node.js that does not start, or a process stopped halfway. A wait may be missing: look in the tool, then run `connect` again. |
 | `Last heard` but no question | The client has sent an event. In Vibe and OpenCode, plain chat is invisible. In Claude Code ask for `AskUserQuestion`. In Codex CLI, enter `/plan` and ask for `request_user_input`. |
 | A wait remains after you reply | Check the session before acting again. Some approvals clear only at the end of the command or turn. [Limits by tool](#what-it-does) |
 

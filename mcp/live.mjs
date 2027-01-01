@@ -150,9 +150,12 @@ export function hooksOff(id, file, data) {
 
 const deaf = (home, row, paths) => broken(home, row, paths) ?? unknown(home, row) ?? silent(home, row);
 
-// An event came, and its shape is not one that Pelote knows. Left by hook.sh.
+// An event came and was not noted: its shape is not one that Pelote knows, or its receiver did not reach its end. Left by hook.sh.
 function unknown(home, { id, folder }) {
-  if (existsSync(join(home, `unread-${id}-${folder}`))) return `An event of ${clientNames[id]} cannot be read, so a wait may be missing. This tool may have changed: update Pelote first. Run connect again.`;
+  let why;
+  try { why = readFileSync(join(home, `unread-${id}-${folder}`), 'utf8'); } catch (error) { if (error.code === 'ENOENT') return; }
+  return why === 'shape' ? `An event of ${clientNames[id]} cannot be read, so a wait may be missing. This tool may have changed: update Pelote first. Run connect again.`
+    : `An event of ${clientNames[id]} was lost, so a wait may be missing. Look in the tool: the disk may be full, or Node.js may not start. Run connect again.`;
 }
 
 // Nothing is wrong: no session was opened since connect, as far as Pelote knows.

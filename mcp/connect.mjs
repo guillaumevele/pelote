@@ -44,7 +44,7 @@ const copyFile = (home, id, folder) => join(home, `before-${id}-${folder}.${suff
 // What disconnect could not put back. Pelote never deletes it.
 const keptFile = (home, id, data) => join(home, `kept-${id}-${folderOf(data)}.${suffix(id)}`);
 const heardFile = (home, id, folder) => join(home, `heard-${id}-${folder}`);
-// An event came and could not be read: said until a wait of this tool is noted again, or until the next connect.
+// An event came and could not be noted, "shape" when its shape is unknown: said until a wait of this tool is noted again, or until the next connect.
 const unreadFile = (home, id, folder) => join(home, `unread-${id}-${folder}`);
 // Without the test, a deleted folder would give exit code 2 where sh is dash, and 2 blocks the client.
 const command = (home, ...words) => `[ ! -f ${quote(hookFile(home))} ] || /bin/sh ${quote(hookFile(home))} ${words.join(' ')}`;
@@ -422,7 +422,7 @@ cd "$home/waits" 2>/dev/null && [ -w . ] && [ -f "$receiver" ] || exit 0
 case $input in
   *'"hookEventName"'*|*'"cursor_version"'*) ;;
   *'"session_id"'*) ( : >"$home/heard-$1-$3" ) 2>/dev/null ;;
-  *) ( : >"$home/unread-$1-$3" ) 2>/dev/null ;;
+  *) ( printf shape >"$home/unread-$1-$3" ) 2>/dev/null ;;
 esac
 session=$(printf '%.2000s' "$input")
 case $session in *'"session_id"'*) ;; *) session=$(printf '%s' "$input" | grep -oE '"session_id" *: *"[^"]*"' | head -n 1) ;; esac  # Rare: it comes late.
@@ -464,8 +464,9 @@ above=$(/bin/ps -o ppid= -p "$PPID" 2>/dev/null)
 note() {
   trap '' HUP INT
   printf '%s' "$input" | "$node" "$receiver" "$home" "$client" "$mode" "$marker" "$texts" "$folder" "$PPID" $above || {
+    [ $? = 3 ] && why=shape || why=
     rm -f "$home/heard-$client-$folder"
-    [ ! -f "$home/settings-$client-$folder.json" ] || ( : >"$home/unread-$client-$folder" )
+    [ ! -f "$home/settings-$client-$folder.json" ] || ( printf '%s' "$why" >"$home/unread-$client-$folder" )
   }
   rm -f "$marker"
 }

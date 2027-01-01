@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { listening, unreadable } from './live.mjs';
@@ -109,4 +109,34 @@ test('the plugin of OpenCode says an event that lost its session', async t => {
   assert.equal(short(w), '');
   await send('permission.asked', { id: 'p1', session: 'o1', permission: 'bash' });
   assert.match(short(w), /^1 approval, OpenCode not heard$/m);
+});
+
+test('an earlier wait that is noted late does not hide an event that could not be read since', t => {
+  const w = world(t, alone('claude'));
+  w.run('connect', '--yes');
+  const good = { session_id: 's1', cwd: w.project, hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } };
+  raw(w, 'claude', 'PermissionRequest', '{"session_id":"s2","cwd":');
+  const [name] = readdirSync(w.state).filter(name => name.startsWith('unread-')), mark = join(w.state, name);
+  // As if the receiver of another session had only now reached the disk, with an event from before.
+  const later = new Date(Date.now() + 60_000);
+  utimesSync(mark, later, later);
+  raw(w, 'claude', 'PermissionRequest', good);
+  assert.equal(short(w), '1 approval, Claude Code not heard\n');
+  const earlier = new Date(Date.now() - 60_000);
+  utimesSync(mark, earlier, earlier);
+  raw(w, 'claude', 'PermissionRequest', good);
+  assert.equal(short(w), '1 approval\n');
+});
+
+test('a receiver that was stopped is not called a change of the tool', t => {
+  const w = world(t, alone('claude'));
+  w.run('connect', '--yes');
+  const receiver = join(w.state, 'receive.mjs'), code = readFileSync(receiver, 'utf8');
+  writeFileSync(receiver, 'process.kill(process.pid, "SIGKILL");');
+  raw(w, 'claude', 'PermissionRequest', { session_id: 's1', cwd: w.project, hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'ls' } });
+  writeFileSync(receiver, code);
+  raw(w, 'claude', 'UserPromptSubmit', { session_id: 's1', cwd: w.project, hook_event_name: 'UserPromptSubmit' });
+  const { stdout } = w.run('waiting');
+  assert.match(stdout, /^An event of Claude Code was lost, so a wait may be missing\. .*Run: .*connect --claude$/m);
+  assert.doesNotMatch(stdout, /cannot be read|may have changed/);
 });

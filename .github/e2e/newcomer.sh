@@ -24,7 +24,7 @@ quiet() {  # The end of a wait takes a moment to arrive.
   local view
   for _ in $(seq 40); do
     view=$(pelote waiting) || return 1
-    if grep -q '^Nothing reported\.' <<< "$view" && ! grep -Eq '^(Needs |No news)|cannot read|cannot be read' <<< "$view"; then
+    if grep -q '^Nothing reported\.' <<< "$view" && ! grep -Eq '^(Needs |No news)|cannot read|cannot be read|was lost' <<< "$view"; then
       return 0
     fi
     sleep 0.25

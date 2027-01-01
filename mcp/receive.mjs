@@ -162,7 +162,8 @@ const time = file => { try { return statSync(file).mtimeMs; } catch { return NaN
 const at = time(join(waits, marker));
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
-const event = JSON.parse(Buffer.concat(chunks));
+// 3 tells hook.sh that this event cannot be read. Any other failure, such as a full disk, says nothing about the tool.
+const event = (() => { try { return JSON.parse(Buffer.concat(chunks)) ?? process.exit(3); } catch { return process.exit(3); } })();
 // Noted after this event. A date still to come means that the clock was set back: then it is older.
 const newer = wait => Date.parse(wait.at) > at && Date.parse(wait.at) <= Date.now();
 // Grok and Cursor also run the hooks of Claude Code, and mark their events with these keys.
@@ -286,7 +287,9 @@ if (mode === 'open' && !known()) {
   if (show === 'text' && settings?.texts === true && kind === 'question') wait.text = questionText(event);
   if (!skip && settings) {
     put(file, wait);
-    if (understood()) remove(join(home, `unread-${client}-${folder}`));
+    // Not when it came after this event, which took longer to get here.
+    const unread = join(home, `unread-${client}-${folder}`);
+    if (understood() && !(time(unread) > at)) remove(unread);
   }
   // It asks for something, so it is at work again.
   for (const kind of turns()) {
@@ -328,4 +331,4 @@ if (mode === 'open' && !known()) {
   }
 }
 // hook.sh then notes that this tool cannot be read.
-if (!understood()) process.exitCode = 1;
+if (!understood()) process.exitCode = 3;
