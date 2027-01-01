@@ -18,7 +18,7 @@ npm install -g pelote-cli@1.4.2
 
 On npm, the package is named `pelote-cli`, and the command `pelote`. If you installed Pelote from GitHub, first remove that copy with `npm uninstall -g pelote`: your connected tools stay as they are.
 
-The line names one version: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. Until then the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
+The line names one version: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. If `pelote open` still runs, close it and start it again: it keeps the page of the version before. Until you connect again, the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
 
 Without installing, start a command with `cd && npx pelote-cli@latest` in the place of `pelote`. It takes a few seconds more each time. Keep the `cd`, which goes to your home folder: `npx` obeys the folder it starts in, and a project that you do not trust could make it run another program. The installed command does not have this problem. If something comes before `pelote`, such as `nohup` or `PELOTE_HOME=...`, put it after the `&&`, as in [this line](#without-a-terminal). From your home folder, give `add` the full address of its file, and `report` the name of the project with `--project`.
 
@@ -42,10 +42,10 @@ pelote open
 
 It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, `--port N` picks the port, and `--no-notify` turns off the [notifications](#notifications). It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
 
-- **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown.
+- **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown. So are the questions of [`pelote ask`](#ask-the-person-to-choose), with their images.
 - **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and the page names the settings folders it does not hear.
 - **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought.
-- **What it writes.** Nothing in your sessions or your settings. It saves the choice that you click for [`pelote ask`](#ask-the-person-to-choose), and never answers for you. [What another program could do](LIMITS.md#choices)
+- **What it writes.** Nothing in your sessions or your settings. In `~/.pelote`, it saves the choice that you click for [`pelote ask`](#ask-the-person-to-choose), and never answers for you. It erases the questions older than a day. Once something can wait, it also notes its own process number there, so that only one Pelote notifies. [What another program could do](LIMITS.md#choices)
 - **Who can open it.** Only this computer: it listens on `127.0.0.1`. The address holds a key that changes at each start, and other sites are refused.
 
 [Which files, how many, and what may be missing](LIMITS.md#the-page)
@@ -274,7 +274,7 @@ When I have to choose between 2 to 4 images or texts, show them to me with Pelot
 
 1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text "..."` for words. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
 2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
-3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else. When `option` is `none`, none of them suits me: apply none of them. Read `comment`, then show me something else, or ask me.
+3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else. For an image, `sha256` is the fingerprint of the one I saw: if your file has changed since, tell me before you use it. When `option` is `none`, none of them suits me: apply none of them. Read `comment`, then show me something else, or ask me.
 4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.
 5. Anything else: you have no answer. Ask again, or ask me here.
 

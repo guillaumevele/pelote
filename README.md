@@ -119,7 +119,7 @@ pelote disconnect && npm uninstall -g pelote-cli pelote
 </picture>
 </p>
 
-- **`open` reads your sessions and never changes them.** It writes in `~/.pelote` only: the choice that you click for [`pelote ask`](#let-an-agent-show-you-choices), and, once you are connected, its own process number, so that only one Pelote notifies. Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on with `--show-questions`. Vibe never gives it.
+- **`open` reads your sessions and never changes them.** It writes in `~/.pelote` only: the choice that you click for [`pelote ask`](#let-an-agent-show-you-choices), and, once something can wait, its own process number, so that only one Pelote notifies. Your browser gets the page from `127.0.0.1`, at an address with a key that changes at each start. The text of your conversations is neither shown nor kept, except a question if you turn that on with `--show-questions`. Vibe never gives it.
 - **Keep `~/.pelote` private.** Copies of your settings can contain keys, and [`pelote report`](mcp/README.md#from-a-script-or-another-agent) always saves its text.
 - **Pelote contacts no service to build this page or the list.** `npx` and `npm` fetch Pelote from npm. Two options ask others when you use them: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) and [plan limits](mcp/README.md#plan-limits).
 
