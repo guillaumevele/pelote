@@ -15,7 +15,7 @@ cd && npx pelote-cli@latest open
 
 This shows your Claude Code and Codex projects, with nothing to set up. To see who is waiting, [connect your agents](#connect-your-own-agents) once. The line starts with `cd`, to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command). You need macOS or Linux, and Node.js 20.19 or later.
 
-- **Pelote never answers for you.** You answer in the tool that asked. When an agent shows you [images or texts to choose from](#let-an-agent-show-you-choices), you click one on the page.
+- **Pelote never answers for you.** You answer in the tool that asked. When an agent shows you [images or texts to choose from](#let-an-agent-show-you-choices), you click one on the page. [What another program could do](mcp/LIMITS.md#choices)
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
 - **An empty list is not proof that nothing waits.** It means that nothing was reported. [What it cannot see](#what-it-can-and-cannot-see)
 

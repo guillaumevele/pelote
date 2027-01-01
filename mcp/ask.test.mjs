@@ -272,6 +272,20 @@ test('the same when the time of the second reader is over at that very moment', 
   assert.equal((await second).status, 0);
 });
 
+test('a reader that is killed while it gives the answer: the next one is told that it may be lost, and never gets it twice', async t => {
+  for (const printed of [false, true]) {
+    const w = world(t), id = two(w), app = await open(t, w);
+    await click(app, await shown(app));
+    const code = `import { writeSync } from 'node:fs'; import { waitAnswer } from ${JSON.stringify(join(import.meta.dirname, 'ask.mjs'))};
+      await waitAnswer(${JSON.stringify(id)}, ${JSON.stringify(w.state)}, 1, note => { if (${printed}) writeSync(1, JSON.stringify(note)); process.kill(process.pid, 'SIGKILL'); });`;
+    const killed = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+    assert.deepEqual([killed.signal, killed.stdout.includes('"option":"B"')], ['SIGKILL', printed]);
+    const { status, out, stderr } = wait(w, id);
+    assert.deepEqual([status, out], [4, { status: 'already_read' }]);
+    assert.match(stderr, /may have been stopped before it showed it/);
+  }
+});
+
 test('an answer that went out in part is not given again', async t => {
   const w = world(t), id = two(w), app = await open(t, w);
   await click(app, await shown(app));

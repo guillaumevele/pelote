@@ -470,7 +470,7 @@ else if (command === 'open') {
       if (status !== 'answered') give({ status });
       process.exitCode = { answered: 0, waiting: 3, already_read: 4, unknown: 4 }[status];
       if (status === 'waiting') console.error(`No answer yet. This is not a yes. To go on waiting, run: ${again(asking.wait)}`);
-      if (status === 'already_read') console.error('This answer was already read, and it is given only once. If you do not have it, ask again.');
+      if (status === 'already_read') console.error('An agent already read this answer, and it is given only once. It may have been stopped before it showed it: if you do not have the answer, ask again.');
       if (status === 'unknown') console.error('No question has this identifier. It may be over: a question stays for a day. This is not a yes.');
     } else {
       const id = openAsk(asking, home, projectHere());

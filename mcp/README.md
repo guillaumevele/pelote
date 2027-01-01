@@ -45,7 +45,7 @@ It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` 
 - **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown.
 - **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and the page names the settings folders it does not hear.
 - **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought.
-- **What it writes.** Nothing in your sessions or your settings. It saves the choice that you click for [`pelote ask`](#ask-the-person-to-choose), and never answers for you.
+- **What it writes.** Nothing in your sessions or your settings. It saves the choice that you click for [`pelote ask`](#ask-the-person-to-choose), and never answers for you. [What another program could do](LIMITS.md#choices)
 - **Who can open it.** Only this computer: it listens on `127.0.0.1`. The address holds a key that changes at each start, and other sites are refused.
 
 [Which files, how many, and what may be missing](LIMITS.md#the-page)
@@ -256,7 +256,7 @@ It waits for 90 seconds at most, or for `--timeout SECONDS`, up to 3600, and pri
 | --- | --- | --- |
 | `answered` | `option` is the letter, `A` for the first choice that you gave. `image` or `text` says what it was, `sha256` is the fingerprint of the image that was shown, and `comment` holds the words of the person. | 0 |
 | `waiting` | **No answer yet. This is not a yes.** Run the same line again: nothing is lost. | 3 |
-| `already_read` | The answer was given before, and is given only once | 4 |
+| `already_read` | An agent took the answer before, and it is given only once. If that agent was killed at that moment, the answer may be lost: ask again. | 4 |
 | `unknown` | No question has this identifier, or it is over | 4 |
 
 An error prints no JSON, and ends with 1, or with 2 when an option is wrong.
@@ -270,7 +270,7 @@ Put these lines in the `CLAUDE.md` or the `AGENTS.md` of your project:
 
 When I have to choose between 2 to 4 images or texts, show them to me with Pelote. Never choose for me.
 
-1. Run `pelote ask "Your question" --image a.png --image b.png`, or `--text "..."` for words. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
+1. Run `pelote ask "Your question" --image a.png --image b.png`, or `--text "..."` for words. In the question, say what you were doing, why you stopped and what I choose, in 300 characters at most: I may come from another project. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
 2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
 3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else.
 4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.
