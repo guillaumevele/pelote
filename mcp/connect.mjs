@@ -319,7 +319,8 @@ function plan(id, home, asked) {
     if (same && record && !step.switched) return { ...step, state: 'already' };
     // The new version takes the place of the file, so a protection that the person chose would not stop it. Disconnect still gives back what it took.
     if (step.before) try { accessSync(step.target, constants.W_OK); } catch {
-      const other = process.getuid && statSync(step.target).uid !== process.getuid();
+      // Only in a folder of the person: what a system keeps elsewhere, such as the store of Nix, was never theirs.
+      const mine = path => !process.getuid || statSync(path).uid === process.getuid(), other = !mine(step.target) && mine(dirname(step.target));
       return { ...step, state: 'refused', why: other ? `this file belongs to another user of this computer, as a command run with sudo may leave it. If it should be yours, run: sudo chown "$(id -un)" ${quote(step.target)}` : 'this file is read-only, so Pelote leaves it as it is. Make it writable, then run connect again' };
     }
     step.after = file.write(wanted, text);

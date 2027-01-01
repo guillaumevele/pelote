@@ -88,11 +88,20 @@ test('settings left to the administrator by an earlier sudo get the command that
   const w = world(t, { codex: null }), file = w.file('claude');
   put(file, '{"model":"opus"}');
   chmodSync(file, 0o444);
-  // Nobody can give a file away without being the administrator, so here the person is another one.
-  const { status, stdout } = spawnSync(process.execPath, ['--import', `data:text/javascript,process.getuid=()=>${process.getuid() + 1}`, join(import.meta.dirname, 'pelote.mjs'), 'connect', '--yes'], { env: w.env, encoding: 'utf8' });
+  // Nobody can give a file away without being the administrator, so here only its owner is made up.
+  const given = part => 'data:text/javascript,' + encodeURIComponent(`import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+    const stat = fs.statSync;
+    fs.statSync = (path, options) => { const found = stat(path, options); if (found && String(path).includes(${JSON.stringify(part)})) found.uid = process.getuid() + 1; return found; };
+    syncBuiltinESMExports();`);
+  const connect = part => spawnSync(process.execPath, ['--import', given(part), join(import.meta.dirname, 'pelote.mjs'), 'connect', '--yes'], { env: w.env, encoding: 'utf8' });
+  const { status, stdout } = connect('settings.json');
   assert.equal(status, 1);
   assert.match(stdout, /Claude Code: not connected, this file belongs to another user[^\n]* sudo chown "\$\(id -un\)" '[^\n]*settings\.json'/);
   assert.doesNotMatch(stdout, /read-only|Make it writable/);
+  // A file in a folder of the system, such as the store of Nix, was never the person's: never say to take it.
+  const store = connect(dirname(file)).stdout;
+  assert.match(store, /this file is read-only/);
+  assert.doesNotMatch(store, /sudo|chown/);
 });
 
 test('with sudo in the home of a person, connect and disconnect change nothing', { skip }, t => {
