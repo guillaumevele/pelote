@@ -18,4 +18,4 @@ For example: a project, a web page or another user of the computer that makes Pe
 
 A program that already runs under your account can read and change your files, with or without Pelote.
 
-There is no private way to report a flaw here yet. Please do not write its details in a public issue.
+To report one, use [Report a vulnerability](https://github.com/guillaumevele/pelote/security/advisories/new): only the maintainer sees it. Please do not write its details in a public issue.
