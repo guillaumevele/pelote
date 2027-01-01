@@ -398,11 +398,13 @@ turn=
 case $1 in claude|codex) case $input in *'"hook_event_name":"Stop"'*|*'"hook_event_name": "Stop"'*) turn=turn ;; esac ;; esac
 if [ "$2" = close ] && [ -z "$turn" ]; then
   # An ended turn concerns its own session only: do not start Node.js for every step of the others.
+  # One search for all of them: one for each would slow every step of the agent once many sessions have ended.
+  ended=
   for wait in "$1"-*.json "$1"-open.*; do
-    [ -e "$wait" ] || continue
-    case $wait in *-turn.json) grep -qF "\\"session\\":\\"$session\\"" "$wait" 2>/dev/null || { wait=; continue; } ;; esac
-    break
+    case $wait in *-turn.json) ended=ended wait=; continue ;; esac
+    [ -e "$wait" ] && break
   done
+  if [ ! -e "$wait" ] && [ -n "$ended" ] && grep -qsF "\\"session\\":\\"$session\\"" "$1"-*-turn.json; then wait=.; fi
   # What the other client left is removed after a day, even if that client never runs again.
   if [ ! -e "$wait" ]; then
     for wait in *.json*; do [ -e "$wait" ] && break; done
