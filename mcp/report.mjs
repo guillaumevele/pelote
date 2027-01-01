@@ -41,8 +41,14 @@ export function parseReport(words) {
   return { waiting, project, choices };
 }
 
+// The project of this folder, and its place next to the waits that Claude Code and Codex have in it.
+export function projectHere(cwd = process.cwd()) {
+  const root = projectRoot(cwd);
+  return { project: basename(root).trim() || 'Computer', place: short(root) };
+}
+
 export function openReport({ waiting, project, choices }, home, cwd = process.cwd()) {
-  const folder = reportsFolder(home), root = projectRoot(cwd), here = basename(root).trim() || 'Computer';
+  const folder = reportsFolder(home), { project: here, place: root } = projectHere(cwd);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   let open = 0;
   for (const name of readdirSync(folder).filter(name => own.test(name))) {
@@ -55,7 +61,7 @@ export function openReport({ waiting, project, choices }, home, cwd = process.cw
   const id = randomBytes(6).toString('hex'), file = join(folder, id + '.json');
   const text = clean(waiting, 200) + (choices.length ? ` (${clean(choices.map(choice => clean(choice, 60)).join(' / '), 200)})` : '');
   // The name of this folder joins the waits that Claude Code and Codex have in it.
-  const place = name === here ? short(root) : short('report\n' + name);
+  const place = name === here ? root : short('report\n' + name);
   writeFileSync(file + '.new', JSON.stringify({ project: name, place, at: new Date().toISOString(), text }), { mode: 0o600, flag: 'wx' });
   renameSync(file + '.new', file);
   return id;

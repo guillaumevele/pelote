@@ -1,11 +1,13 @@
 // "pelote open": the interface of docs/index.html, with the sessions of this computer instead of the made-up ones.
-// One local address, for reading only. Nothing leaves the computer. Once tools are connected, it notes its number in the Pelote folder, so that only one Pelote notifies.
+// One local address. Nothing leaves the computer. It reads, and writes two things in the Pelote folder only: the answer that the person clicks to a "pelote ask",
+// and, once tools are connected, its own number, so that only one Pelote notifies.
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { askedImage, isReply, readAsks, saveAnswer, sweepAsks } from './ask.mjs';
 import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
 import { onlyOne, systemNotifier, wording } from './notify.mjs';
 import { homeFirst, outside, program } from './programs.mjs';
@@ -78,9 +80,9 @@ function apart({ key, id }, twins, home) {
   return clean(mine.join('/')) || '/';
 }
 
-// What the page shows. No path, no title and no text of a conversation.
+// What the page shows. No path, no title and no text of a conversation. "asks" holds what agents wrote for "pelote ask".
 // "command" starts Pelote again from this terminal: the page adds what to do.
-export function snapshot({ read, waits = [], hooks = {}, command, home = homedir(), folders, notify }) {
+export function snapshot({ read, waits = [], asks = [], hooks = {}, command, home = homedir(), folders, notify }) {
   const now = read.at, projects = new Map(), byPlace = new Map();
   const project = (key, name, places) => {
     let row = projects.get(key);
@@ -105,7 +107,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     // A decision of a list is known as of a date: it is never a wait of this moment.
     (wait.kind === 'list' ? row.decisions : row.waits).push({
       id: 'w' + createHash('sha256').update(String(wait.key)).digest('hex').slice(0, 12), tool: wait.client, name: clean(wait.name), kind: wait.kind, at: Date.parse(wait.at),
-      ...wait.quiet && { quiet: true }, ...wait.text && { text: clean(wait.text, 400) }, ...wait.terminal && { terminal: wait.terminal }, ...wait.list && { list: clean(wait.list), imported: Boolean(wait.imported) }
+      ...wait.kind === 'ask' && { ask: wait.key }, ...wait.quiet && { quiet: true }, ...wait.text && { text: clean(wait.text, 400) }, ...wait.terminal && { terminal: wait.terminal }, ...wait.list && { list: clean(wait.list), imported: Boolean(wait.imported) }
     });
   }
   const twins = new Map();
@@ -134,7 +136,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     tools: Object.keys(folders).map(id => ({ id, name: clientNames[id], found: Boolean(read.found[id]), ...read.barred[id] && { barred: true }, sessions: read.sessions.filter(session => session.tool === id).length,
       folders: folders[id].map(folder => shortPath(join(folder, id === 'claude' ? 'projects' : 'sessions'), home)) })),
     hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken'), ...hooks.update && { update: hooks.update } },
-    command: homeFirst(`${heard.other}${command} connect`), run: command, ...notify && { notify }, projects: rows
+    command: homeFirst(`${heard.other}${command} connect`), run: command, ...notify && { notify }, asks, projects: rows
   };
 }
 
@@ -172,15 +174,38 @@ function everyFolder() {
 
 const same = (a, b) => { const [x, y] = [a, b].map(text => createHash('sha256').update(text).digest()); return timingSafeEqual(x, y); };
 
-export function createApp({ page = loadPage(), state, key = randomBytes(24).toString('base64url') }) {
+// The questions of "pelote ask", and the only way to answer them. A token is made from the question as it was shown, with a secret that ends with this process:
+// it fits no other question, no other choices, and no page of before. The first answer that is saved is the only one.
+export function askDesk(home) {
+  const secret = randomBytes(32), token = (name, raw) => createHmac('sha256', secret).update(name + '\n' + raw).digest('base64url');
+  return {
+    list: () => readAsks(home()).map(({ name, raw, question, project, at, options }) => ({ id: name, token: token(name, raw), question, project: clean(project), at: Date.parse(at),
+      options: options.map(({ image, text }) => image === undefined ? { text } : { image }) })),
+    image: (name, number) => askedImage(home(), name, number),
+    answer: sent => saveAnswer(home(), sent.ask, sent, raw => same(sent.token, token(sent.ask, raw)))
+  };
+}
+
+// At most 16 KB, then the wire is cut.
+const bodyOf = request => new Promise((done, failed) => {
+  const parts = [];
+  let length = 0;
+  request.on('data', part => { length += part.length; if (length > 16_384) { request.pause(); done(); } else parts.push(part); })
+    .on('end', () => done(Buffer.concat(parts).toString('utf8'))).on('error', failed);
+});
+
+export function createApp({ page = loadPage(), state, desk, key = randomBytes(24).toString('base64url') }) {
   const headers = {
     'Content-Security-Policy': policy(page), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
     'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
   };
+  const replies = { saved: 200, absent: 400, answered: 409, changed: 409, over: 410 };
   let launch;
   const server = createServer({ maxHeaderSize: 16_384 }, async (request, response) => {
     const answer = (code, type, body) => {
-      response.writeHead(code, { ...headers, 'Content-Type': type + '; charset=utf-8', 'Content-Length': Buffer.byteLength(body), ...code === 405 && { Allow: 'GET, HEAD' } });
+      // What was refused may still be sending.
+      const refused = code >= 400 && !['GET', 'HEAD'].includes(request.method);
+      response.writeHead(code, { ...headers, 'Content-Type': type.startsWith('image/') ? type : type + '; charset=utf-8', 'Content-Length': Buffer.byteLength(body), ...refused && { Connection: 'close' }, ...code === 405 && { Allow: 'GET, HEAD' } });
       response.end(request.method === 'HEAD' ? undefined : body);
     };
     const refuse = (code, why) => answer(code, 'text/plain', why + '\n');
@@ -188,8 +213,8 @@ export function createApp({ page = loadPage(), state, key = randomBytes(24).toSt
     // A site that makes its own name point here still sends that name.
     if (host !== own) return refuse(403, 'Refused: open the address printed in the terminal.');
     if (origin !== undefined && origin !== 'http://' + own) return refuse(403, 'Refused: another site asked.');
-    if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'Pelote only reads.');
-    const [, given, name, ...more] = request.url.split('?')[0].split('/');
+    const [, given, name, ...more] = request.url.split('?')[0].split('/'), replying = desk && request.method === 'POST' && name === 'answer' && !more.length;
+    if (!replying && !['GET', 'HEAD'].includes(request.method)) return refuse(405, 'This address can only be read.');
     if (launch && request.method === 'GET' && name === '' && !more.length && same(given, launch.once)) {
       const late = Date.now() > launch.until;
       launch = undefined;
@@ -197,9 +222,27 @@ export function createApp({ page = loadPage(), state, key = randomBytes(24).toSt
     }
     if (name === undefined || more.length || !same(given, key)) return refuse(403, 'Refused: this address is out of date. Open the one printed in the terminal.');
     if (name === '') return answer(200, 'text/html', page);
-    if (name !== 'state.json') return refuse(404, 'Nothing here.');
-    // The page may be opened from another site or from a mail, but only the page itself reads the state.
+    const [, asked, number] = desk && name.match(/^image-([0-9a-f]{24})-([1-4])$/) || [];
+    if (!replying && !asked && name !== 'state.json') return refuse(404, 'Nothing here.');
+    // The page may be opened from another site or from a mail, but only the page itself reads the state and answers.
     if (site !== undefined && site !== 'same-origin') return refuse(403, 'Refused: another site asked.');
+    if (asked) {
+      const image = desk.image(asked, +number);
+      return image ? answer(200, image.type, image.data) : refuse(404, 'Nothing here.');
+    }
+    if (replying) {
+      // A browser always says where a request that writes comes from.
+      if (origin === undefined) return refuse(403, 'Refused: only the page can answer.');
+      if (!/^application\/json(;|$)/.test(request.headers['content-type'] ?? '')) return refuse(415, 'Refused: this is not what the page sends.');
+      let sent;
+      try {
+        const body = await bodyOf(request);
+        if (body === undefined) return refuse(413, 'Refused: this is too long.');
+        sent = JSON.parse(body);
+      } catch { return refuse(400, 'Refused: this cannot be read.'); }
+      if (!isReply(sent)) return refuse(400, 'Refused: this is not an answer.');
+      try { const status = desk.answer(sent); return answer(replies[status], 'application/json', JSON.stringify({ status })); } catch { return refuse(500, 'The answer could not be saved.'); }
+    }
     try { answer(200, 'application/json', JSON.stringify(await state())); } catch { refuse(500, 'Pelote could not read the sessions.'); }
   });
   server.keepAliveTimeout = 5000;
@@ -257,7 +300,7 @@ export function watchWaits({ send, read = readHooks, every = 1000, mine = () => 
 // "notify" is false to stay silent, or what shows a notification.
 // "update" gives the line to run when the hooks are those of another version.
 export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier(), update = () => undefined }) {
-  const folders = everyFolder(), reader = createReader({ folders });
+  const folders = everyFolder(), reader = createReader({ folders }), desk = askDesk(peloteHome);
   let working, place, told = notify ? 'on' : notify === false ? 'off' : 'none', unwatch = () => {};
   // By slices, so that a page which asks meanwhile gets what is already known.
   // Forgotten only once it was noted: a reading may end before the first "await".
@@ -265,9 +308,11 @@ export async function open({ browser = true, port, command, say = console.log, n
   const state = async () => {
     if (reader.due()) await Promise.race([work(), rest(1500)]);
     const { waits, hooks } = readHooks();
-    return snapshot({ read: reader.sessions(), waits, hooks: { ...hooks, update: hooks.unreadable ? undefined : update() }, command, folders, notify: told });
+    let asks = [];
+    try { asks = desk.list(); } catch { /* said by the doubt of the hooks */ }
+    return snapshot({ read: reader.sessions(), waits, asks, hooks: { ...hooks, update: hooks.unreadable ? undefined : update() }, command, folders, notify: told });
   };
-  const app = createApp({ state });
+  const app = createApp({ state, desk });
   await listen(app.server, port);
   work().catch(() => {});
   const address = app.address();
@@ -277,10 +322,12 @@ export async function open({ browser = true, port, command, say = console.log, n
   // A terminal that closes ends what it shows. Started in the background, with its words in a file, Pelote goes on:
   // Node.js forgets what "nohup" asked for, so it has to be said here.
   process.on('SIGHUP', process.stdout.isTTY ? stop : () => {});
-  say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes no settings. Press Ctrl C to stop.`);
+  say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes no settings. It never answers for you: it only saves the choice that you click. Press Ctrl C to stop.`);
   // Said once in the terminal. The next ones are still tried, and the page follows.
   let complained = false;
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
+  // Questions that nobody answered in a day.
+  setInterval(() => { try { sweepAsks(peloteHome()); } catch { /* not readable: the page says so */ } }, 60_000).unref();
   let other;
   const mine = () => {
     const before = other;

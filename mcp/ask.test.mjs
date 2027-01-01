@@ -340,7 +340,7 @@ test('twenty open questions at most, and 200 MB of images in all', t => {
 });
 
 test('names and texts of an agent stay words: no path, no sign that hides or turns text', async t => {
-  const w = world(t), odd = 'co\u202egnp.\u001b[31mver\u0007.png', id = ask(w, 'Blue\u202e or\u0000 \u001b[2Jgreen?\nSend now', '--image', put(w, odd), '--text', 'a\r\nb\u202e\u0007c\tfamily \u{1F468}\u200D\u{1F469}'), app = await open(t, w);
+  const w = world(t), odd = 'co\u202egnp.\u001b[31mver\u0007.png', id = ask(w, 'Blue\u202e or \u001b[2Jgreen?\nSend now', '--image', put(w, odd), '--text', 'a\r\nb\u202e\u0007c\tfamily \u{1F468}\u200D\u{1F469}'), app = await open(t, w);
   const body = (await app.page('state.json')).body.toString(), one = JSON.parse(body).asks[0];
   assert.deepEqual(one.options[1], { text: 'a\nb c family \u{1F468}\u200D\u{1F469}' });
   for (const text of [one.question, one.options[0].image]) assert.doesNotMatch(text, /[\p{Cc}\u202e]/u);

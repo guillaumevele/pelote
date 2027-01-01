@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { asksFolder, readAsks } from './ask.mjs';
 import { canonical, listsFolder, readLists } from './lists.mjs';
 import { damagedLine } from './toml.mjs';
 
@@ -80,7 +81,7 @@ const reportName = /^[0-9a-f]{12}\.json$/;
 export const isReport = note => Object.keys(note ?? {}).join() === 'project,place,at,text' && [note.project, note.text].every(value => typeof value === 'string' && /\S/.test(value)) &&
   /^[0-9a-f]{12}$/.test(note.place) && Number.isFinite(Date.parse(note.at));
 // An empty list is worth showing as soon as something can fill it.
-export const isUsed = (home = peloteHome()) => isConnected(home) || existsSync(reportsFolder(home)) || existsSync(listsFolder(home));
+export const isUsed = (home = peloteHome()) => isConnected(home) || existsSync(reportsFolder(home)) || existsSync(listsFolder(home)) || existsSync(asksFolder(home));
 
 // Looks in the raw text, where an editor may have written the quote as \u0027.
 export const mentions = text => new RegExp(`hook\\.sh(?:'|\\\\u0027) (${ids}) (open|close)`).test(text);
@@ -221,14 +222,16 @@ export function lastHeard(home = peloteHome()) {
 
 // The notes that are there and cannot be read. One that goes away between two reads was answered.
 function unread(home) {
-  return [[join(home, 'waits'), new RegExp(`^(${ids})-.*\\.json$`)], [reportsFolder(home), reportName]].flatMap(([folder, own]) => {
+  const asks = [];
+  try { readAsks(home, asks); } catch { asks.push(asksFolder(home)); }
+  return [...asks, ...[[join(home, 'waits'), new RegExp(`^(${ids})-.*\\.json$`)], [reportsFolder(home), reportName]].flatMap(([folder, own]) => {
     try {
       return list(folder).filter(name => own.test(name)).map(name => join(folder, name)).filter(file => {
         try { JSON.parse(readFileSync(file, 'utf8')); } catch (error) { return error.code !== 'ENOENT'; }
         return false;
       });
     } catch { return [folder]; }
-  });
+  })];
 }
 
 export const silentNames = (home = peloteHome()) =>
@@ -347,6 +350,8 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
       if (isReport(note)) rows.push({ client: 'report', kind: 'report', ...note, key: name });
     } catch { /* closed between the two reads, or said by unread */ }
   }
+  // The name, never the identifier: only the agent that asked may read the answer.
+  try { for (const { name, project, place, at, question } of readAsks(home)) rows.push({ client: 'ask', kind: 'ask', project, place, at, text: question, key: name }); } catch { /* said by unread */ }
   // Imported: known as of a date, never as a wait of this moment. One file may hold two projects of the same name.
   for (const { key, name: list, imported, at, rows: asks } of readLists(home)) for (const [i, { project, id, text }] of asks.entries()) {
     rows.push({ client: 'list', kind: 'list', project, place: createHash('sha256').update(JSON.stringify(['list', key, project, id])).digest('hex').slice(0, 12), at, text, list, imported, key: `${key} ${i}` });
@@ -361,9 +366,10 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   // Two folders of the same name: the start of the identifier tells them apart.
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   const waits = rows.map(row => ({
-    ...row, name: clientNames[row.client] ?? (row.kind === 'list' ? row.imported ? 'Imported list' : 'Your file' : 'Report'), title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
+    ...row, name: clientNames[row.client] ?? (row.kind === 'list' ? row.imported ? 'Imported list' : 'Your file' : row.kind === 'ask' ? 'Choice' : 'Report'), title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
     // Without a client to look at, an hour of silence is not proof of waiting, nor of an answer.
-    quiet: row.kind !== 'list' && (row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour))
+    // A choice can be made for a day, whoever waits for it: its agent comes back to read it.
+    quiet: !['list', 'ask'].includes(row.kind) && (row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour))
     // One rule: what waits right now, oldest first, then what was imported, oldest first.
   })).sort((a, b) => (a.kind === 'list') - (b.kind === 'list') || a.at.localeCompare(b.at));
   // A turn that ended in a session since closed asks for nothing any more.
@@ -377,6 +383,7 @@ export const isDone = row => row.kind === 'turn' && !row.asks;
 
 export function describe({ kind, name, text, quiet, asks }, short = false) {
   if (kind === 'list') return `Decide: ${text}`;
+  if (kind === 'ask') return `Choose on the page of "pelote open": ${text}`;
   if (kind === 'report') return quiet ? `Reported more than an hour ago, and not closed: ${text}` : `Reported: ${text}`;
   if (quiet) return `Check ${name}: it stopped, or went silent, before an answer was seen.`;
   if (kind === 'turn') return !asks ? `The turn ended in ${name}.` : text ? `Reply in ${name}: ${text}` : `Reply to a question in the chat of ${name}.`;

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// pelote open | notify | connect | disconnect | waiting | next | report | add | remove | demo. Needs Node.js only, no package.
+// pelote open | notify | connect | disconnect | waiting | next | report | ask | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
-import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync, writeSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { homeFirst } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
-import { clearReports, closeReport, openReport, parseReport } from './report.mjs';
+import { clearAsks, openAsk, parseAsk, waitAnswer } from './ask.mjs';
+import { clearReports, closeReport, openReport, parseReport, projectHere } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // npx puts its .bin on PATH for one command only. A new terminal needs
@@ -56,6 +57,7 @@ const usage = `Usage: ${me} <command>
 
   open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
                                        On this computer only. It reads your sessions and changes no settings.
+                                       It saves the choice that you click for "ask", and never answers for you.
     --no-notify                        Without the notification for a new wait that lasts.
   notify                               Show a made-up notification now, to check that yours can be seen.
   connect [--yes] [--show-questions]   Listen to ${every('and')}.
@@ -81,8 +83,14 @@ const usage = `Usage: ${me} <command>
                                        For a script, or an agent that Pelote does not hear.
                                        Prints an identifier.
   report --done IDENTIFIER             That wait is over.
+  ask "Which cover?" --image a.png --image b.png
+                                       For an agent or a script: 2 to 4 choices, --image FILE or --text WORDS,
+                                       shown side by side on the page of "open". Prints an identifier.
+  ask --wait IDENTIFIER [--timeout SECONDS]
+                                       The choice that the person clicked, as JSON, once. 90 seconds at most
+                                       without --timeout. Ends with 3 when there is no answer yet: that is not a yes.
   disconnect                           Put the settings back as they were, in every connected folder.
-                                       Erases the reports and forgets the lists too.
+                                       Erases the reports and questions, and forgets the lists too.
   --version                            The version of this copy.`;
 
 function ago(at) {
@@ -328,14 +336,14 @@ const barred = () => {
 const borrowed = () => process.getuid?.() === 0 && +process.env.SUDO_UID > 0 && statSync(homedir(), { throwIfNoEntry: false })?.uid > 0;
 const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
-const report = command === 'report' ? parseReport(rest) : undefined;
+const report = command === 'report' ? parseReport(rest) : undefined, asking = command === 'ask' ? parseAsk(rest) : undefined;
 // "open" takes one value: the port.
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
-const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, demo: [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest }[command];
+const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, demo: [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest, ask: asking && rest }[command];
 // What is wrong in the line that was typed, in words. '' when only the help can answer.
 function wrong() {
-  const known = ['open', 'connect', 'waiting', 'next', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report'];
+  const known = ['open', 'connect', 'waiting', 'next', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report', 'ask'];
   if (!known.includes(command)) return command === undefined ? '' : plain(`Unknown command: ${command}`);
   if (!goodPort) return 'After --port, give a number from 0 to 65535.';
   if (command === 'next' && !allowed) return 'After next, give a tmux pane such as %5, or nothing.';
@@ -345,7 +353,7 @@ function wrong() {
   if (['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1) return 'Use one of --watch, --short and --json at a time.';
   if (rest.includes('--bell') && !rest.includes('--watch')) return 'Use --bell with --watch.';
 }
-if (['--help', '-h', 'help'].includes(command) || !report && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
+if (['--help', '-h', 'help'].includes(command) || !report && !asking && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (['--version', '-v'].includes(command) && !rest.length) console.log(version ?? 'unknown: the package.json of Pelote is missing');
 else if (wrong() !== undefined) {
   console.error([wrong(), usage].filter(Boolean).join('\n\n'));
@@ -446,8 +454,43 @@ else if (command === 'open') {
     console.error(`Pelote could not note this in ${peloteHome()} (${error.code ?? error.message}).`);
     process.exitCode = 1;
   }
+} else if (command === 'ask') {
+  const home = peloteHome(), again = id => `${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ask --wait ${id}`;
+  // Written at once and whole: the answer is given only when it really went out. JSON leaves some signs as they are, and a terminal obeys them.
+  const give = note => {
+    const text = Buffer.from(JSON.stringify(note).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')) + '\n');
+    for (let sent = 0, tries = 0; sent < text.length;) try { sent += writeSync(1, text, sent); } catch (error) {
+      if (error.code !== 'EAGAIN' || ++tries > 200) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  };
+  try {
+    if (asking.wait) {
+      const status = await waitAnswer(asking.wait, home, asking.seconds, give);
+      if (status !== 'answered') give({ status });
+      process.exitCode = { answered: 0, waiting: 3, already_read: 4, unknown: 4 }[status];
+      if (status === 'waiting') console.error(`No answer yet. This is not a yes. To go on waiting, run: ${again(asking.wait)}`);
+      if (status === 'already_read') console.error('This answer was already read, and it is given only once. If you do not have it, ask again.');
+      if (status === 'unknown') console.error('No question has this identifier. It may be over: a question stays for a day. This is not a yes.');
+    } else {
+      const id = openAsk(asking, home, projectHere());
+      console.log(id);
+      console.error(`The person answers on the page of "pelote open". To read the answer, run: ${again(id)}`);
+    }
+  } catch (error) {
+    console.error(error.why ? plain(`Nothing was asked: ${error.why}.`) : error.kept ? `The answer could not be printed (${error.code ?? error.message}). It is still there: run the same command again.`
+      : asking.wait ? `Pelote cannot read its questions in ${home} (${error.code ?? 'damaged'}). This is not a yes.`
+        : `Nothing was asked: Pelote cannot write in ${home} (${error.code === 'ENOSPC' ? 'the disk is full' : error.code ?? error.message}).`);
+    process.exitCode = 1;
+  }
 } else if (command === 'disconnect') {
   const home = process.env.PELOTE_EXPECT_HOME || peloteHome();
+  let asks = false;
+  try { asks = clearAsks(home); if (asks) console.log('Questions: erased.'); } catch {
+    asks = true;
+    process.exitCode = 1;
+    console.log(`Questions: some could not be erased from ${peloteHome()}. Correct its rights, then run disconnect again.`);
+  }
   let reports = false;
   try { reports = clearReports(home); if (reports) console.log('Reports: erased.'); } catch {
     reports = true;
@@ -461,7 +504,7 @@ else if (command === 'open') {
     console.log(`Lists: some could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again.`);
   }
   const results = disconnect(home);
-  if (!results.length && !reports && !lists) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
+  if (!results.length && !reports && !lists && !asks) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: id === 'opencode' ? 'Pelote removed. This file was its plugin, so all of it was deleted' : 'Pelote removed, everything else kept',
     replaced: `this file has no hook of Pelote any more, so it was left alone. If the one that was connected moved, run disconnect again with ${folderVariable[id]} set to its new folder`,
