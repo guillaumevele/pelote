@@ -8,6 +8,7 @@ import { parseJSON } from './json.mjs';
 import { dropNote } from './notify.mjs';
 import { outside, program } from './programs.mjs';
 import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, hooksOff, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
+import { damagedLine } from './toml.mjs';
 import { older, versions } from './versions.mjs';
 
 const closing = ['PostToolUse', 'UserPromptSubmit', 'Stop', 'SubagentStop', 'Interrupt', 'SessionEnd'];
@@ -309,6 +310,9 @@ function plan(id, home, asked) {
     const clean = file.without(data, home);
     // A command of Pelote that was changed by hand would stay beside the new one, and run too.
     if (id === 'vibe' && mentions(clean)) return { ...step, state: 'refused', why: `${byHand}, then run connect again` };
+    // Only here: disconnect still finds its own lines in a damaged file.
+    const bad = id === 'vibe' && damagedLine(text);
+    if (bad) return { ...step, state: 'refused', why: `line ${bad} of this file is damaged, so ${step.name} may not read it. Nothing was changed. Correct it, then run connect again` };
     const known = connections(home).filter(row => row.id === id);
     const record = known.find(row => row.file === step.target);
     // A new name for each connection: hooks that were moved away and missed by disconnect never speak for a later one.
