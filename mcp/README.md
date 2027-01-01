@@ -17,7 +17,7 @@ npm install -g --allow-git=all "github:guillaumevele/pelote#v1.4.1"
 
 The line names one version, in quotes: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. Until then the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
 
-Without installing, `cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.1"` stands for `pelote` in every command. It takes a few seconds more each time. Keep the `cd`, which goes to your home folder: `npx` obeys the folder it starts in, and a project that you do not trust could make it run another program. The installed command does not have this problem. From your home folder, give `add` the full address of its file, and `report` the name of the project with `--project`.
+Without installing, start a command with `cd && npx --allow-git=all "github:guillaumevele/pelote#v1.4.1"` in the place of `pelote`. It takes a few seconds more each time. Keep the `cd`, which goes to your home folder: `npx` obeys the folder it starts in, and a project that you do not trust could make it run another program. The installed command does not have this problem. If something comes before `pelote`, such as `nohup` or `PELOTE_HOME=...`, put it after the `&&`, as in [this line](#without-a-terminal). From your home folder, give `add` the full address of its file, and `report` the name of the project with `--project`.
 
 Never use `sudo` with `pelote connect`. If you did with an earlier version, give the files back to yourself: `sudo chown -R "$(id -un)" ~/.pelote`, and the same for each settings file that `connect` names. Then run `pelote connect` again.
 
@@ -72,6 +72,12 @@ Notifications stop when `pelote open` stops. This line starts it in the backgrou
 
 ```sh
 (umask 077; nohup pelote open > ~/.pelote-open.log 2>&1 &)
+```
+
+Without installing:
+
+```sh
+(umask 077; cd && nohup npx --allow-git=all "github:guillaumevele/pelote#v1.4.1" open > ~/.pelote-open.log 2>&1 &)
 ```
 
 The file holds the address of the page. To stop it:

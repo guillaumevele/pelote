@@ -34,3 +34,11 @@ test('every command of the guides is one that Pelote knows', () => {
   }
   assert.ok(seen > 15, String(seen));
 });
+
+test('without installing, nothing stands between the start of a line and its cd', () => {
+  // macOS has a program named cd, which changes nothing: after nohup or a variable, npx would start in the project.
+  for (const file of guides) assert.doesNotMatch(read(file), /(?:\b(?:nohup|sudo|exec|env|time|command)|\b[A-Z_]+=[^\s`]*)\s+cd\b/, file);
+  const text = read('mcp/README.md'), npx = text.match(/`cd && npx ([^`]*pelote[^`]*)`/)[1];
+  for (const [line, before, after] of text.matchAll(/^(\(umask 077; )nohup pelote (open .*)$/gm)) assert.ok(text.includes(`\n${before}cd && nohup npx ${npx} ${after}\n`), line);
+  assert.match(text, /^\(umask 077; nohup pelote open /m);
+});
