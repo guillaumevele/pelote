@@ -297,7 +297,7 @@
   };
   const forget = () => {
     const live = new Set(S.asks?.map(one => one.token));
-    for (const [key, { url }] of pictures) if (!live.has(key.split(' ')[0]) && ![...drafts.values()].some(mine => mine.status === 'saved' && mine.token === key.split(' ')[0])) { if (url) URL.revokeObjectURL(url); pictures.delete(key); }
+    for (const [key, { url }] of pictures) if (!live.has(key.split(' ')[0]) && ![...drafts.values()].some(mine => ['sending', 'saved'].includes(mine.status) && mine.token === key.split(' ')[0])) { if (url) URL.revokeObjectURL(url); pictures.delete(key); }
   };
   const face = (one, i, alone = false) => {
     const { image, text } = one.options[i], seen = image === undefined ? undefined : picture(one, i);
@@ -323,14 +323,17 @@
         <p class="po-note" role="status" ${['changed', 'failed'].includes(now.status) ? 'data-grave' : ''}>${say(status)}</p><button type="button" class="b" data-po-envoi="${one.id}" ${!now.option || sending ? 'disabled' : ''}>${now.option === 'none' ? say('askNoneSend') : now.option ? say('askSendOne', { t: now.option }) : say('askSend')}</button></div></div>`;
   };
   // The same image, as large as the window. It only shows: nothing is picked or sent from there.
+  let enlarged;
   const enlarge = (one, i) => {
     const large = document.createElement('dialog'), letter = letters[i];
     large.id = 'po-grand';
+    large.dataset.brut = '';
     large.setAttribute('aria-label', `${letter} ${one.options[i].image}`);
     large.innerHTML = `<p><b>${letter}</b> <span>${safe(one.options[i].image)}</span><button type="button" class="b">${say('askZoomEnd')}</button></p><img src="${picture(one, i).url}" alt="">`;
     large.addEventListener('click', () => large.close());
-    large.addEventListener('close', () => large.remove());
+    large.addEventListener('close', () => { large.remove(); enlarged = undefined; });
     document.body.append(large);
+    enlarged = { large, name: 'ask-' + one.id, token: one.token };
     large.showModal();
   };
   const send = async one => {
@@ -391,6 +394,7 @@
     if (!(page in V) && !project(page) && !isAsk(page)) page = '';
     menus();
     forget();
+    if (enlarged && (page !== enlarged.name || asked(page)?.token !== enlarged.token)) enlarged.large.close();
     rendre(m, isAsk(page) ? askView(page) : project(page) ? projectView(project(page)) : V[page](), shown !== page);
     shown = page;
     const input = document.getElementById('po-q');

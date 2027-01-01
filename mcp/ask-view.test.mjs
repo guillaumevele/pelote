@@ -18,12 +18,14 @@ const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setI
 async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {} } = {}) {
   const heard = {}, drawn = {}, sent = [], focused = [], nothing = () => '', asked = [];
   const element = key => ({ focus: () => focused.push(key), id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
+  // The window of an enlarged image: what it was given, and whether it is still open.
+  const large = () => view.large = { dataset: {}, acts: {}, open: false, setAttribute: nothing, addEventListener(type, act) { this.acts[type] = act; }, showModal() { this.open = true; }, close() { this.open = false; this.acts.close?.(); }, remove: nothing };
   const on = (type, act) => { (heard[type] ??= []).push(act); };
   const view = { now, sent, asked, focused, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
   const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: nothing, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
     URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; },
     peloteOpen: { ask: async () => ({ ok: !view.gone, status: 403, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
-    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: element },
+    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: key => key === 'dialog' ? large() : element(key), body: { append: nothing } },
     eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: element('m'), D: {}, CHAT: {}, $: key => ({ id: key }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
     rendre: (where, html) => { drawn[where.id] = html; }, menus: nothing, dessine: nothing, va: nothing, lit: nothing, frais: nothing, pose1: nothing, entre: nothing, reveil: nothing, ecris: nothing });
   page.window = page;
@@ -34,6 +36,7 @@ async function screen(now, { image = async () => ({ ok: true, blob: async () => 
     go: async where => { page.va(where); await settle(); },
     look: async next => { view.now = next; fire('visibilitychange', {}); await settle(); },
     pick: async value => { fire('change', { target: { name: 'po-choix', value } }); await settle(); },
+    enlarge: async i => { fire('click', { target: { closest: one => one === '[data-po-loupe]' ? { dataset: { poLoupe: String(i) } } : null } }); await settle(); },
     write: value => fire('input', { target: { id: 'po-mot', value } }),
     send: async (real = true) => { fire('click', { isTrusted: real, target: { closest: one => one === '[data-po-envoi]' ? { dataset: { poEnvoi: id } } : null } }); await settle(); }
   });
@@ -111,6 +114,35 @@ test('only an image that is on the screen has a button to enlarge it, outside th
   const words = await screen(state([texts]));
   await words.go(name);
   assert.doesNotMatch(words.html, /data-po-loupe/);
+});
+
+test('an enlarged image closes when its question is over or changed, and its name is left as it is', async () => {
+  for (const next of [state([]), state([{ ...images, token: 'T2' }])]) {
+    const view = await screen(state([images]));
+    await view.go(name);
+    await view.enlarge(0);
+    assert.ok(view.large.open);
+    // Without this mark, the demo that the page comes from would translate the name of the file.
+    assert.ok('brut' in view.large.dataset);
+    await view.look(state([images, later]));
+    assert.ok(view.large.open, 'the same question is still there');
+    await view.look(next);
+    assert.equal(view.large.open, false);
+  }
+});
+
+test('the image that was chosen is still shown when the question goes away before Pelote has answered', async () => {
+  const view = await screen(state([images]));
+  let done;
+  view.reply = () => new Promise(answer => { done = () => answer({ status: 200 }); });
+  await view.go(name);
+  await view.pick('A');
+  await view.send();
+  await view.look(state([]));
+  done();
+  await settle();
+  assert.match(view.text, /Answer saved: A/);
+  assert.match(view.html, /<img src="blob:one" alt="calm\.png">/);
 });
 
 test('two clicks send once', async () => {
