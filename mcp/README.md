@@ -13,7 +13,7 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 You need macOS or Linux, and Node.js 20.19 or later.
 
 ```sh
-npm install -g pelote-cli@1.5.0
+npm install -g pelote-cli@1.5.1
 ```
 
 On npm, the package is named `pelote-cli`, and the command `pelote`. If you installed Pelote from GitHub, first remove that copy with `npm uninstall -g pelote`: your connected tools stay as they are.
@@ -29,7 +29,7 @@ Never use `sudo` with `pelote connect`. If you did with an earlier version, give
 If your system refuses a global install, keep a copy instead. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install. `connect` prints the full line that works from any folder: keep the copy in place.
 
 ```sh
-git clone --depth 1 --branch v1.5.0 https://github.com/guillaumevele/pelote.git &&
+git clone --depth 1 --branch v1.5.1 https://github.com/guillaumevele/pelote.git &&
   cd pelote/mcp &&
   node pelote.mjs connect
 ```

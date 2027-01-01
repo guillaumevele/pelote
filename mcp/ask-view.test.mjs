@@ -43,11 +43,26 @@ async function screen(now, { image = async () => ({ ok: true, blob: async () => 
 }
 const button = view => view.html.match(/<button[^>]*data-po-envoi[^>]*>[^<]*/)[0];
 
-test('the home page leads to the choices, and opens none by itself', async () => {
+test('the home page shows the images in small, leads to the choices, and opens none by itself', async () => {
   const view = await screen(state([images]));
   assert.match(view.text, /A choice to make[^]*Which cover\?[^]*See the 2 choices/);
   assert.match(view.html, new RegExp(`data-p="${name}"`));
-  assert.deepEqual(view.asked, []);
+  assert.deepEqual(view.asked, [`${id},1`, `${id},2`]);
+  assert.match(view.html, /<div class="po-apercus"[^>]* aria-hidden="true">(<span><img src="blob:one" alt=""><\/span>){2}<\/div><p class="po-voir">/);
+  assert.doesNotMatch(view.html, /type="radio"/);
+  await view.look(state([images]));
+  assert.equal(view.asked.length, 2);  // Once, and not at each look.
+});
+
+test('the card of a question shows no image that it does not have, and only those of the first questions', async () => {
+  assert.doesNotMatch((await screen(state([texts]))).html, /po-apercus/);
+  const bad = await screen(state([images]), { image: async () => ({ ok: false }) });
+  assert.match(bad.html, /po-apercus"[^>]*>(<span><\/span>){2}</);
+  assert.match(bad.text, /See the 2 choices/);
+  const many = Array.from({ length: 6 }, (_, i) => ({ ...images, id: String(i).repeat(24), token: 'T' + i })), view = await screen(state(many));
+  assert.equal(view.html.match(/po-apercus/g).length, 4);
+  assert.equal(view.asked.length, 8);
+  assert.equal(view.html.match(/See the 2 choices/g).length, 6);
 });
 
 test('a question opens with nothing put forward: its title is read first, and no choice is picked, focused or coloured', async () => {

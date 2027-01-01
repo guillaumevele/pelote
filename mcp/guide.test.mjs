@@ -6,7 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 
 const root = resolve(import.meta.dirname, '..'), read = file => readFileSync(join(root, file), 'utf8');
-const guides = ['README.md', 'PHONE.md', 'AGENTS.md', 'LICENSE.md', 'CREDITS.md', 'CHANGELOG.md', 'SECURITY.md', 'mcp/README.md', 'mcp/LIMITS.md', 'mcp/extras/README.md'];
+const guides = ['README.md', 'PHONE.md', 'AGENTS.md', 'ARTWORK.md', 'CREDITS.md', 'CHANGELOG.md', 'SECURITY.md', 'mcp/README.md', 'mcp/LIMITS.md', 'mcp/extras/README.md'];
 const outside = text => text.replace(/^```[^]*?^```$/gm, '');
 // The way GitHub names a title.
 const slug = title => title.replace(/`/g, '').toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').trim().replaceAll(' ', '-');

@@ -2,6 +2,24 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
+## 1.5.1
+
+Run `pelote connect` again after this update, with the options you chose: one correction is in the file that your tools start. The lines in your settings stay the same, so Codex should not ask you to review them again. Then close the `pelote open` that still runs, and start it again.
+
+Changed:
+
+- The home page shows the images of a question in small, on its card. The button still opens them in full.
+- The license of the repository is now the plain [Apache License 2.0](LICENSE), and covers the README and the guides too. The name and the artwork stay reserved: [the list](ARTWORK.md).
+- The README begins with `pelote ask`, and is a third shorter.
+- On the page of a question, the path at the top names the project, and the button to send ends where the choices end.
+
+Corrected:
+
+- `pelote ask` left a question that nobody could read the answer of, when it was stopped or could not print the identifier. The identifier now goes out first. If it cannot, nothing is asked, and it says so.
+- A computer whose clock went back by more than a day lost the answers that still waited for their agent. The time of `--wait` no longer follows that clock either.
+- While `connect` waits for your yes, a settings file that you protect, or a link that you move, is now left alone.
+- When the folder of the waits refuses a new one, Pelote says that a wait may be missing.
+
 ## 1.5.0
 
 The hooks are the same as in 1.4.2: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again: the page of 1.4 or earlier does not show the choices of `pelote ask`.

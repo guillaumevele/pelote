@@ -62,6 +62,12 @@
 #m .po-quoi time{color:var(--g);font-size:.87rem;font-variant-numeric:tabular-nums}
 #m .po-attente .po-texte{margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
 #m .po-attente .po-note{margin-top:6px}
+/* The choices in small, whole, and never a button: the one below opens them. */
+#m .po-apercus{display:flex;gap:8px;height:112px;margin:10px 0 2px;cursor:pointer}
+#m .po-apercus span{flex:0 1 auto;min-width:56px;max-width:calc((100% - 24px)/4);border-radius:8px;overflow:hidden;background:var(--c2);box-shadow:0 0 0 1px var(--l)}
+#m .po-apercus:not(:has(:nth-child(3))) span{max-width:calc((100% - 8px)/2)}
+#m .po-apercus:has(:nth-child(3)):not(:has(:nth-child(4))) span{max-width:calc((100% - 16px)/3)}
+#m .po-apercus img{display:block;height:100%;max-width:100%;width:auto;margin:0 auto;object-fit:contain}
 #m .po-attente .po-ou{display:flex;align-items:center;gap:7px;margin-top:10px;color:var(--g);font-size:.9rem;font-weight:450}
 #m .po-ou svg{width:16px;height:16px;flex:none}
 

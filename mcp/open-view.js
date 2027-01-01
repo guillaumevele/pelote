@@ -192,11 +192,13 @@
   const wait = (one, named = true) => {
     const shownAsk = one.ask && asked('ask-' + one.ask);
     const what = kinds.has(one.kind) ? tr(one.kind) : one.name;
+    const images = shownAsk && previewed(shownAsk) ? shownAsk.options.flatMap((option, i) => option.image === undefined ? [] : [i]) : [];
+    for (const i of images) load(shownAsk, i);
     const where = toolNames[one.tool] ? tr('answer', { t: toolNames[one.tool] }) + (one.terminal ? ` · ${one.terminal}` : '') : '';
     return `<li class="po-attente" data-k="${one.id}" ${one.quiet ? 'data-doute' : ''}>
       ${named ? `<button type="button" data-p="${one.row.id}">${tuile({ id: one.row.id }, 'p')}${title(one.row)}</button>` : ''}
       <p class="po-quoi"><b>${safe(what)}</b>${Number.isFinite(one.at) ? `<time datetime="${new Date(one.at).toISOString()}">${Date.now() - one.at < 60000 ? say('fresh') : say('since', { t: lasts(Date.now() - one.at) })}</time>` : ''}</p>
-      ${shownAsk ? `<p class="po-texte" id="po-q-${shownAsk.id}">${safe(shownAsk.question)}</p><p class="po-voir"><button type="button" class="b" data-p="ask-${shownAsk.id}" aria-describedby="po-q-${shownAsk.id}">${say('askSee', { n: shownAsk.options.length })}</button></p>` : one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
+      ${shownAsk ? `<p class="po-texte" id="po-q-${shownAsk.id}">${safe(shownAsk.question)}</p>${images.length ? `<div class="po-apercus" data-p="ask-${shownAsk.id}" aria-hidden="true">${images.map(i => `<span>${picture(shownAsk, i)?.url ? `<img src="${picture(shownAsk, i).url}" alt="">` : ''}</span>`).join('')}</div>` : ''}<p class="po-voir"><button type="button" class="b" data-p="ask-${shownAsk.id}" aria-describedby="po-q-${shownAsk.id}">${say('askSee', { n: shownAsk.options.length })}</button></p>` : one.text ? `<p class="po-texte">${safe(one.text)}</p>` : ''}
       ${one.quiet ? `<p class="po-note">${say('check')}</p>` : one.kind === 'approval' && one.tool !== 'opencode' ? `<p class="po-note">${say('maybe')}${one.tool === 'codex' ? ' ' + say('maybeCodex') : ''}</p>` : one.kind === 'turn' ? `<p class="po-note">${say('guessed')}</p>` : ''}
       ${where ? `<p class="po-ou">${window.marquePixel?.(marks[one.tool]) || ''}${safe(where)}</p>` : ''}</li>`;
   };
@@ -280,6 +282,8 @@
     return mine;
   };
   const picture = (one, i) => pictures.get(`${one.token} ${i}`);
+  // Small, on the card of a question. An image can be heavy: only for the first ones.
+  const previewed = one => S.asks.indexOf(one) < 4;
   const load = async (one, i) => {
     const key = `${one.token} ${i}`;
     if (pictures.has(key)) return;
@@ -292,7 +296,7 @@
         image.src = url;
         try { await image.decode(); pictures.set(key, { url, high: image.naturalHeight > image.naturalWidth * 1.15 }); } catch { URL.revokeObjectURL(url); pictures.set(key, { bad: true }); }
       }
-      if (page === 'ask-' + one.id) dessine();
+      if (page === 'ask-' + one.id || !isAsk(page)) dessine();
     } catch { pictures.delete(key); }  // Pelote is away: again at the next look.
   };
   const forget = () => {

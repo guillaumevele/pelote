@@ -34,7 +34,7 @@ test('the package holds every file that Pelote loads, and no test', t => {
   };
   follow(about.bin.pelote);
   assert.ok(seen.size > 12, [...seen].join(' '));
-  for (const file of ['LICENSE.md', 'README.md', 'CREDITS.md', 'mcp/LICENSE', 'mcp/NOTICE', 'docs/index.html']) assert.ok(files.includes(file), file);
+  for (const file of ['LICENSE', 'NOTICE', 'ARTWORK.md', 'README.md', 'CREDITS.md', 'docs/index.html']) assert.ok(files.includes(file), file);
   assert.deepEqual(files.filter(file => /\.(test|fixture)\.|^assets\/|^\.github\/|node_modules|package-lock/.test(file)), []);
 });
 
