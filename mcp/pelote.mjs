@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // pelote open | connect | disconnect | waiting | report | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
-import { existsSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { apply, disconnect, dropTexts, eventsOf, givesNoText, installReceiver, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
@@ -13,8 +13,19 @@ import { askedHome, clientNames, connected, connections, describe, doubt, fit, f
 // the actual script, even if its own folder has a file called pelote.mjs.
 const linked = basename(process.argv[1]) === 'pelote' && basename(dirname(process.argv[1])) !== '.bin';
 // Another terminal may find a different npm installation on PATH.
-const anywhere = `${linked ? quote(process.execPath) : 'node'} ${quote(import.meta.filename)}`;
-const me = linked && ['--help', '-h', 'help'].includes(process.argv[2]) ? 'pelote' :
+// npm may clear the copy that npx fetched, and npm 12 refuses packages from Git without this option. Older versions ignore it.
+const fetched = import.meta.filename.includes('/_npx/') && 'npx --allow-git=all github:guillaumevele/pelote';
+const anywhere = fetched || `${linked ? quote(process.execPath) : 'node'} ${quote(import.meta.filename)}`;
+// The short name, only while the first "pelote" that this terminal would run is this very copy.
+function named() {
+  for (const folder of (process.env.PATH ?? '').split(delimiter)) {
+    const file = join(folder || '.', 'pelote');
+    try { accessSync(file, constants.X_OK); return realpathSync(file) === import.meta.filename; } catch { /* not in this folder */ }
+  }
+  return false;
+}
+const brief = fetched || linked && named() && 'pelote';
+const me = linked && ['--help', '-h', 'help'].includes(process.argv[2]) ? 'pelote' : brief ? brief :
   !linked && dirname(import.meta.filename) === process.cwd() ? 'node pelote.mjs' : anywhere;
 const guide = 'https://github.com/guillaumevele/pelote/tree/main/mcp';
 
@@ -123,7 +134,7 @@ function screen(rows, kinds = new Map(), note) {
   if (!isUsed()) {
     const there = reportsElsewhere().map(away);
     if (there.length) return there.join('\n');
-    const action = linked ? 'Run pelote connect with this installation' : 'Run';
+    const action = linked && !brief ? 'Run pelote connect with this installation' : 'Run';
     return `Pelote is not connected yet. ${action}: ${me} connect`;
   }
   const imported = rows.filter(row => row.kind === 'list'), live = rows.filter(row => row.kind !== 'list');
@@ -267,9 +278,10 @@ async function connect(options) {
     console.log('\nThe next start of OpenCode may show an empty screen for a minute or two: with a first plugin, it downloads a package of its own.');
   }
   const action = linked ? 'Run pelote waiting' : 'See what needs you';
-  console.log(`\nSessions already open may need a restart. ${action}, from any folder:` +
-    `\n  ${command} waiting` +
-    `\nKeep the list open with:\n  ${command} waiting --watch`);
+  // A folder chosen for this terminal only would be lost with the short name.
+  console.log('\nSessions already open may need a restart. ' + (brief && !process.env.PELOTE_HOME
+    ? `See what needs you, in your browser:\n  ${brief} open\nOr in a terminal:\n  ${brief} waiting\nAdd --watch to keep that list open.`
+    : `${action}, from any folder:\n  ${command} waiting\nKeep the list open with:\n  ${command} waiting --watch`));
   const ready = id => steps.some(step => step.id === id && !step.off &&
     (step.state === 'already' || done.includes(id)));
   if (ready('codex')) {
@@ -327,11 +339,9 @@ else if (!allowed || ['--watch', '--short', '--json'].filter(option => rest.incl
 else if (command === 'open') {
   // The line that the page offers to copy keeps the folders of this terminal.
   const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(process.env[name])} `).join('');
-  // npm 12 refuses packages from Git without this option. Older versions ignore it.
-  const again = import.meta.filename.includes('/_npx/') ? 'npx --allow-git=all github:guillaumevele/pelote' : anywhere;
   try {
     const { open } = await import('./open.mjs');
-    await open({ browser: !rest.includes('--no-browser'), port: openPort === undefined ? undefined : +openPort, command: kept + again });
+    await open({ browser: !rest.includes('--no-browser'), port: openPort === undefined ? undefined : +openPort, command: kept + (brief || anywhere) });
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? `The port ${openPort} is already in use. Leave out --port to let Pelote choose.`
       : error.code === 'ENOENT' ? `Part of Pelote is missing, so the app cannot open: ${error.path}` : `Pelote could not open: ${error.message}`);
@@ -402,6 +412,7 @@ else if (command === 'open') {
   if (!results.length && !reports && !lists) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: id === 'opencode' ? 'Pelote removed. This file was its plugin, so all of it was deleted' : 'Pelote removed, everything else kept',
+    replaced: `this file has no hook of Pelote any more, so it was left alone. If the one that was connected moved, run disconnect again with ${folderVariable[id]} set to its new folder`,
     lost: `file not found, so Pelote forgot it. If it moved, run disconnect again with ${folderVariable[id]} set to its new folder`,
     changed: 'this file changed meanwhile, so nothing was removed. Run disconnect again',
     linked: 'nothing was changed, because this file has a second name (a hard link) that would keep the hooks. Remove one of the two, then run disconnect again',
@@ -411,12 +422,12 @@ else if (command === 'open') {
     edited: `nothing was changed, because ${whyEdited}, then run disconnect again`,
     failed: `nothing was changed, because this file is not ${id && whatFile(id)}. ` + ({ vibe: 'Take out the entries whose name starts with "pelote-"', opencode: 'Delete it if it is not yours' }[id] ??
       'Look for a comment, a repeated key, a number of more than 15 digits or a missing end') + ', then run disconnect again'
-  }[state] + `${state === 'elsewhere' ? '' : '.'}\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (state === 'lost' ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
+  }[state] + `${state === 'elsewhere' ? '' : '.'}\n  ${file}` + (copy ? `\n  Your settings from before connect: ${copy}` + (['lost', 'replaced'].includes(state) ? '\n  They may hold a key: delete this copy when you no longer need it' : '') : '') +
     (left ? `\n  The notes of Pelote could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again` : ''));
-  const clients = results.filter(({ state }) => ['restored', 'cleaned', 'untouched', 'lost'].includes(state)).map(({ name }) => name);
+  const clients = results.filter(({ state }) => ['restored', 'cleaned', 'untouched', 'lost', 'replaced'].includes(state)).map(({ name }) => name);
   if (new Set(clients).size < clients.length) console.log('\nPelote left several settings folders. To listen again, run connect once for each, with ' + every('or', folderVariable) + ' set to it.');
   console.log(`\nIf you added the Pelote MCP server to a client, remove it there too. See ${guide}#taking-it-out.`);
-  if (results.some(r => r.left || ['elsewhere', 'failed', 'edited', 'lost', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
+  if (results.some(r => r.left || ['elsewhere', 'failed', 'edited', 'lost', 'replaced', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {
   try {
     // JSON leaves these signs as they are, and a terminal obeys some of them.

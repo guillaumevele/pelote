@@ -1,5 +1,5 @@
 // Adds Pelote's hooks to the settings of Claude Code, Codex, Mistral Vibe and OpenCode, and takes them out again.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -293,8 +293,12 @@ function plan(id, home, asked) {
     // A command of Pelote that was changed by hand would stay beside the new one, and run too.
     if (id === 'vibe' && mentions(clean)) return { ...step, state: 'refused', why: `${byHand}, then run connect again` };
     const known = connections(home).filter(row => row.id === id);
-    step.folder = folderOf(step.target);
-    const record = known.find(row => row.folder === step.folder);
+    const record = known.find(row => row.file === step.target);
+    // A new name for each connection: hooks that were moved away and missed by disconnect never speak for a later one.
+    // A note that cannot be read is written again under the name that these settings still give.
+    // The same when the hooks are gone from here: they may live on in a folder that was renamed.
+    if (record && !mentions(text)) step.drop = record.folder;
+    step.folder = (step.drop ? undefined : record?.folder) ?? damaged(home).find(row => row.id === id && text.includes(` ${row.folder}`))?.folder ?? randomBytes(6).toString('hex');
     // Pelote does not guess which settings are which once an address changed. Disconnect takes everything out first.
     if (record && (!step.before || strayed(record)) ||
         known.some(row => row !== record && (row.asked === step.file || text.includes(` ${row.folder}`)))) {
@@ -460,6 +464,7 @@ export function apply(step, { home = peloteHome() } = {}) {
     if (earlier && !showQuestions) mute({ id: step.id, mute: [step.folder] }, home);
     throw error;
   }
+  if (step.drop) forgetRecord(home, step.id, step.drop);
   remove(heardFile(home, step.id, step.folder));  // Said by earlier hooks. The new ones may have to be trusted again.
   return showQuestions || dropTexts(home, step.id, step.folder);
 }
@@ -510,7 +515,8 @@ function clean(id, file, record, home) {
     const text = now.toString('utf8');
     if (!record && !mentions(text)) return 'untouched';
     const data = format.read(now);  // An empty or half-written file is not a file without Pelote.
-    if (!mentions(text)) return 'untouched';
+    // Another file may have taken the place of the connected one, which still has its hooks: keep what it was.
+    if (!mentions(text)) return record ? 'replaced' : 'untouched';
     const rest = format.without(data, home), other = otherHome(format.view(rest), home);
     if (other && isDeepStrictEqual(rest, data)) return 'untouched';
     const next = format.write(rest, text);
@@ -554,9 +560,9 @@ export function disconnect(home = peloteHome()) {
     // Settings that moved still name the folder they came from. Any others belong to another profile.
     if (!existsSync(file) && !done.has(current[id]) && names(current[id], folder)) done.add(file = current[id]);
     const result = { id, name: clientNames[id], file, state: clean(id, file, record, home) };
-    if (['restored', 'cleaned', 'untouched', 'lost'].includes(result.state)) {
+    if (['restored', 'cleaned', 'untouched', 'lost', 'replaced'].includes(result.state)) {
       try {
-        if (result.state === 'lost' && record.original) {
+        if (['lost', 'replaced'].includes(result.state) && record.original) {
           const original = Buffer.from(record.original, 'base64');
           save(keptFile(home, id, original), original, 0o600);
           result.copy = keptFile(home, id, original);

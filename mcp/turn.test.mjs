@@ -159,3 +159,15 @@ test('watch: an agent that finished leaves no number in the title', t => {
   assert.match(stdout, /Finished {2}Atlas/);
   assert.doesNotMatch(stdout, /\(1\) Pelote/);
 });
+
+test('without any process to look at, a question in chat stays to check, and an agent that is done goes', t => {
+  const w = start(t), file = name => join(w.state, 'waits', name), only = () => readdirSync(join(w.state, 'waits')).find(name => name.endsWith('.json'));
+  for (const [text, left] of [['Shall I go on?', 1], ['All done.', 0]]) {
+    w.fire('claude', 'Stop', stop(text));
+    const wait = { ...JSON.parse(readFileSync(file(only()), 'utf8')), pid: null, started: null, at: new Date(Date.now() - 61 * 60_000).toISOString() };
+    writeFileSync(file(only()), JSON.stringify(wait));
+    const rows = readWaits(w.state);
+    assert.deepEqual([rows.length, rows.every(row => row.quiet)], [left, true], text);
+    w.fire('claude', 'UserPromptSubmit');
+  }
+});

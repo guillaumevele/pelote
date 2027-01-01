@@ -14,7 +14,9 @@ trap '[ -z "$model" ] || kill "$model" 2>/dev/null || true; pkill -f "^$HOME/.co
 
 say() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
 drive() { (cd "$HOME/website" && python3 "$here/drive.py" "$@"); }
-pelote() { (cd "$MCP" && node pelote.mjs "$@"); }
+# The installed command, as the guide says.
+export PATH="$HOME/cli/bin:$PATH"
+pelote() { (cd "$HOME" && command pelote "$@"); }
 shows() { pelote waiting | grep -F "$1"; }
 quiet() {  # The end of a wait takes a moment to arrive.
   local view
@@ -85,12 +87,12 @@ printf 'trusted = ["%s"]\nuntrusted = []\n' "$HOME/website" > "$HOME/.vibe/trust
 cp "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json" "$HOME/.vibe/hooks.toml" "$HOME/before/"
 
 say 'from the checkout, nothing connected'
-pelote demo | grep -A3 '^Made-up projects'
+(cd "$MCP" && node pelote.mjs demo) | grep -A3 '^Made-up projects'
 [ ! -e "$HOME/.pelote" ]
 
-say 'the local npm package, from another folder'
+say 'installed as the guide says, from the package of this very version'
 (cd "$here/../.." && npm pack --ignore-scripts --pack-destination "$HOME" --quiet)
-(cd "$HOME" && npm install --ignore-scripts -g --prefix "$HOME/cli" ./pelote-*.tgz && "$HOME/cli/bin/pelote" demo) | grep -A3 '^Made-up projects'
+(cd "$HOME" && npm install --ignore-scripts -g --prefix "$HOME/cli" ./pelote-*.tgz && pelote demo) | grep -A3 '^Made-up projects'
 [ ! -e "$HOME/.pelote" ]
 
 say 'the package that OpenCode installs at its first start'
@@ -99,7 +101,7 @@ export VIBE_TOKEN_STORE=memory PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyr
 (cd "$HOME/.config/opencode" && npm install --ignore-scripts --no-audit --no-fund "@opencode-ai/plugin@$(opencode --version)")
 
 say connect
-(cd "$MCP" && python3 "$here/drive.py" '[["Goahead", ["y\r"], 0, ""], ["Youragentscan", [], 1, ""]]' node pelote.mjs connect)
+(cd "$HOME" && python3 "$here/drive.py" '[["Goahead", ["y\r"], 0, ""], ["Youragentscan|peloteopen", [], 1, ""]]' pelote connect)
 if cmp -s "$HOME/before/settings.json" "$HOME/.claude/settings.json"; then echo 'connect changed nothing'; exit 1; fi
 
 say 'Claude Code asks a question'
@@ -115,7 +117,7 @@ if pelote waiting | grep 'in Claude Code'; then exit 1; fi
 shows '#12 Which cover?'
 issue CLOSED COMPLETED
 quiet
-(cd "$MCP" && node pelote.mjs remove studio/site)
+pelote remove studio/site
 
 for tool in vibe opencode; do ask $tool 'asks a question' Blueorgreen '\r' Done 'website  Answer a question in'; done
 

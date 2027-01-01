@@ -47,29 +47,26 @@ You answer in the tool that asked. Pelote never answers for you. Once the tool r
 
 `open` reads the sessions of Claude Code and Codex. Once connected, Mistral Vibe and OpenCode appear when they wait for you. [What it reads, and its limits](mcp/README.md#the-app-in-your-browser).
 
-To look around first, [open the demo in your browser](https://guillaumevele.github.io/pelote/). It is my private phone app with made-up projects, and it does more than this one.
-
 ## Connect your own agents
 
 <a name="try-it"></a>
 
-**1. Get a copy that stays.** npm can clear the copy that `npx` fetched.
+**1. Install the `pelote` command.** The same line updates it later. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
 ```sh
-git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
-  cd pelote/mcp
+npm install -g --allow-git=all github:guillaumevele/pelote
 ```
 
-**2. Connect.** This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.
+**2. Connect.** This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--show-questions` to read each question in Pelote too: its text is then [kept on your disk](#what-stays-on-your-computer) until you answer. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.
 
 ```sh
-node pelote.mjs connect
+pelote connect
 ```
 
 **3. Leave the page open.**
 
 ```sh
-node pelote.mjs open
+pelote open
 ```
 
 **4. Ask for a first question.** Open a new session in another terminal and paste one of these.
@@ -81,7 +78,7 @@ node pelote.mjs open
 
 Your project appears under **Waiting for you**. Pick a color in the tool, and the line goes away. Nothing there? [Check the first signal](mcp/README.md#first-signal).
 
-To leave Pelote, run `node pelote.mjs disconnect`. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out). If a settings file has moved, Pelote leaves its backup, which may contain keys, and prints the path.
+To leave Pelote, run `pelote disconnect`, then `npm uninstall -g pelote`. Disconnect first: it takes the hooks out of your settings. It also erases your Pelote lists and reports. Settings you have not touched since come back as they were. In the others, Pelote removes its own lines [where that is safe](mcp/README.md#taking-it-out). If a settings file has moved, Pelote leaves its backup, which may contain keys, and prints the path.
 
 ## What stays on your computer
 
@@ -116,10 +113,10 @@ If you only use Claude Code and run your sessions in the background, its own `cl
 
 ## The same list in a terminal
 
-Run this from `pelote/mcp`. Add `--bell` for a sound when a new wait lasts five seconds. Codex approvals stay silent, because Codex can review them itself.
+Add `--bell` for a sound when a new wait lasts five seconds. Codex approvals stay silent, because Codex can review them itself.
 
 ```sh
-node pelote.mjs waiting --watch
+pelote waiting --watch
 ```
 
 <p>
@@ -131,14 +128,14 @@ node pelote.mjs waiting --watch
 </picture>
 </p>
 
-`node pelote.mjs demo` prints it with made-up projects. It does not read or change your agent settings.
+`pelote demo` prints it with made-up projects. It does not read or change your agent settings.
 
 ## Go further
 
-- [Open the list from any folder](mcp/README.md#from-any-folder), or show a count in tmux or in a status line.
+- [Show a count](mcp/README.md#from-any-folder) in tmux or in a status line.
 - [Add GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) that wait for a decision to the same list.
 - [Let an agent read the list](mcp/README.md#add-it-to-a-client) through the optional MCP server. The client may pass what it reads to its model.
-- [See Pelote on a phone](PHONE.md): a browser demo and a film. That app is private.
+- [See Pelote on a phone](PHONE.md): a film, and a [demo in your browser](https://guillaumevele.github.io/pelote/). That app is private, and does more than what you install here.
 
 ## License
 

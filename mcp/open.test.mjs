@@ -253,6 +253,30 @@ test('a sure wait is never pushed out by many old ones without news', t => {
   assert.deepEqual([project.state, project.waits.length, project.waits.filter(one => !one.quiet).length, Boolean(project.waits[0].quiet)], ['waiting', 50, 1, false]);
 });
 
+test('a question is never pushed out by many approvals, and what is left out is counted', async t => {
+  const w = world(t), row = (i, more) => ({ key: 'k' + i, client: 'claude', kind: 'approval', place: 'one', project: 'Atlas', name: 'Claude Code', at: new Date(Date.now() - 1e7 + i * 1000).toISOString(), ...more });
+  const shown = waits => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), waits, hooks: { listening: [{ tool: 'claude', folders: [w.root], state: 'heard' }] }, folders: {}, command: 'x', run: 'x' });
+  const state = shown([...Array.from({ length: 50 }, (_, i) => row(i)), row(99, { kind: 'question' })]), [project] = state.projects;
+  assert.deepEqual([project.waits[0].kind, project.waits.length, project.more, project.moreSure], ['question', 50, 1, 1]);
+  const view = await screen(state);
+  assert.match(view.text, /51 attentes/);
+  assert.match(view.text, /Et 31 de plus, pas affichées ici/);
+  assert.match(view.go(project.id), /Et 1 de plus, pas affichées ici/);
+  // Twenty old waits without news, in more recent projects, come after the only sure one.
+  const old = await screen(shown([...Array.from({ length: 20 }, (_, i) => row(50 + i, { quiet: true, place: 'p' + i, project: 'Old ' + i })), row(0, { kind: 'question', place: 'last', project: 'Sure' })]));
+  assert.ok(old.text.indexOf('Sure') < old.text.indexOf('Old 0'));
+});
+
+test('projects of the same name show the folders that tell them apart', t => {
+  const w = world(t), folders = { claude: [w.env.CLAUDE_CONFIG_DIR], codex: [] };
+  const made = ['lyon/clients/site', 'nice/clients/site', 'alone'].map(path => { const dir = join(w.root, 'dev', path); mkdirSync(join(dir, '.git'), { recursive: true }); return dir; });
+  for (const dir of made) claudeSession(folders.claude[0], dir, spread(20, 10));
+  const reader = createReader({ folders });
+  while (!reader.step(500));
+  const rows = snapshot({ read: reader.sessions(), folders, command: 'x' }).projects.map(({ name, twin }) => [name, twin]);
+  assert.deepEqual(rows.sort((a, b) => String(a).localeCompare(String(b))), [['alone', undefined], ['site', 'lyon/clients'], ['site', 'nice/clients']]);
+});
+
 // The real script of the page, with just enough of a page around it to read what it writes in French, and what it does of an event.
 async function screen(state) {
   const heard = {}, removed = [], drawn = {}, nothing = () => '';
@@ -402,4 +426,21 @@ test('a page that changed is refused and never half served', () => {
   assert.throws(() => openPage(html.replace('<title>Pelote', '<title>Other'), parts), /docs\/index\.html changed.*\(title\)/);
   assert.throws(() => openPage(html.replace('</body></html>', '</body></html></body></html>'), parts), /\(end\)/);
   assert.throws(() => openPage('', parts), /changed/);
+});
+
+test('text that stays selected never hides a wait that came, nor one that is over', async t => {
+  const w = world(t), at = new Date().toISOString();
+  const state = waits => snapshot({ read: createReader({ folders: { claude: [], codex: [] } }).sessions(), waits, hooks: { listening: [{ tool: 'claude', folders: [w.root], state: 'heard' }] }, folders: {}, command: 'x', run: 'x' });
+  const wait = (key, project) => ({ key, client: 'claude', kind: 'question', place: project, project, name: 'Claude Code', at });
+  const view = await screen(state([wait('a', 'First')])), now = async waits => {
+    view.page.peloteOpen.ask = async () => ({ ok: true, json: async () => state(waits) });
+    view.page.document.hidden = false;
+    view.fire('visibilitychange', {});
+    for (let i = 0; i < 9; i++) await new Promise(setImmediate);
+    return view.text;
+  };
+  view.page.getSelection = () => 'a few words';
+  assert.match(await now([wait('a', 'First'), wait('b', 'Second')]), /2 attentes[^]*Second/);
+  assert.match(view.page.document.title, /^\(2\) /);
+  assert.doesNotMatch(await now([wait('b', 'Second')]), /First/);
 });

@@ -320,12 +320,12 @@ export function readWaits(home = peloteHome(), ps = '/bin/ps') {
   const twins = ({ project, place }) => rows.some(row => row.project === project && row.place !== place);
   const waits = rows.map(row => ({
     ...row, name: clientNames[row.client] ?? (row.kind === 'list' ? row.imported ? 'Imported list' : 'Your file' : 'Report'), title: row.project + (twins(row) ? ` (${row.place.slice(0, 4)})` : ''),
-    // Without a client to look at, an hour of silence is not proof of waiting.
+    // Without a client to look at, an hour of silence is not proof of waiting, nor of an answer.
     quiet: row.kind !== 'list' && (row.unsure === true || (row.pid ? !alive(row) : Date.now() - Date.parse(row.at) > hour))
     // One rule: what waits right now, oldest first, then what was imported, oldest first.
   })).sort((a, b) => (a.kind === 'list') - (b.kind === 'list') || a.at.localeCompare(b.at));
   // A turn that ended in a session since closed asks for nothing any more.
-  const kept = waits.filter(row => !(row.kind === 'turn' && row.quiet));
+  const kept = waits.filter(row => !(row.kind === 'turn' && row.quiet && (row.pid || row.unsure || !row.asks)));
   markTerminals(kept, found);
   return kept;
 }

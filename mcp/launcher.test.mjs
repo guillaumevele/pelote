@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { world } from './world.fixture.mjs';
@@ -31,4 +31,40 @@ test('commands from an absolute npm launcher keep the installation and profile i
   assert.deepEqual([result.status, undone.status], [0, 0], result.stderr || undone.stderr || connected.stdout);
   assert.match(result.stdout, /Connected: Claude Code/);
   assert.ok(!existsSync(w.file('claude')));
+});
+
+// Only the lines about leaving Pelote keep the full address: they must never reach another installation.
+const short = text => text.replace(/^A full copy of the current settings.*$/m, '');
+
+test('installed for good, Pelote gives short commands, and only while that name leads to this copy', t => {
+  const w = world(t, { codex: null }), bin = join(w.root, 'bin'), launcher = join(bin, 'pelote');
+  symlinkSync(join(import.meta.dirname, 'pelote.mjs'), launcher);
+  delete w.env.PELOTE_HOME;
+  const run = (...args) => spawnSync(process.execPath, [launcher, ...args], { cwd: w.project, env: w.env, encoding: 'utf8' }).stdout;
+  assert.match(run('waiting'), /^Pelote is not connected yet\. Run: pelote connect$/m);
+  const connected = run('connect', '--yes', '--claude');
+  assert.match(connected, /\n {2}pelote open\n/);
+  assert.match(connected, /\n {2}pelote waiting\n/);
+  assert.doesNotMatch(short(connected), /pelote\.mjs/);
+  assert.match(connected, /PELOTE_HOME=.+pelote\.mjs' disconnect" puts them back/);
+  // Another program of the same name comes first: the full address is back.
+  const first = join(w.root, 'first');
+  mkdirSync(first);
+  writeFileSync(join(first, 'pelote'), '#!/bin/sh\nexit 42\n', { mode: 0o755 });
+  w.env.PATH = first + ':' + w.env.PATH;
+  assert.match(short(run('connect', '--yes', '--claude')), /pelote\.mjs' waiting$/m);
+  // So is a Pelote folder chosen for this terminal only.
+  w.env.PATH = w.env.PATH.slice(first.length + 1);
+  w.env.PELOTE_HOME = join(w.root, 'work');
+  assert.match(short(run('connect', '--yes', '--claude')) + run('waiting'), /PELOTE_HOME=/);
+});
+
+test('fetched by npx, Pelote never sends anyone to the copy that npm may clear', t => {
+  const w = world(t, { codex: null }), copy = join(w.root, '_npx', 'x', 'node_modules', 'pelote');
+  cpSync(import.meta.dirname, join(copy, 'mcp'), { recursive: true, filter: file => !/node_modules|\.test\.mjs$/.test(file) });
+  delete w.env.PELOTE_HOME;
+  const run = (...args) => spawnSync(process.execPath, [join(copy, 'mcp', 'pelote.mjs'), ...args], { cwd: w.project, env: w.env, encoding: 'utf8' }).stdout;
+  const all = run('waiting') + run('connect', '--yes', '--claude') + run('waiting');
+  assert.doesNotMatch(all, /_npx/);
+  assert.match(all, /\n {2}npx --allow-git=all github:guillaumevele\/pelote open\n/);
 });

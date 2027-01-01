@@ -508,7 +508,7 @@ test('settings that moved are given back at their new address, never to another 
   assert.match(w.run('waiting').stdout, /no longer has the Pelote hooks/);
   assert.equal(w.run('connect', '--yes').status, 0);
   w.env.CLAUDE_CONFIG_DIR = moved;
-  assert.match(w.run('connect', '--yes').stdout, /Run disconnect, then connect/);
+  assert.equal(w.run('connect', '--yes').status, 0);  // Two profiles now, each with its own name.
   assert.equal(w.run('disconnect').status, 0);
   assert.equal(readFileSync(join(first, 'settings.json'), 'utf8'), '{}');
   assert.deepEqual(JSON.parse(readFileSync(w.file('claude'), 'utf8')), JSON.parse(original));
@@ -520,6 +520,29 @@ test('settings that moved are given back at their new address, never to another 
   w.env.CLAUDE_CONFIG_DIR = moved + '2';
   assert.match(w.run('disconnect').stdout, /settings back as they were/);
   assert.equal(readFileSync(w.file('claude'), 'utf8'), original);
+});
+
+for (const leaves of [true, false]) test(`hooks that moved away never speak for the profile that took their place, ${leaves ? 'after disconnect' : 'connected again at once'}`, t => {
+  const w = world(t), first = { CLAUDE_CONFIG_DIR: w.env.CLAUDE_CONFIG_DIR, CODEX_HOME: w.env.CODEX_HOME };
+  for (const dir of Object.values(first)) mkdirSync(dir);
+  writeFileSync(w.file('claude'), '{"model":"opus"}');
+  w.run('connect', '--yes');
+  for (const [name, dir] of Object.entries(first)) { renameSync(dir, dir + '-moved'); mkdirSync(dir); w.env[name] = dir; }
+  for (const id of ['claude', 'codex']) writeFileSync(w.file(id), '{}');
+  if (leaves) {
+    const { stdout, status } = w.run('disconnect');
+    assert.equal(status, 1);
+    assert.match(stdout, /Claude Code: this file has no hook of Pelote any more/);
+    assert.equal(readFileSync(stdout.match(/Your settings from before connect: (.+)/)[1], 'utf8'), '{"model":"opus"}');
+  }
+  assert.equal(w.run('connect', '--yes', '--show-questions').status, 0);
+  const all = () => readdirSync(join(w.state, 'waits')).map(name => readFileSync(join(w.state, 'waits', name), 'utf8')).join();
+  for (const [name, dir] of Object.entries(first)) w.env[name] = dir + '-moved';
+  for (const id of ['claude', 'codex']) w.fire(id, 'Stop', { last_assistant_message: 'Is the private name Zelda?', background_tasks: [] });
+  assert.doesNotMatch(all(), /Zelda/);
+  Object.assign(w.env, first);
+  for (const id of ['claude', 'codex']) w.fire(id, 'Stop', { last_assistant_message: 'Is the chosen name Link?', background_tasks: [] });
+  assert.equal(all().match(/Link/g).length, 2);
 });
 
 test('two connected profiles that swap their names keep their own settings', t => {

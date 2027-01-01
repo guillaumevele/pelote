@@ -67,6 +67,21 @@ export const clean = (text, max = 80) => {
 const nameOf = (root, home) => root === home ? '~' : root === '/' ? '/' : clean(basename(root));
 const shortPath = (path, home) => path === home || path.startsWith(home + '/') ? '~' + path.slice(home.length) : '…/' + basename(path);
 
+// What surely needs an answer comes first. An approval may already be given, and a quiet wait may be over.
+const rank = wait => wait.quiet ? 2 : wait.kind === 'approval' && wait.tool !== 'opencode' ? 1 : 0;
+
+// The fewest folders above that tell this project from the others of the same name.
+function apart({ key, id }, twins, home) {
+  const full = path => path.startsWith(home + '/') ? ['~', ...dirname(path).slice(home.length + 1).split('/').filter(Boolean)] : dirname(path).split('/').filter(Boolean);
+  if (!key.startsWith('/')) return id.slice(1, 5);
+  const mine = full(key), others = twins.filter(row => row.key !== key && row.key.startsWith('/')).map(row => full(row.key));
+  for (let n = 1; n < mine.length; n++) {
+    const end = mine.slice(-n).join('/');
+    if (others.every(other => other.slice(-n).join('/') !== end)) return clean(end);
+  }
+  return clean(mine.join('/')) || '/';
+}
+
 // What the page shows. No path, no title and no text of a conversation.
 // "command" starts Pelote again from this terminal: the page adds what to do.
 export function snapshot({ read, waits = [], hooks = {}, command, home = homedir(), folders }) {
@@ -98,7 +113,7 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     });
   }
   const twins = new Map();
-  for (const { name } of projects.values()) twins.set(name, (twins.get(name) ?? 0) + 1);
+  for (const row of projects.values()) twins.set(row.name, [...twins.get(row.name) ?? [], row]);
   const rows = [...projects.values()].filter(row => row.sessions.length || row.waits.length || row.decisions.length || row.minutes.size).map(row => {
     const day = Array(slots).fill(0), first = read.since / 60_000;
     for (const minute of row.minutes) {
@@ -107,14 +122,14 @@ export function snapshot({ read, waits = [], hooks = {}, command, home = homedir
     }
     row.sessions.sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
     // The sure ones first: a long list is cut below.
-    for (const list of [row.waits, row.decisions]) list.sort((a, b) => Boolean(a.quiet) - Boolean(b.quiet) || a.at - b.at);
+    for (const list of [row.waits, row.decisions]) list.sort((a, b) => rank(a) - rank(b) || a.at - b.at);
     const open = row.waits.some(wait => !wait.quiet), live = row.sessions.some(session => session.state === 'active');
     const last = Math.max(0, ...row.sessions.map(session => session.last ?? 0), ...row.minutes.size ? [Math.max(...row.minutes) * 60_000] : []);
     return {
-      id: row.id, name: row.name, ...twins.get(row.name) > 1 && { twin: row.key.startsWith('/') ? nameOf(dirname(row.key), home) : row.id.slice(1, 5) },
+      id: row.id, name: row.name, ...twins.get(row.name).length > 1 && { twin: apart(row, twins.get(row.name), home) },
       state: open ? 'waiting' : live ? 'active' : row.waits.length ? 'unknown' : row.sessions[0]?.state ?? (row.decisions.length ? 'listed' : 'unknown'),
       ...last && { last }, day, minutes: row.minutes.size, ...row.partial && { partial: true },
-      count: row.sessions.length, sessions: row.sessions.slice(0, 30), waits: row.waits.slice(0, 50), ...row.decisions.length && { decisions: row.decisions.slice(0, 50) }
+      count: row.sessions.length, sessions: row.sessions.slice(0, 30), waits: row.waits.slice(0, 50), ...row.waits.length > 50 && { more: row.waits.length - 50, moreSure: row.waits.slice(50).filter(wait => !wait.quiet).length }, ...row.decisions.length && { decisions: row.decisions.slice(0, 50) }
     };
   }).sort((a, b) => (b.last ?? b.waits[0]?.at ?? 0) - (a.last ?? a.waits[0]?.at ?? 0));
   const heard = earshot(read.sessions, hooks, home);

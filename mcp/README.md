@@ -14,10 +14,30 @@ node check.mjs
 
 The tests start a real server process with the official client and temporary made-up snapshots. The connection is tested in a temporary home, never on your settings. `node check.mjs` opens a test client on the sample data.
 
+## Install the command
+
+Every command below starts with `pelote`. This installs it, and updates it later. Node.js 20.19 or later and Git are needed. npm 12 refuses packages from GitHub without the option.
+
+```sh
+npm install -g --allow-git=all github:guillaumevele/pelote
+```
+
+After an update, run `pelote connect` again. Before you uninstall it, run `pelote disconnect`.
+
+### From a copy of the code
+
+If your system refuses a global install, keep a copy instead. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install. `connect` prints the full line that works from any folder: keep the copy in place.
+
+```sh
+git clone --depth 1 https://github.com/guillaumevele/pelote.git &&
+  cd pelote/mcp &&
+  node pelote.mjs connect
+```
+
 ## The app in your browser
 
 ```sh
-node pelote.mjs open
+pelote open
 ```
 
 It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, and `--port N` picks the port. It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
@@ -31,24 +51,24 @@ It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` 
 ## Connect your tools
 
 ```sh
-node pelote.mjs connect
+pelote connect
 ```
 
-Before you confirm, decide whether to save question text. To opt in, use `node pelote.mjs connect --show-questions` instead. A later `connect` without the option turns it off for the settings folders it updates. Vibe never provides that text. [Review what clients can read](#what-it-does).
+Before you confirm, decide whether to save question text. To opt in, use `pelote connect --show-questions` instead. A later `connect` without the option turns it off for the settings folders it updates. Vibe never provides that text. [Review what clients can read](#what-it-does).
 
 Run the following command to see the list once or add `--watch` to keep it open.
 
 ```sh
-node pelote.mjs waiting
+pelote waiting
 ```
 
 **Only to leave Pelote:** this takes it out of every connected folder, puts the settings back, and erases your lists and reports:
 
 ```sh
-node pelote.mjs disconnect
+pelote disconnect
 ```
 
-These commands need no package: skip `npm ci` if this is all you want. `connect` looks for four tools on your PATH, and follows the variable that moves the settings of each:
+`connect` looks for four tools on your PATH, and follows the variable that moves the settings of each:
 
 | Tool | From version | What `connect` writes | Follows |
 | --- | --- | --- | --- |
@@ -63,11 +83,11 @@ If you use several folders, run it once for each. `--claude`, `--codex`, `--vibe
 
 In Claude Code, ask “Use AskUserQuestion to let me choose a cover color. Offer Blue and Green.” Leave the picker open. A question written in plain chat appears once the turn ends, under **Asked you in chat**.
 
-Run `node pelote.mjs waiting` in another terminal in `pelote/mcp`. Under **Needs your answer**, expect your project and `Answer a question in Claude Code.` With `--show-questions`, expect the question text instead. Pick a color in Claude Code and run `waiting` again. That row should be gone.
+Run `pelote waiting` in another terminal. Under **Needs your answer**, expect your project and `Answer a question in Claude Code.` With `--show-questions`, expect the question text instead. Pick a color in Claude Code and run `waiting` again. That row should be gone.
 
 ### First signal
 
-Start `node pelote.mjs waiting --watch`, then open a fresh agent session in a second terminal. Leave the choice open while you check Pelote.
+Start `pelote waiting --watch`, then open a fresh agent session in a second terminal. Leave the choice open while you check Pelote.
 
 | What you see | What to check |
 | --- | --- |
@@ -83,18 +103,9 @@ The last signal is historical. If you have several settings folders for one tool
 
 ### From any folder
 
-Save the full `waiting --watch` line printed by `connect`. It keeps the same Pelote folder when you open a new terminal. Keep the checkout in place.
+The installed command works everywhere. If you set `PELOTE_HOME`, save the full `waiting --watch` line that `connect` prints: it keeps the same Pelote folder when you open a new terminal.
 
-For an optional shortcut, from this folder the first line makes a link to it:
-
-```sh
-npm install -g .
-pelote waiting
-```
-
-If you move this folder, run the first line again. If your system refuses a global install, keep `node pelote.mjs`.
-
-If you connected through `npx`, the path it prints can disappear when npm clears its cache. npm 12 also refuses Git packages unless you add `--allow-git=all` after `npx`. Use the [checkout instructions](../README.md#try-it) for a lasting copy.
+Without installing, `npx --allow-git=all github:guillaumevele/pelote` stands for `pelote` in every command. It takes a few seconds more each time.
 
 `pelote waiting --watch --bell` rings the bell of your terminal for a new wait that is still there after five seconds (once if several arrive together), and shows the count in its title. Waits that were already there and your lists stay silent. What you hear or see depends on the settings of the terminal. Approvals of Codex do not ring, because its own reviewer may handle them.
 
@@ -110,7 +121,7 @@ In Claude Code, call it from the script of your own [status line](https://code.c
 
 An agent is not the only one that waits for you. `waiting` and the MCP server can also show the open GitHub issues that carry the label `needs-decision`, and the decisions of a file of your own:
 
-For one repository, put its name in place of `OWNER/REPO`, and the same name in lower case, with hyphens, in place of `owner-repo`: `studio-site` for `studio/site`. `gh` asks GitHub with its own sign-in, and Pelote only reads what it prints. This one needs the packages: `npm ci --ignore-scripts`.
+For one repository, put its name in place of `OWNER/REPO`, and the same name in lower case, with hyphens, in place of `owner-repo`: `studio-site` for `studio/site`. `gh` asks GitHub with its own sign-in, and Pelote only reads what it prints. This one runs in the `mcp` folder of [a copy of the code](#from-a-copy-of-the-code), after `npm ci --ignore-scripts`.
 
 ```sh
 REPO=OWNER/REPO
@@ -122,13 +133,13 @@ gh issue list --repo "$REPO" --label needs-decision --state open --limit 1000 \
 Later, to read all your imported repositories again:
 
 ```sh
-node pelote.mjs refresh
+pelote refresh
 ```
 
 To add a `pelote.v1` file, described in [Write your own snapshot](#write-your-own-snapshot), with `local` as its `source`:
 
 ```sh
-node pelote.mjs add /path/to/plan.json
+pelote add /path/to/plan.json
 ```
 
 `waiting` shows your agents first, then your lists:
@@ -144,7 +155,7 @@ From your lists
 **Only to take a list out:** give its repository or its file, such as `plan.json`. If two lists match, it asks for the address. Your own file stays:
 
 ```sh
-node pelote.mjs remove OWNER/REPO
+pelote remove OWNER/REPO
 ```
 
 - Everything live comes first: what waits, what went silent, every warning, and the tools that are connected. Your lists come last, under their own title, so a small window with `--watch` cuts them first. Its last line then counts what it hides, as `… more below: 12 from your lists`. In each group, the oldest is first.
@@ -157,7 +168,7 @@ node pelote.mjs remove OWNER/REPO
 
 ### From a script, or another agent
 
-A tool that Pelote does not hear can speak for itself, in one line. It works without `connect`. Below, `pelote` is the command [from any folder](#from-any-folder); `node /path/to/pelote/mcp/pelote.mjs` does the same:
+A tool that Pelote does not hear can speak for itself, in one line. It works without `connect`. Below, `pelote` is the command [installed once](#install-the-command); `node /path/to/pelote/mcp/pelote.mjs` does the same:
 
 ```sh
 id=$(pelote report --waiting "Which headline?" --project site --choice Short --choice Long)
@@ -230,7 +241,7 @@ Until `disconnect` puts them back, `~/.pelote` also holds a full copy of your se
 
 Run `disconnect` before you go back to an older Claude Code. If the settings have not changed since `connect`, `disconnect` restores the same bytes. If they have, it removes only its own lines and keeps your changes. It also finds its lines when `~/.pelote` was deleted, or when the settings it follows at that moment have moved. Without `~/.pelote`, it only looks in the settings folders it follows at that moment: run it once for each.
 
-When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder and erases your lists and reports, then `connect` again in each. If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it. If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
+When connected settings move (a renamed folder, a link that is new or replaced), Pelote does not guess which settings are which. `waiting` and `connect` say so: run `disconnect`, which leaves every connected folder and erases your lists and reports, then `connect` again in each. If the old settings cannot be found, `disconnect` leaves your copy from before in `~/.pelote`, prints its address and never deletes it. It may hold a key: delete it yourself when you no longer need it. If another file has taken the place of the connected one, `disconnect` leaves it alone and says so, and hooks that moved away are never heard for a profile you connect there later. If you copy a connected settings folder to make another profile, run `disconnect`, then `connect` in each. Codex keeps its own note of the hooks you trusted in `config.toml`, which has no effect once they are gone.
 
 In the settings of Claude Code and Codex, Pelote refuses comments, repeated keys, incomplete JSON, numbers with more than 15 digits and exponents that would overflow or risk losing precision. Otherwise it rewrites the file, which can change its spacing. If nobody changed the settings after `connect`, `disconnect` restores the original file byte for byte. After other edits, removing Pelote may also remove empty hook lists. In `hooks.toml` of Vibe, comments and your own hooks are fine, and stay as they are. A list written as `hooks = [...]` is refused, and so is an entry of Pelote whose `command` line was changed by hand, or to which a line was added: Pelote then changes nothing and says which entries to take out. Do not edit the entries of Pelote: a new value on one of its own lines may be put back without a word. `pelote.js` of OpenCode is written by Pelote alone: `connect` and `disconnect` replace or delete it whole, and leave a file of that name that is yours. When `disconnect` leaves a file as it is, it prints where it put a readable copy of your settings from before `connect`. Correct the file, then run `disconnect` again. If another program saves the file while Pelote prepares its change, that program wins and Pelote asks you to run the command again. It looks one last time just before it writes, but a save in that same instant could still be lost: do not edit these settings while the command runs.
 
@@ -242,7 +253,7 @@ claude mcp remove --scope user pelote
 
 For the others, `codex mcp remove pelote`, `grok mcp remove pelote` or `vibe mcp remove pelote`.
 
-If you added `pelote-issues`, remove it the same way. If you ran `npm install -g .`, remove the command with `npm uninstall -g pelote-mcp`. The usage figures of `pelote_limits` are in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), which you can delete.
+If you added `pelote-issues`, remove it the same way. Remove the command with `npm uninstall -g pelote`. The usage figures of `pelote_limits` are in `~/.cache/pelote` (or `$XDG_CACHE_HOME/pelote`), which you can delete.
 
 ## Add it to a client
 
@@ -276,7 +287,7 @@ vibe mcp add pelote --transport stdio --command node --arg "$(pwd)/server.mjs"
 
 With no options the server reads your connected tools, reports and lists. On a fresh setup, before you first connect a tool, send a report or add a list, it reads `demo.json`. Closing a report with `--done` removes only that report. Other waits and imported decisions stay visible. If there is nothing else to show, the local list stays empty. Removing the last imported list can bring back the examples if no tool is connected and there is no reports folder.
 
-Use `--live` for your own projects or `--demo` for sample projects. In every mode, even with `--demo`, asking `pelote_limits` can read real plan usage and your clients may contact their providers. To try the examples without starting the server, run `node pelote.mjs demo`.
+Use `--live` for your own projects or `--demo` for sample projects. In every mode, even with `--demo`, asking `pelote_limits` can read real plan usage and your clients may contact their providers. To try the examples without starting the server, run `pelote demo`.
 
 A snapshot passed to the server replaces your live sessions. To see both, [add it to the list](#your-other-decisions-in-the-same-list).
 
