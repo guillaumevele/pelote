@@ -2,6 +2,15 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
+## Not released yet
+
+Run `pelote connect` again after this update, with the options you chose: two corrections are in the files that your tools start. Until then, the hooks of the version before go on as they were. The lines in your settings stay the same, so Codex should not ask you to review them again.
+
+Corrected:
+
+- The end of a turn was missed if Claude Code or Codex put other spaces in what they report. Neither does today.
+- A request made just before the computer went to sleep could be lost when it woke up.
+
 ## 1.4.1
 
 The hooks are the same as in 1.4.0: if you come from that version, there is nothing to connect again.
