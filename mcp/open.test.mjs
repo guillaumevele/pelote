@@ -376,6 +376,24 @@ test('just after connect, the page says that it does not know, without a zero an
   assert.doesNotMatch(text, /0 attente|a changé/);
 });
 
+test('without any session, the page speaks of the tools that are connected', async t => {
+  for (const [tools, yes, no] of [
+    [{ claude: null, codex: null, opencode: '1.19.6' }, [/Pour OpenCode, Pelote ne lit pas les sessions/, /Connecté, rien entendu encore/], /Aucune session trouvée|lance « claude »|Mistral Vibe/],
+    [{ claude: null, codex: null, opencode: '1.19.6', vibe: 'vibe 3.2.10' }, [/Pour Mistral Vibe, OpenCode, Pelote/], /lance « claude »/],
+    [{ codex: null, opencode: '1.19.6' }, [/Aucune session trouvée/, /lance « claude »/, /Pour OpenCode, Pelote/], /Mistral Vibe/],
+    [{ codex: null }, [/Aucune session trouvée/, /lance « claude »/], /ne lit pas les sessions/]
+  ]) {
+    const w = world(t, tools);
+    assert.equal(w.run('connect', '--yes').status, 0);
+    const { text } = await screen((await settled(await start(t, w))).state);
+    for (const words of yes) assert.match(text, words);
+    assert.doesNotMatch(text, no);
+  }
+  const { text } = await screen((await settled(await start(t, world(t)))).state);
+  assert.match(text, /lance « claude »/);
+  assert.doesNotMatch(text, /ne lit pas les sessions/);
+});
+
 test('beyond the latest files, the page says that projects may be missing', async t => {
   const w = world(t), folders = { claude: [w.env.CLAUDE_CONFIG_DIR], codex: [] };
   for (let i = 0; i < 6; i++) claudeSession(folders.claude[0], w.project, spread(100 + i, 90 + i));

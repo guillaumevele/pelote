@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { askedImage, isReply, readAsks, saveAnswer, sweepAsks } from './ask.mjs';
-import { canonical, clean, clientNames, connections, folderVariable, isDone, isUsed, listening, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
+import { canonical, clean, clientNames, connections, folderVariable, isConnected, isDone, isUsed, listening, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
 import { onlyOne, systemNotifier, wording } from './notify.mjs';
 import { homeFirst, outside, program } from './programs.mjs';
 import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
@@ -342,7 +342,11 @@ export async function open({ browser = true, port, command, say = console.log, n
     return !other;
   };
   if (notify) unwatch = watchWaits({ send: note => notify(note, shown), mine });
-  if (!other) say(told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
+  let connected = true;
+  try { connected = isConnected(); } catch { /* said by the page */ }
+  if (!connected) say(`No agent is connected yet, so Pelote cannot tell when one waits for you. To connect yours, run: ${command} connect`);
+  if (!other) say(told === 'on' && !connected ? 'A notification comes only for a choice of "pelote ask" or a report of a script, as long as this command runs. To turn that off, add --no-notify.'
+    : told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'off' ? 'Notifications are off.' : 'No notification will come: this computer has no notify-send command.');
   if (browser) openBrowser(app.launch(), () => say('No browser could be started from here. Open the address above yourself.'));
   return app;

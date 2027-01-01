@@ -12,6 +12,12 @@ Corrected:
 - For an instant, the page could still show a question whose answer an agent was taking. A click at that moment saved nothing.
 - While `disconnect` erased a question that already had an answer, a click at that very moment could be saved as a second one. The question now goes away in one go.
 - An answer given the day after its question could be erased, if its agent could not print it at the very moment of the daily cleaning.
+- With only OpenCode or Mistral Vibe connected, the page no longer says to start `claude` or `codex`: it says when a project of these tools appears.
+- `pelote waiting --json` named a command that the installed Pelote does not have. It now gives the one that works in your terminal.
+- `pelote ask` and `pelote report` say what is wrong in the line that was typed, and no longer print the whole help.
+- `pelote add` says apart that a file is not there, that it cannot be read, which field to fix, or that Pelote cannot write. The help says that `refresh` needs a copy of the code.
+- `pelote open` no longer promises a notification for your agents when none is connected. It gives the command to connect them.
+- The guide gives Mistral Vibe 3.2.10 and OpenCode 1.19.6 as the last versions tried: the test that follows them from `connect` to `disconnect` passes with both on Linux. On macOS, the last ones tried are still 3.2.9 and 1.16.2.
 
 ## 1.5.1
 

@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --global @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0 opencode-ai@1.16.2
-      - run: pipx install uv && uv tool install --python 3.12 mistral-vibe==3.2.9 && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: npm install --global @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0 opencode-ai@1.19.6
+      - run: pipx install uv && uv tool install --python 3.12 mistral-vibe==3.2.10 && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
         working-directory: mcp
       - run: .github/e2e/newcomer.sh

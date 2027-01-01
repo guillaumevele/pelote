@@ -8,8 +8,8 @@ import { createInterface } from 'node:readline/promises';
 import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
 import { homeFirst } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
-import { clearAsks, openAsk, parseAsk, waitAnswer } from './ask.mjs';
-import { clearReports, closeReport, openReport, parseReport, projectHere } from './report.mjs';
+import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
+import { clearReports, closeReport, openReport, parseReport, projectHere, whyNotReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
 // npx puts its .bin on PATH for one command only. A new terminal needs
@@ -79,6 +79,7 @@ const usage = `Usage: ${me} <command>
   remove NAME                          Take that list out. Your file stays.
                                        If two have the same name, give the address of the file.
   refresh                              Read the imported GitHub issues again: gh asks GitHub now.
+                                       It needs a copy of the code, like the import.
   report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
                                        For a script, or an agent that Pelote does not hear.
                                        Prints an identifier.
@@ -348,7 +349,7 @@ function wrong() {
   if (!known.includes(command)) return command === undefined ? '' : plain(`Unknown command: ${command}`);
   if (!goodPort) return 'After --port, give a number from 0 to 65535.';
   if (command === 'next' && !allowed) return 'After next, give a tmux pane such as %5, or nothing.';
-  if (!allowed) return '';
+  if (!allowed) return plain(command === 'ask' ? whyNotAsk(rest) : command === 'report' ? whyNotReport(rest) : '');
   const other = rest.find(option => !allowed.includes(option));
   if (other !== undefined) return plain(`Unknown option for ${command}: ${other}`);
   if (['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1) return 'Use one of --watch, --short and --json at a time.';
@@ -357,7 +358,8 @@ function wrong() {
 if (['--help', '-h', 'help'].includes(command) || !report && !asking && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
 else if (['--version', '-v'].includes(command) && !rest.length) console.log(version ?? 'unknown: the package.json of Pelote is missing');
 else if (wrong() !== undefined) {
-  console.error([wrong(), usage].filter(Boolean).join('\n\n'));
+  // An agent that reads the cause needs no page of help after it.
+  console.error(['ask', 'report'].includes(command) ? `${wrong()}\nFor every command: ${me} --help` : [wrong(), usage].filter(Boolean).join('\n\n'));
   process.exitCode = 2;
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
@@ -412,7 +414,7 @@ else if (command === 'open') {
     const { name, file, count } = addFile(rest[0], peloteHome());
     console.log(plain(`Added: ${name}, ${count === 1 ? '1 decision' : `${count} decisions`} now. Pelote reads this file each time and never changes it.`) + `\n  ${plain(file)}`);
   } catch (error) {
-    console.error(`Nothing was added: ${error.code ? `this file cannot be read, or Pelote cannot write in ${peloteHome()} (${error.code})` : error.why ?? 'this is not a pelote.v1 file with "source": "local". To see why, run check.mjs on it'}.`);
+    console.error(`Nothing was added: ${plain(error.why ?? `Pelote cannot write in ${peloteHome()} (${error.code ?? error.message})`)}.`);
     process.exitCode = 1;
   }
 } else if (command === 'refresh') {
@@ -532,7 +534,8 @@ else if (command === 'open') {
     // JSON leaves these signs as they are, and a terminal obeys some of them.
     console.log(JSON.stringify(liveSource()).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')));
     for (const line of silentClients()) console.error(line);
-  } catch (error) { console.error(error.message); process.exitCode = 1; }
+  // The words are those of the MCP server, which knows no installed command.
+  } catch (error) { console.error(error.message.replaceAll('node pelote.mjs', () => me)); process.exitCode = 1; }
 } else if (rest.includes('--short')) {
   // A status bar shows standard output only: an empty line would look calm.
   let line = 'Pelote: cannot read';

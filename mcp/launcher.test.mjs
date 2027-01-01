@@ -39,6 +39,9 @@ test('installed for good, Pelote gives short commands, and only while that name 
   delete w.env.PELOTE_HOME;
   const run = (...args) => spawnSync(process.execPath, [launcher, ...args], { cwd: w.project, env: w.env, encoding: 'utf8' }).stdout;
   assert.match(run('waiting'), /^Pelote is not connected yet\. Run: pelote connect$/m);
+  // The same for a script: there is no "pelote.mjs" in the folder of the person.
+  const json = () => { const { status, stdout, stderr } = spawnSync(process.execPath, [launcher, 'waiting', '--json'], { cwd: w.project, env: w.env, encoding: 'utf8' }); return [status, stdout, stderr.trim()]; };
+  assert.deepEqual(json(), [1, '', 'Pelote is not connected yet. The user can run: pelote connect']);
   const connected = run('connect', '--yes', '--claude');
   assert.match(connected, /\n {2}pelote open\n/);
   assert.match(connected, /\n {2}pelote waiting\n/);

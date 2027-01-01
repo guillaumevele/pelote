@@ -166,8 +166,9 @@ test('a name is never a command, an option or a script', async t => {
 
 test('the real command uses the one of the desktop, says it, and --no-notify turns it off', { skip: process.platform === 'darwin' && 'macOS would show a real notification' }, async t => {
   const w = world(t), bin = join(w.root, 'desk'), seen = join(w.root, 'seen'), cli = join(import.meta.dirname, 'pelote.mjs');
-  const begin = async (...args) => {
+  const begun = [], begin = async (...args) => {
     const child = spawn(process.execPath, [cli, 'open', '--no-browser', '--port', '0', ...args], { env: { ...w.env, PATH: bin + ':' + w.env.PATH, SEEN: seen }, stdio: ['ignore', 'pipe', 'inherit'] });
+    begun.push(child);
     t.after(() => child.kill('SIGKILL'));
     let out = '';
     child.stdout.on('data', data => { out += data; });
@@ -185,9 +186,18 @@ test('the real command uses the one of the desktop, says it, and --no-notify tur
   writeFileSync(join(bin, 'notify-send'), '#!/bin/sh\nprintf "%s\\n" "$@" >> "$SEEN"\n', { mode: 0o755 });
   assert.match(tried().join(), /^0,A made-up notification was sent/);
   assert.match(readFileSync(seen + '-try', 'utf8'), /only a test/);
+  // Nothing promises the waits of an agent that is not connected.
+  const early = await begin();
+  assert.match(early, /No agent is connected yet, so Pelote cannot tell when one waits for you\. To connect yours, run: PELOTE_HOME=.*pelote\.mjs' connect\n/);
+  assert.match(early, /A notification comes only for a choice of "pelote ask" or a report of a script/);
+  assert.doesNotMatch(early, /when a new wait lasts/);
+  assert.match(await begin('--no-notify'), /No agent is connected yet/);
+  await Promise.all(begun.splice(0).map(child => new Promise(done => { child.once('exit', done); child.kill('SIGKILL'); })));  // Only one Pelote notifies.
   assert.equal(w.run('connect', '--yes', '--claude').status, 0);
   assert.match(await begin('--no-notify'), /Notifications are off/);
-  assert.match(await begin(), /A notification comes/);
+  const ready = await begin();
+  assert.match(ready, /A notification comes when a new wait lasts/);
+  assert.doesNotMatch(ready, /No agent is connected/);
   w.fire('claude', 'PermissionRequest', ask('Blue?'));
   for (let i = 0; i < 200 && !existsSync(seen); i++) await rest(100);
   await rest(3000);

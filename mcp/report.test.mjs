@@ -92,7 +92,14 @@ test('words that make no sense write nothing', t => {
     ['--project', 'b'], ['--choice', 'b'], ['--waiting', 'a', '--project', ''], ['--waiting', 'a', 'b'], ['--other', 'a']]) {
     const out = w.run('report', ...words);
     assert.deepEqual([out.status, out.stdout], [2, ''], words.join(' '));
-    assert.match(out.stderr, /^Usage/);
+    assert.doesNotMatch(out.stderr, /^Usage/, words.join(' '));
+  }
+  for (const [words, why] of [[[], 'After report, give --waiting with what is asked, or --done with an identifier.'], [['Which?'], 'After report, give --waiting with what is asked, or --done with an identifier.'], [['--waiting', 'a', '--chocie', 'b'], 'Unknown option for report: --chocie'],
+    [['--waiting', 'a', 'b'], 'Not expected here: b. Put each text in quotes.'], [['--waiting', 'a', '--choice'], 'After --choice, give words.'], [['--waiting', 'a', '--project', ''], 'After --project, give words.'], [['--done'], 'After --done, give the identifier that "report" printed.'],
+    [['--waiting', 'a', '--waiting', 'b'], 'Give --waiting only once.'], [['--done', 'a', '--project', 'b'], 'Use --done alone, with one identifier.'], [['--choice', 'b'], 'After report, give --waiting with what is asked, or --done with an identifier.']]) {
+    const lines = w.run('report', ...words).stderr.trim().split('\n');
+    assert.deepEqual([lines[0], lines.length], [why, 2]);
+    assert.match(lines[1], /^For every command: .* --help$/);
   }
   assert.equal(w.run('report', '--waiting', '--help').status, 0);  // A text may look like an option.
   assert.equal(w.run('report', '--help').status, 0);

@@ -45,6 +45,26 @@ export function parseAsk(words) {
   return options.length >= 2 && options.length <= 4 ? { question, context, options } : undefined;
 }
 
+// What is wrong in the words that parseAsk refused. Only said: it decides nothing.
+export function whyNotAsk(words) {
+  const number = 'After --timeout, give a number of seconds, from 1 to 3600.';
+  if (words[0] === '--wait') {
+    const [, wait, option, seconds, more] = words;
+    if (!isName.test(wait ?? '')) return 'After --wait, give the identifier that "ask" printed: 24 characters.';
+    return option !== '--timeout' ? `Unknown option for ask --wait: ${option}` : more === undefined ? number : `Unknown option for ask --wait: ${more}`;
+  }
+  const [question = '', ...rest] = words, seen = [];
+  if (question.startsWith('--') || !line(question)) return 'After ask, give the question first, in quotes.';
+  for (let i = 0; i < rest.length; i += 2) {
+    const [kind, value] = [rest[i], rest[i + 1]];
+    if (!['--image', '--text', '--context'].includes(kind)) return kind.startsWith('--') ? `Unknown option for ask: ${kind}` : `Not expected here: ${kind}. Put the question, and each text, in quotes.`;
+    if (!value || !lines(value)) return `After ${kind}, give ${kind === '--image' ? 'a file' : 'words'}.`;
+    if (kind === '--context' && seen.includes(kind)) return 'Give --context only once.';
+    seen.push(kind);
+  }
+  return `Give 2 to 4 choices: this line has ${seen.filter(kind => kind !== '--context').length}. Each one is --image FILE or --text WORDS.`;
+}
+
 // The type and the size in points, from the first bytes. Never from the name: a page or a drawing with a script is none of these.
 export function imageKind(data) {
   const at = (from, text) => data.toString('latin1', from, from + text.length) === text;

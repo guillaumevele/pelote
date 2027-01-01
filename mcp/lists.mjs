@@ -44,13 +44,23 @@ const words = value => typeof value === 'string' && /\S/.test(value);
 // Said to the person who adds the file.
 const refuse = why => Object.assign(new Error(why), { why });
 
-// Only what is shown is checked here. check.mjs looks at the whole file, and names the first field to fix.
+// Only what is shown is checked here, and the first field to fix is named. check.mjs looks at the whole file: it needs a copy of the code.
 function decisions(raw, imported = false) {
-  const data = parseJSON(raw);
-  if (data.schema === 'pelote.v1' && data.source === 'demo') throw refuse('its "source" is "demo", for made-up projects. Real decisions say "local"');
-  if (data.schema !== 'pelote.v1' || data.source !== 'local' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(data.at) || !Number.isFinite(Date.parse(data.at)) || !Array.isArray(data.projects)) throw new Error();
-  const rows = data.projects.flatMap(({ id, name, status, next, tasks }) => {
-    if (!words(name) || !['decision', 'active', 'idle'].includes(status) || next !== null && !words(next) || !Array.isArray(tasks) || !tasks.every(task => words(task?.title))) throw new Error();
+  let data;
+  try { data = parseJSON(raw); } catch { throw refuse('this is not JSON, or it has the same key twice'); }
+  if (data?.schema !== 'pelote.v1') throw refuse('its "schema" is not "pelote.v1"');
+  if (data.source === 'demo') throw refuse('its "source" is "demo", for made-up projects. Real decisions say "local"');
+  if (data.source !== 'local') throw refuse('its "source" is not "local"');
+  if (!/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(data.at) || !Number.isFinite(Date.parse(data.at))) throw refuse('its "at" is not a date such as 2026-03-10T12:15:00.000Z');
+  if (!Array.isArray(data.projects)) throw refuse('its "projects" is not a list');
+  const rows = data.projects.flatMap((project, i) => {
+    const { id, name, status, next, tasks } = project ?? {}, wrong = (field, why) => refuse(`"projects.${i}.${field}" ${why}`);
+    if (!words(name)) throw wrong('name', 'has no words');
+    if (!['decision', 'active', 'idle'].includes(status)) throw wrong('status', 'is not "decision", "active" or "idle"');
+    if (next !== null && !words(next)) throw wrong('next', 'has no words. Without a next step, write null');
+    if (!Array.isArray(tasks)) throw wrong('tasks', 'is not a list');
+    const bad = tasks.findIndex(task => !words(task?.title));
+    if (bad >= 0) throw wrong(`tasks.${bad}.title`, 'has no words');
     if (status !== 'decision') return [];
     const asks = tasks.filter(task => task.status === 'waiting').map(task => task.title);
     if (imported && !asks.length) return [];  // Only an issue can be decided there.
@@ -60,9 +70,16 @@ function decisions(raw, imported = false) {
 }
 
 function readFile(file) {
-  const stat = statSync(file);
-  if (!stat.isFile() || stat.size > 2_000_000) throw refuse('this is not a file, or it is larger than 2 MB');
-  return new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
+  let data;
+  try {
+    const stat = statSync(file);
+    if (!stat.isFile() || stat.size > 2_000_000) throw refuse('this is not a file, or it is larger than 2 MB');
+    data = readFileSync(file);
+  } catch (error) {
+    if (error.why) throw error;
+    throw refuse(['ENOENT', 'ENOTDIR'].includes(error.code) ? `there is no file at this address: ${file}` : `this file cannot be read (${error.code ?? error.message})`);
+  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(data); } catch { throw refuse('this is not a text in UTF-8'); }
 }
 
 const names = folder => { try { return readdirSync(folder).filter(name => own.test(name)); } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };

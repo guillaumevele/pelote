@@ -24,6 +24,13 @@ test('the guides and the newcomer workflow give the same versions', () => {
   }
 });
 
+test('the limits name no version newer than the last one tried', () => {
+  const limits = read('mcp/LIMITS.md');
+  let seen = 0;
+  for (const [id, { tried }] of Object.entries(versions)) for (const [, found] of limits.matchAll(new RegExp(`\\b${label[id]} (\\d+\\.\\d+\\.\\d+)`, 'g'))) { seen++; assert.ok(!older(tried, found), `${label[id]} ${found}`); }
+  assert.ok(seen >= 8);
+});
+
 test('connect says when a tool is newer than the last version tried, and connects it', t => {
   const [major, minor] = versions.claude.tried.split('.');
   const next = `${major}.${+minor + 1}.0`, line = new RegExp(`^Claude Code ${next} is newer than ${versions.claude.tried}, the last version tried with Pelote\\.`, 'm');

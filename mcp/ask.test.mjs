@@ -96,9 +96,20 @@ test('from 2 to 4 choices, a real question, and nothing else on the line', t => 
   for (const args of [[], ['Which?'], ['Which?', ...many(1)], ['Which?', ...many(5)], [...many(2)], ['   ', ...many(2)], ['Which?', ...many(2), '--text'], ['Which?', ...many(2), '--html', 'x'], ['Which?', ...image, '--text', ' \n '],
     ['Which?', ...many(2), '--context'], ['Which?', ...many(2), '--context', ' \n '], ['Which?', ...many(2), '--context', 'a', '--context', 'b'], ['Which?', ...many(1), '--context', 'a'], ['--context', 'a', ...many(2)],
     ['--wait'], ['--wait', 'x'], ['--wait', 'a'.repeat(24), '--timeout'], ['--wait', 'a'.repeat(24), '--timeout', '0'], ['--wait', 'a'.repeat(24), '--timeout', '99999'], ['--wait', 'a'.repeat(24), '--answer', 'A'], ['--answer', 'a'.repeat(24), 'A']]) {
-    const { status, stdout } = run(w, args);
+    const { status, stdout, stderr } = run(w, args);
     assert.deepEqual([status, stdout], [2, ''], args.join(' '));
+    assert.doesNotMatch(stderr, /^Usage/, args.join(' '));
   }
+  for (const [args, why] of [[[], /^After ask, give the question first, in quotes\./], [['Which?'], /^Give 2 to 4 choices: this line has 0\./], [['Which?', ...many(1)], /^Give 2 to 4 choices: this line has 1\./], [['Which?', ...many(5)], /^Give 2 to 4 choices: this line has 5\./],
+    [['Which?', '--images', a, ...many(2)], /^Unknown option for ask: --images\n/], [['Which', 'cover?', ...many(2)], /^Not expected here: cover\?\. Put the question, and each text, in quotes\.\n/], [['Which?', ...many(2), '--text'], /^After --text, give words\./], [['Which?', ...many(1), '--image'], /^After --image, give a file\./],
+    [['Which?', ...many(2), '--context', 'a', '--context', 'b'], /^Give --context only once\./], [['--wait', 'abcdef'], /^After --wait, give the identifier that "ask" printed: 24 characters\./], [['--wait', 'a'.repeat(24), '--timeout', '0'], /^After --timeout, give a number of seconds, from 1 to 3600\./],
+    [['--wait', 'a'.repeat(24), '--answer', 'A'], /^Unknown option for ask --wait: --answer\n/], [['Which?', ...many(2), '--\x1b[2J', 'x'], /^Unknown option for ask: -- \[2J\n/]]) {
+    const { stderr } = run(w, args);
+    assert.match(stderr, why);
+    assert.match(stderr, /\nFor every command: .* --help\n$/);
+    assert.equal(stderr.trim().split('\n').length, 2);
+  }
+  assert.equal(run(w, ['--help']).status, 0);
   assert.equal(existsSync(w.state), false);
   for (const [args, why] of [[['x'.repeat(301), ...many(2)], /longer than 300/], [['Which?', ...many(2), '--context', 'x'.repeat(401)], /context is longer than 400/], [['Which?', ...image, '--text', 'x'.repeat(2001)], /longer than 2,000/], [['Which?', ...image, '--text', 'x\n'.repeat(41) + 'x'], /40 lines/]]) {
     const { status, stdout, stderr } = run(w, args);

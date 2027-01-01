@@ -41,6 +41,19 @@ export function parseReport(words) {
   return { waiting, project, choices };
 }
 
+// What is wrong in the words that parseReport refused. Only said: it decides nothing.
+export function whyNotReport(words) {
+  const first = 'After report, give --waiting with what is asked, or --done with an identifier.', seen = [];
+  for (let i = 0; i < words.length; i += 2) {
+    const [option, value] = [words[i], words[i + 1]];
+    if (!['--waiting', '--project', '--done', '--choice'].includes(option)) return option.startsWith('--') ? `Unknown option for report: ${option}` : seen.length ? `Not expected here: ${option}. Put each text in quotes.` : first;
+    if (!value || option !== '--done' && !clean(value, 200)) return `After ${option}, give ${option === '--done' ? 'the identifier that "report" printed' : 'words'}.`;
+    if (option !== '--choice' && seen.includes(option)) return `Give ${option} only once.`;
+    seen.push(option);
+  }
+  return seen.includes('--done') ? 'Use --done alone, with one identifier.' : first;
+}
+
 // The project of this folder, and its place next to the waits that Claude Code and Codex have in it.
 export function projectHere(cwd = process.cwd()) {
   const root = projectRoot(cwd);

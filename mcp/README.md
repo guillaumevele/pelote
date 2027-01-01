@@ -42,7 +42,7 @@ pelote open
 
 It prints an address, opens it, and runs until you press Ctrl C. `--no-browser` only prints the address, `--port N` picks the port, and `--no-notify` turns off the [notifications](#notifications). It uses the interface of the [demo](https://guillaumevele.github.io/pelote/) with your own sessions, and leaves out every part that has no real source here.
 
-- **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown. So are the questions of [`pelote ask`](#ask-the-person-to-choose), with their images.
+- **What it reads.** The session files of Claude Code and Codex, and the folders you connected. It keeps dates, folders and the end of turns in memory. The text goes through memory while a line is parsed, and is neither kept, shown nor written. It does not read the sessions of Mistral Vibe and OpenCode: once connected, their projects appear only while they wait for you. Questions are shown only if you connected with `--show-questions`. What a [`pelote report`](#from-a-script-or-another-agent) says, and the decisions of the lists you added, are always shown. So are the questions of [`pelote ask`](#ask-the-person-to-choose), with their images.
 - **What a state means.** "Active": something was written in the last five minutes, and the turn is not over. "Turn ended": the file says so. "Unknown": everything else, because a silent session may be working, blocked or closed. Only `connect` tells who waits for you, and the page names the settings folders it does not hear.
 - **What the minutes mean.** A minute counts when a session wrote something in it. It is not the time you worked, nor the time an agent thought.
 - **What it writes.** Nothing in your sessions or your settings. In `~/.pelote`, it saves the choice that you click for [`pelote ask`](#ask-the-person-to-choose), and never answers for you. It erases the questions older than a day. Once something can wait, it also notes its own process number there, so that only one Pelote notifies. [What another program could do](LIMITS.md#choices)
@@ -104,8 +104,8 @@ It shows what it would change, and asks first. To read each question in Pelote t
 | --- | --- | --- | --- | --- |
 | Claude Code | 2.1.335 | 2.1.358 | Hooks in `~/.claude/settings.json` | `CLAUDE_CONFIG_DIR` |
 | Codex | 0.180.0 | 0.180.0 | Hooks in `~/.codex/hooks.json` | `CODEX_HOME` |
-| Mistral Vibe | 3.2.9 | 3.2.9 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
-| OpenCode | 1.16.2 | 1.16.2 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
+| Mistral Vibe | 3.2.9 | 3.2.10 | Hooks at the end of `~/.vibe/hooks.toml` | `VIBE_HOME` |
+| OpenCode | 1.16.2 | 1.19.6 | A plugin, `~/.config/opencode/plugins/pelote.js` | `OPENCODE_CONFIG_DIR` or `XDG_CONFIG_HOME` |
 
 These tools change often. `connect` accepts a version newer than the last one tried, and says so: ask that tool a first question, to see that it still reports. After an update of a tool, run `connect` again to check: if the hooks are already there, it changes nothing in your settings.
 
@@ -478,7 +478,7 @@ Copy the structure of [demo.json](demo.json) into a file outside this repository
 - Task status: `todo`, `active`, `blocked`, `done`, `review`, `waiting`, `interrupted`, `stopped`, `answered`, `researching`.
 - Use `null` for an unknown phase, next step, agent task or CPU/GPU value. CPU and GPU go from 0 to 100.
 
-If a file is refused, `node check.mjs /path/to/snapshot.json` names the first field to fix. It names no field for a repeated key, a file that is too large, a symbolic link or a text that is not UTF-8.
+If a file is refused, `pelote add` names the first field to fix among those it shows. In a copy of the code, after `npm ci --ignore-scripts`, `node check.mjs /path/to/snapshot.json` checks every field. It names no field for a repeated key, a file that is too large, a symbolic link or a text that is not UTF-8.
 
 Validation checks structure. It cannot detect a secret written in a title, so read a snapshot before sharing it.
 

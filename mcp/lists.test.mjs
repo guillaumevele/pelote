@@ -162,7 +162,27 @@ test('what is not a list of real decisions is refused', t => {
     assert.equal(status, 1, text);
     assert.match(stderr, /Nothing was added/);
   }
-  assert.equal(w.run('add', join(w.root, 'none')).status, 1);
+  // Each cause has its own words, and none sends to a tool that the installed command does not have.
+  const why = (text, more = {}) => { writeFileSync(file, text); return w.run('add', file).stderr.trim(); }, project = { id: 'a', name: 'A', status: 'decision', next: null, tasks: [] };
+  const none = w.run('add', 'none.json');
+  assert.deepEqual([none.status, none.stderr.trim()], [1, `Nothing was added: there is no file at this address: ${join(process.cwd(), 'none.json')}.`]);
+  assert.equal(why('{'), 'Nothing was added: this is not JSON, or it has the same key twice.');
+  assert.equal(why('[]'), 'Nothing was added: its "schema" is not "pelote.v1".');
+  assert.equal(why(snapshot([], { source: 'github' })), 'Nothing was added: its "source" is not "local".');
+  assert.equal(why(snapshot([], { at: 'yesterday' })), 'Nothing was added: its "at" is not a date such as 2026-03-10T12:15:00.000Z.');
+  assert.equal(why(snapshot({})), 'Nothing was added: its "projects" is not a list.');
+  assert.equal(why(snapshot([project, { ...project, status: 'todo' }])), 'Nothing was added: "projects.1.status" is not "decision", "active" or "idle".');
+  assert.equal(why(snapshot([null])), 'Nothing was added: "projects.0.name" has no words.');
+  assert.equal(why(snapshot([{ ...project, next: ' ' }])), 'Nothing was added: "projects.0.next" has no words. Without a next step, write null.');
+  assert.equal(why(snapshot([{ ...project, tasks: [{ title: 'a' }, {}] }])), 'Nothing was added: "projects.0.tasks.1.title" has no words.');
+  assert.equal(why(snapshot([{ ...project, tasks: 'a' }])), 'Nothing was added: "projects.0.tasks" is not a list.');
+  assert.equal(why(Buffer.from([0x7b, 0xff, 0x7d])), 'Nothing was added: this is not a text in UTF-8.');
+  const home = join(w.root, 'kept'), good = join(w.root, 'good.json');
+  writeFileSync(good, snapshot([project]));
+  mkdirSync(home);
+  writeFileSync(join(home, 'lists'), 'mine');
+  const barred = spawnSync(process.execPath, [join(import.meta.dirname, 'pelote.mjs'), 'add', good], { env: { ...w.env, PELOTE_HOME: home }, encoding: 'utf8' });
+  assert.deepEqual([barred.status, barred.stderr.trim()], [1, `Nothing was added: Pelote cannot write in ${realpathSync(home)} (EEXIST).`]);
   writeFileSync(file, snapshot([], { source: 'demo' }));
   assert.match(w.run('add', file).stderr, /"source" is "demo"/);
   assert.match(w.run('add', w.root).stderr, /not a file, or it is larger than 2 MB/);
