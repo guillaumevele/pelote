@@ -38,8 +38,8 @@ test('each file and each line is shown first, and without a yes nothing is writt
     for (const line of readFileSync(file, 'utf8').trimEnd().split('\n').slice(0, -1)) assert.ok(stdout.includes(`  | ${line}`.trimEnd() + '\n'), line);
   }
   assert.match(stdout, /Each file also gets a last line/);
-  assert.match(stdout, /Claude Code will run "pelote ask" without asking you[^]*Codex will ask you each time it runs "pelote ask"[^]*can show you any image that your account can read\./);
-  assert.match(stdout, /This adds no hook/);
+  assert.match(stdout, /Claude Code will run "pelote ask" without asking you[^]*Codex will ask you each time it runs "pelote ask"[^]*can show you any image that your account can read\.[^]*To take it all out: pelote disconnect\n[^]*Every line of the skill/);
+  assert.match(stdout, /no hook is added/);
 });
 
 // In a real terminal: types these answers, each once its question is there, and gives back what was shown.
@@ -186,7 +186,7 @@ test('the files of an earlier version are brought up to date, with the folders t
   const now = readFileSync(w.claude, 'utf8'), [, made] = now.match(/\((\d)-/), at = now.lastIndexOf('\n<!--'), text = now.slice(0, at).replace('Never choose for them', 'Do not choose for them');
   const old = text + now.slice(at).replace(/\d-[0-9a-f]{24}/, `${made}-${createHash('sha256').update(`${made}\n${text}`).digest('hex').slice(0, 24)}`);
   writeFileSync(w.claude, old);
-  assert.match(w.run('setup').stdout, /Claude Code: will update a skill/);
+  assert.match(w.run('setup').stdout, /Every line of the skill to update for Claude Code:/);
   assert.equal(readFileSync(w.claude, 'utf8'), old);
   assert.equal(w.run('setup', '--yes').status, 0);
   assert.equal(readFileSync(w.claude, 'utf8'), now);
@@ -373,6 +373,16 @@ test('a "setup.json" that is not the list of Pelote is never replaced nor erased
     w.run('disconnect');
     assert.deepEqual(all(w.root), before);
   }
+  // Ours, but out of reach for a moment.
+  const shut = installed(t), list = join(shut.state, 'setup.json');
+  assert.equal(shut.run('setup', '--yes').status, 0);
+  chmodSync(list, 0o000);
+  const { status, stdout, stderr } = shut.run('setup', '--yes');
+  assert.deepEqual([status, stderr], [1, '']);
+  assert.match(stdout, /cannot read its own list, so nothing was changed:\n {2}[^\n]*setup\.json\nEACCES\. Correct its rights/);
+  chmodSync(list, 0o600);
+  assert.equal(shut.run('disconnect').status, 0);
+  assert.deepEqual(all(shut.root), shut.before);
   // A link with that name leads to a file of the person.
   const w = installed(t), mine = join(w.root, 'mine.json');
   mkdirSync(w.state);
@@ -486,4 +496,17 @@ test('without Claude Code nor Codex, it says what to do, and that nothing was ch
   assert.match(stdout, /Nothing was changed\./);
   assert.match(stdout, /add its folder to PATH\. An alias does not count\./);
   assert.deepEqual(all(w.root), w.before);
+});
+
+test('a file that comes at the very last moment is not replaced', t => {
+  const w = installed(t), late = join(w.root, 'late.cjs');
+  // Another program writes it between the last look and the writing.
+  writeFileSync(late, `const fs = require('node:fs'), { syncBuiltinESMExports } = require('node:module'), link = fs.linkSync;
+fs.linkSync = (from, to) => { if (to === ${JSON.stringify(w.claude)}) fs.writeFileSync(to, 'mine'); return link(from, to); };
+syncBuiltinESMExports();`);
+  const { status, stdout } = spawnSync(w.node, ['--require', late, w.link, 'setup', '--claude', '--yes'], { env: w.env, encoding: 'utf8' });
+  assert.equal(status, 1);
+  assert.match(stdout, /Claude Code: not set up, this file changed meanwhile/);
+  assert.equal(readFileSync(w.claude, 'utf8'), 'mine');
+  assert.deepEqual(readdirSync(dirname(w.claude)), ['SKILL.md']);
 });

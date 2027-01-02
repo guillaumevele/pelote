@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline/promises';
 import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited, lastingNode } from './connect.mjs';
 import { homeFirst, inProject, program } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
-import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
+import { clearAsks, openAsk, pageName, parseAsk, readAsks, waitAnswer, whyNotAsk } from './ask.mjs';
 import { present } from './presence.mjs';
 import { applySetup, askWords, firstTry, plainWords, planSetup, strangeList, typed, setupTools, undoSetup } from './setup.mjs';
 import { clearReports, closeReport, openReport, parseReport, projectHere, whyNotReport } from './report.mjs';
@@ -386,7 +386,11 @@ async function setup(options) {
     console.log(`An address here holds a sign that could change what a permission means, so nothing was changed:\n  ${words.join('\n  ')}\nYour agents can still use the lines of this guide, and ask you each time:\n  ${guide}#for-your-agents`);
     return 1;
   }
-  const strange = strangeList(home);
+  let strange;
+  try { strange = strangeList(home); } catch (error) {
+    console.log(`Pelote cannot read its own list, so nothing was changed:\n  ${join(home, 'setup.json')}\n${error.code ?? error.message}. Correct its rights, then run setup again.`);
+    return 1;
+  }
   if (strange) {
     console.log(`Pelote did not write this file, so it stays as it is, and nothing was changed:\n  ${strange}\nPelote keeps its own list under this name. Set PELOTE_HOME to another folder, then run setup again.`);
     return 1;
@@ -407,13 +411,14 @@ async function setup(options) {
     return 1;
   }
   if (todo.length) {
-    console.log(`\nTo write, after your yes:\n${todo.map(({ name, file }) => `  ${name}: ${file}`).join('\n')}\nHere is every line.`);
-    for (const { name, file, text, state } of todo) console.log(`\n${name}: will ${state} a skill, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
-    console.log('\nEach file also gets a last line, by which "pelote disconnect" knows it and takes it out.\nNo other file of these tools is changed.' +
-      '\nThis adds no hook: to see which agent waits for you, there is "pelote connect".\n' +
+    console.log(`\nTo write, only after your yes:\n${todo.map(({ name, file }) => `  ${name}: ${file}`).join('\n')}\n` +
       (todo.some(({ id }) => id === 'claude') ? '\nClaude Code will run "pelote ask" without asking you, only while it follows this skill.' : '') +
-      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you each time it runs "pelote ask", which has to write outside its sandbox. Pelote adds no rule to skip this question.' : '') +
-      '\n"pelote ask" can show you any image that your account can read.\n');
+      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you each time it runs "pelote ask", which has to write outside\nits sandbox. Pelote adds no rule to skip this question.' : '') +
+      '\n"pelote ask" can show you any image that your account can read.' +
+      '\nNo other file of these tools is changed, and no hook is added: to see which agent\nwaits for you, there is "pelote connect".' +
+      '\nTo take it all out: pelote disconnect');
+    for (const { name, text, state } of todo) console.log(`\nEvery line of the skill to ${state} for ${name}:\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
+    console.log('\nEach file also gets a last line, by which "pelote disconnect" knows it.\n');
     if (!options.yes && !await agreed()) return 1;
   }
   let failed = steps.filter(({ state }) => state === 'refused').length;
@@ -594,10 +599,12 @@ else if (command === 'open') {
       if (status !== 'answered') give({ status });
       process.exitCode = { answered: 0, waiting: 3, already_read: 4, unknown: 4 }[status];
       if (status === 'waiting') console.error(`No answer yet. This is not a yes. To go on waiting, run: ${again(asking.wait)}`);
+      // The page shows no question dated more than a day from now, on either side.
+      if (status === 'waiting' && !readAsks(home).some(({ name }) => name === pageName(asking.wait))) console.error('The page does not show this question now: the clock of this computer may have gone back. Ask the person to check the date, or ask again.');
       const now = status === 'waiting' ? look() : told;
       if (now !== told) console.error(now ?? 'A page of Pelote is open now.');
       if (status === 'already_read') console.error('An agent already read this answer, and it is given only once. It may have been stopped before it showed it: if you do not have the answer, ask again.');
-      if (status === 'unknown') console.error('No question has this identifier. It may be over: a question stays for a day. This is not a yes.');
+      if (status === 'unknown') console.error('No question has this identifier. It may be over: a question stays for a day. If you set PELOTE_HOME to ask, set it the same way to wait. This is not a yes.');
     } else {
       const first = !isUsed(home), id = openAsk(asking, home, projectHere(), id => { try { print(id); } catch (error) { throw Object.assign(error, { untold: true }); } });
       console.error(`The person answers on the page of "pelote open". To read the answer, run: ${again(id)}`);

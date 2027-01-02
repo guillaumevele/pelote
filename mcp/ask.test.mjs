@@ -713,3 +713,14 @@ test('what an image shows goes to the page and not into the answer, and a wrong 
   assert.equal(long.status, 1);
   assert.match(long.stderr, /longer than 200 characters/);
 });
+
+test('a question that the page hides, after the clock went back, is said to the one that waits', t => {
+  const w = world(t), id = w.run('ask', 'Which?', '--text', 'Blue', '--text', 'Green').stdout.trim(), [name] = readdirSync(join(w.state, 'asks')), file = join(w.state, 'asks', name, 'ask.json');
+  const wait = () => { const { status, stdout, stderr } = w.run('ask', '--wait', id, '--timeout', '1'); assert.deepEqual([status, JSON.parse(stdout).status], [3, 'waiting']); return stderr; };
+  assert.doesNotMatch(wait(), /clock/);
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), at: new Date(Date.now() + 25 * 3_600_000).toISOString() }));
+  assert.match(wait(), /The page does not show this question now: the clock of this computer may have gone back/);
+  // Another folder of Pelote: the identifier is not there.
+  w.env.PELOTE_HOME = join(w.root, 'other');
+  assert.match(w.run('ask', '--wait', id).stderr, /If you set PELOTE_HOME to ask, set it the same way to wait/);
+});
