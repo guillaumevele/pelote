@@ -1,6 +1,6 @@
 # Credits
 
-Pelote is designed and built by Guillaume Velé. The projects, teams and figures shown in the demo and the film are made up.
+Pelote is designed and built by Guillaume Velé. The projects, teams and figures shown in the demo and the films are made up.
 
 ## Typeface
 
@@ -16,9 +16,9 @@ The Claude, OpenAI, Gemini, Grok, Mistral and other product symbols are adapted 
 
 ## Film sound
 
-The music was generated with the Sound tool in Codex.
+In [the film of the README](https://guillaumevele.github.io/pelote/film/Pelote-waiting-EN.mp4), the music and the sound effects were generated with the Sound tool in Codex, then edited and mixed.
 
-The sound effects combine original synthesis with recordings from:
+In [the film of the phone app](PHONE.md), the music was generated with the same tool. Its sound effects combine original synthesis with recordings from:
 
 - [Interface Sounds](https://www.kenney.nl) by Kenney, CC0 1.0
 - [UI SFX](https://github.com/romainsimon/uisfx) by Yuki Capital, audio under CC0 1.0

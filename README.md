@@ -37,6 +37,8 @@ Pelote is free and open source. You need macOS or Linux, and Node.js 20.19 or la
 
 **An agent asked you something in a window you are not looking at.** Once [connected](#connect-your-own-agents), Pelote shows on the same page which of your agents wait: Claude Code, Codex, Mistral Vibe and OpenCode. While `pelote open` runs, a notification tells you when a new wait lasts, even with the page closed. It names the project and the tool, never the question. [Their limits](mcp/README.md#notifications)
 
+<p><a href="https://guillaumevele.github.io/pelote/film/Pelote-waiting-EN.mp4"><img src="https://raw.githubusercontent.com/guillaumevele/pelote/main/assets/readme/film-waiting.webp" width="100%" alt="Play the film. Almost. 3 questions you never answered: Publish it? Which photo first? Keep the old address?"></a><br><sub><a href="https://guillaumevele.github.io/pelote/film/Pelote-waiting-EN.mp4">The film</a>: 26 seconds, with sound. Music and sounds made with AI.</sub></p>
+
 - **Pelote never answers for you.** Except for `pelote ask`, you answer in the tool that asked. [What another program could do](mcp/LIMITS.md#choices)
 - **Pelote sends nothing itself.** [What stays on your computer](#what-stays-on-your-computer)
 - **Pelote says what it does not know.** An empty list means that nothing was reported, not that nothing waits.
