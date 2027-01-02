@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security flaw
+    url: https://github.com/guillaumevele/pelote/security/advisories/new
+    about: Report it in private, and not in an issue.
+  - name: Nothing shows under Waiting for you
+    url: https://github.com/guillaumevele/pelote/blob/main/mcp/README.md#first-signal
+    about: What to check first, for each message of Pelote.

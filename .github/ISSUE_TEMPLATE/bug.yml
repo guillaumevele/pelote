@@ -1,0 +1,47 @@
+name: Something does not work
+description: A wait that is missing, a page that does not open, a command that fails.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not paste files from `~/.pelote`, the file `~/.pelote-open.log`, or the address that `pelote open` prints: they can hold keys or private text. Replace the names of your projects.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The command you ran, and what Pelote said. Take out the address of the page, which holds a key.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I see it too?
+      placeholder: |
+        1. Run `pelote open`
+        2. ...
+  - type: input
+    id: pelote
+    attributes:
+      label: Version of Pelote
+      description: "`pelote --version`"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and version of Node.js
+      description: "Pelote needs macOS or Linux. For Node.js: `node --version`"
+      placeholder: macOS 27.3, Node.js 22.22.3
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which agent is it about, if any?
+      multiple: true
+      options: [Claude Code, Codex, Mistral Vibe, OpenCode, Another one]
+  - type: input
+    id: tool-version
+    attributes:
+      label: Version of this agent

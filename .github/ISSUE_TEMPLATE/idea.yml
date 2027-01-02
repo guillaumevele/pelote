@@ -1,0 +1,15 @@
+name: An idea
+description: Something that Pelote could do for you.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What were you trying to do?
+      description: The moment when you needed it says more than the feature. This issue is public.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would have helped?
