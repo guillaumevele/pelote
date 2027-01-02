@@ -15,7 +15,7 @@ const state = (asks = [], more = []) => snapshot({ read: createReader({ folders:
   waits: asks.map(one => ({ key: one.id, client: 'ask', kind: 'ask', place: 'a', project: 'Atlas', name: 'Choice', at: new Date().toISOString(), text: one.question })).concat(more) });
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
 
-async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {} } = {}) {
+async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {}, bitmap = async () => { throw new Error('not an image'); } } = {}) {
   const heard = {}, drawn = {}, sent = [], focused = [], nothing = () => '', asked = [];
   const element = key => ({ focus: () => focused.push(key), id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
   // The window of an enlarged image: what it was given, and whether it is still open.
@@ -23,7 +23,7 @@ async function screen(now, { image = async () => ({ ok: true, blob: async () => 
   const on = (type, act) => { (heard[type] ??= []).push(act); };
   const view = { now, sent, asked, focused, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
   const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: nothing, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
-    URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; },
+    URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; }, createImageBitmap: bitmap,
     peloteOpen: { ask: async () => ({ ok: !view.gone, status: 403, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
     document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: key => key === 'dialog' ? large() : element(key), body: { append: nothing } },
     eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: element('m'), D: {}, CHAT: {}, $: key => ({ id: key }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
@@ -295,4 +295,20 @@ test('an image that is not on the screen cannot be chosen', async () => {
   const broken = await screen(state([images]), { decode: async () => { throw new Error('not an image'); } });
   await broken.go(name);
   assert.equal(broken.html.match(/value="."[^>]* disabled/g).length, 2);
+});
+
+test('a large image that the browser has no room to prepare at once can still be chosen', async () => {
+  // Chrome, with photos of 12 million points on the home page, or of 24 on one question: one more at the same time is refused.
+  let busy = 0, most = 0;
+  const decode = async () => { most = Math.max(most, ++busy); await new Promise(setImmediate); const full = busy > 1; busy--; if (full) throw new Error('The source image cannot be decoded.'); };
+  const view = await screen(state([images]), { decode });
+  await view.go(name);
+  assert.equal(most, 1);
+  assert.doesNotMatch(view.html, /value="[AB]"[^>]* disabled/);
+  // Larger still: refused even alone, and the second look finds that it is good.
+  let closed = 0;
+  const huge = await screen(state([images]), { decode: async () => { throw new Error('The source image cannot be decoded.'); }, bitmap: async () => ({ close: () => { closed++; } }) });
+  await huge.go(name);
+  assert.doesNotMatch(huge.html, /value="[AB]"[^>]* disabled/);
+  assert.equal(closed, 2);
 });

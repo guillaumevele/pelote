@@ -12,6 +12,7 @@ Corrected:
 - For an instant, the page could still show a question whose answer an agent was taking. A click at that moment saved nothing.
 - While `disconnect` erased a question that already had an answer, a click at that very moment could be saved as a second one. The question now goes away in one go.
 - An answer given the day after its question could be erased, if its agent could not print it at the very moment of the daily cleaning.
+- Large images, which Chrome would not prepare all at once, were said to be impossible to show, and could not be chosen: two of four at 24 million points, or six of sixteen photos of 12 million on the home page. They are now prepared one after the other, up to the limit of 50 million.
 - With only OpenCode or Mistral Vibe connected, the page no longer says to start `claude` or `codex`: it says when a project of these tools appears.
 - `pelote waiting --json` named a command that the installed Pelote does not have. It now gives the one that works in your terminal.
 - `pelote ask` and `pelote report` say what is wrong in the line that was typed, and no longer print the whole help.

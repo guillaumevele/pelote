@@ -289,6 +289,14 @@
   const picture = (one, i) => pictures.get(`${one.token} ${i}`);
   // Small, on the card of a question. An image can be heavy: only for the first ones.
   const previewed = one => S.asks.indexOf(one) < 4;
+  // "decode" also fails for a good image, when the browser has no room left for one more large one. So they go one after the other,
+  // and a second look, which needs none of that room, has the last word.
+  let turn = Promise.resolve();
+  const prepare = (image, blob) => {
+    const mine = turn.then(() => image.decode()).catch(async () => { (await createImageBitmap(blob)).close(); });
+    turn = mine.catch(() => {});
+    return mine;
+  };
   const load = async (one, i) => {
     const key = `${one.token} ${i}`;
     if (pictures.has(key)) return;
@@ -297,9 +305,9 @@
       const answer = await window.peloteOpen.image(one.id, i + 1);
       if (!answer.ok) pictures.set(key, { bad: true });
       else {
-        const url = URL.createObjectURL(await answer.blob()), image = new Image();
+        const blob = await answer.blob(), url = URL.createObjectURL(blob), image = new Image();
         image.src = url;
-        try { await image.decode(); pictures.set(key, { url, high: image.naturalHeight > image.naturalWidth * 1.15 }); } catch { URL.revokeObjectURL(url); pictures.set(key, { bad: true }); }
+        try { await prepare(image, blob); pictures.set(key, { url, high: image.naturalHeight > image.naturalWidth * 1.15 }); } catch { URL.revokeObjectURL(url); pictures.set(key, { bad: true }); }
       }
       if (page === 'ask-' + one.id || !isAsk(page)) dessine();
     } catch { pictures.delete(key); }  // Pelote is away: again at the next look.
