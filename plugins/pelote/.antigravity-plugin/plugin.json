@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "pelote",
+  "displayName": "Pelote",
+  "version": "1.0.0",
+  "description": "Your agent shows you 2 to 4 images or texts side by side on a page of your computer, and you click one. Needs the pelote command, on macOS or Linux.",
+  "author": {
+    "name": "Guillaume Velé",
+    "url": "https://github.com/guillaumevele"
+  },
+  "homepage": "https://github.com/guillaumevele/pelote#readme",
+  "repository": "https://github.com/guillaumevele/pelote",
+  "license": "Apache-2.0",
+  "keywords": [
+    "choose",
+    "compare",
+    "images",
+    "design",
+    "screenshots",
+    "variants",
+    "human-in-the-loop",
+    "local-first"
+  ],
+  "logo": "assets/icon.png",
+  "suggestedPrompts": [
+    "Write three first lines for a short story about the sea, and let me choose one.",
+    "Make three versions of this icon and let me pick.",
+    "Show me these screenshots side by side, and ask which one to keep."
+  ]
+}

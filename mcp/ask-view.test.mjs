@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
-import { snapshot } from './open.mjs';
+import { loadPage, snapshot } from './open.mjs';
 import { createReader } from './sessions.mjs';
 
 const id = 'a'.repeat(24), other = 'b'.repeat(24), name = 'ask-' + id;
@@ -15,17 +15,17 @@ const state = (asks = [], more = []) => snapshot({ read: createReader({ folders:
   waits: asks.map(one => ({ key: one.id, client: 'ask', kind: 'ask', place: 'a', project: 'Atlas', name: 'Choice', at: new Date().toISOString(), text: one.question })).concat(more) });
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
 
-async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {}, bitmap = async () => { throw new Error('not an image'); }, later = () => '' } = {}) {
+async function screen(now, { points = [30, 40], image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {}, bitmap = async () => { throw new Error('not an image'); }, later = () => '' } = {}) {
   const heard = {}, drawn = {}, sent = [], focused = [], nothing = () => '', asked = [];
-  const element = key => ({ focus: () => focused.push(key), id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
+  const element = key => ({ focus: () => focused.push(key), setAttribute: nothing, id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
   // The window of an enlarged image: what it was given, and whether it is still open.
   const large = () => view.large = { dataset: {}, acts: {}, open: false, setAttribute: nothing, addEventListener(type, act) { this.acts[type] = act; }, showModal() { this.open = true; }, close() { this.open = false; this.acts.close?.(); }, remove: nothing };
   const on = (type, act) => { (heard[type] ??= []).push(act); };
   const view = { now, sent, asked, focused, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
-  const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: later, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
-    URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; }, createImageBitmap: bitmap,
+  const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: later, scrollTo: nothing, scrollY: 0, innerWidth: 1440, innerHeight: 800, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
+    URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = points[0]; naturalHeight = points[1]; decode = decode; }, createImageBitmap: bitmap,
     peloteOpen: { ask: async () => ({ ok: !view.gone, status: 403, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
-    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: key => key === 'dialog' ? large() : element(key), body: { append: nothing } },
+    document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: key => key === 'dialog' ? large() : key === 'p' ? view.told = element(key) : element(key), body: { append: nothing } },
     eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: element('m'), D: {}, CHAT: {}, $: key => ({ id: key }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
     rendre: (where, html) => { drawn[where.id] = html; }, menus: nothing, dessine: nothing, va: nothing, lit: nothing, frais: nothing, pose1: nothing, entre: nothing, reveil: nothing, ecris: nothing });
   page.window = page;
@@ -95,7 +95,7 @@ test('the words of an agent are never read as a page, and the page says who asks
 test('the path at the top names the project of the question, and not the home page', async () => {
   const view = await screen(state([{ ...texts, project: 'At<las' }]));
   await view.go(name);
-  assert.match(view.html, /<h1 id="po-demande" tabindex="-1" data-fil="At&#60;las"/);
+  assert.match(view.html, /<h1 id="po-demande" tabindex="-1" dir="auto" data-fil="At&#60;las"/);
   assert.match(readFileSync(join(import.meta.dirname, '..', 'docs', 'index.html'), 'utf8'), /const nom=vue\?\.dataset\.fil\|\|projet\?vue\.dataset\.fil\|\|vue\.textContent:/);
 });
 
@@ -107,7 +107,7 @@ test('the button that sends ends where the choices end, on a wide window', () =>
 test('the context is under the question, said by the agent, and never read as a page', async () => {
   const view = await screen(state([{ ...texts, context: 'I was <i>drawing</i> the map.' }]));
   await view.go(name);
-  assert.match(view.html, /<h1[^>]*>Blue [^<]*<\/h1><p class="po-contexte" id="po-contexte"><b>The agent says:<\/b> I was &#60;i&#62;drawing/);
+  assert.match(view.html, /<h1[^>]*>Blue [^<]*<\/h1><p class="po-contexte" id="po-contexte"><b>The agent says:<\/b> <span dir="auto">I was &#60;i&#62;drawing/);
   assert.match(view.html, /role="radiogroup" aria-labelledby="po-demande" aria-describedby="po-contexte"/);
   const plain = await screen(state([texts]));
   await plain.go(name);
@@ -357,4 +357,93 @@ test('without "demo --ask", the page still opens on the home page, and says when
   await view.look(view.now);
   await view.go('');
   assert.match(view.text, /no longer answers/);
+});
+
+test('the page can be enlarged as any other one: what holds the size of the demo is not served', () => {
+  const page = loadPage();
+  for (const sign of ['gesturestart', 'NumpadAdd']) assert.ok(!page.includes(sign), sign);
+  assert.match(page, /html,body,#m,dialog\[open\][^{}]*\{touch-action:auto\}/);
+});
+
+test('a screenshot of a whole page opens at its own size, and can be read by scrolling', async () => {
+  const open = async points => { const view = await screen(state([images]), { points }); await view.go(name); await view.enlarge(0); return view.large; };
+  const tall = await open([1200, 9000]);
+  assert.deepEqual([tall.dataset.taille, tall.dataset.long], ['vraie', 'haut']);
+  assert.match(tall.innerHTML, /<div tabindex="0"[^>]*autofocus><img/);
+  const on = one => ({ target: { closest: list => list.split(',').includes(one) ? {} : null } });
+  tall.acts.click(on('[data-po-taille]'));
+  assert.deepEqual([tall.dataset.taille, tall.open], ['fenetre', true]);
+  tall.acts.click(on('img'));
+  assert.deepEqual([tall.dataset.taille, tall.open], ['vraie', true]);
+  tall.acts.click(on('nothing'));
+  assert.equal(tall.open, false);
+  assert.equal((await open([6000, 500])).dataset.long, 'large');
+  // Smaller than the window: there is nothing more to see.
+  const small = await open([300, 200]);
+  assert.equal(small.dataset.taille, 'fenetre');
+  assert.doesNotMatch(small.innerHTML, /data-po-taille/);
+});
+
+test('what an image shows is heard with its choice, and written when it is enlarged', async () => {
+  const view = await screen(state([{ ...images, options: [{ image: 'calm.png', alt: 'A <calm> sea' }, { image: 'bold.png' }] }]));
+  await view.go(name);
+  assert.match(view.html, /alt="A &#60;calm&#62; sea" id="po-d-A"/);
+  assert.match(view.html, /value="A"[^>]* aria-describedby="po-d-A"/);
+  assert.doesNotMatch(view.html, /po-d-B/);
+  await view.enlarge(0);
+  assert.match(view.large.innerHTML, /calm\.png · A &#60;calm&#62; sea/);
+});
+
+test('words from right to left are shown in their order', async () => {
+  const view = await screen(state([{ ...texts, context: 'x' }]));
+  await view.go(name);
+  for (const part of [/<h1 [^>]*dir="auto"/, /<span dir="auto">x</, /class="po-mots" dir="auto"/, /<textarea [^>]*dir="auto"/]) assert.match(view.html, part);
+});
+
+test('a choice that comes, and a question that ends, are said to a screen reader', async () => {
+  const view = await screen(state([texts]));
+  assert.equal(view.told.textContent, undefined);
+  await view.look(state([texts, { ...later, project: 'Borneo' }]));
+  assert.equal(view.told.textContent, 'A choice to make : Borneo');
+  await view.go(name);
+  view.write('do not lose me');
+  await view.look(state([later]));
+  assert.equal(view.told.textContent, 'This question is over');
+  assert.equal(view.focused.at(-1), 'po-demande');
+  assert.match(view.text, /Your comment was not sent: do not lose me/);
+});
+
+test('a comment that is too long is never cut: it says by how much, and waits', async () => {
+  const view = await screen(state([texts]));
+  await view.go(name);
+  await view.pick('A');
+  assert.doesNotMatch(view.html, /maxlength/);
+  view.write('a'.repeat(900));
+  assert.match(view.text, /100 characters left/);
+  view.write('a'.repeat(1001));
+  assert.match(view.text, /too long: take out 1 character\./);
+  assert.match(button(view), /disabled/);
+  await view.send();
+  assert.deepEqual(view.sent, []);
+  view.write('a'.repeat(1000));
+  await view.send();
+  assert.equal(view.sent[0].comment.length, 1000);
+});
+
+test('once Pelote is away, its old page does not ask to try again', async () => {
+  const view = await screen(state([texts]));
+  await view.go(name);
+  await view.pick('A');
+  view.write('keep me');
+  view.reply = async () => ({ status: 403 });
+  view.gone = true;
+  await view.send();
+  assert.match(view.text, /closed or started again\. Copy your comment, then open the new address/);
+  assert.doesNotMatch(view.text, /try again/);
+  assert.match(button(view), /disabled/);
+  assert.match(view.html, />keep me</);
+  // The same Pelote that only was slow answers again: nothing is lost, and the answer can go.
+  view.gone = false;
+  await view.look(view.now);
+  assert.doesNotMatch(button(view), /disabled/);
 });

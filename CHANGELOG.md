@@ -13,6 +13,8 @@ New:
 - A plugin gives the same instructions to Claude Code, Codex and Antigravity, without any permission. [The plugin](plugins/pelote/README.md)
 - [Privacy](PRIVACY.md) says in one page what Pelote keeps, and who receives something.
 - `pelote ask` says when no Pelote runs, or when its page seems closed, and gives the command to open it. Its standard output, its JSON and its exit codes are the same.
+- `--alt "WORDS"`, after an `--image`, says what the image shows. A screen reader reads it with the choice, and the enlarged image shows it.
+- A screenshot of a whole page opens at its own size, and you scroll to read it. Any image that is larger than the window has a button for that.
 
 Changed:
 
@@ -20,6 +22,13 @@ Changed:
 
 Corrected:
 
+- The page of `pelote open` can be enlarged again, with the keyboard and with two fingers.
+- Questions and texts in Arabic or Hebrew are shown in their own direction.
+- A screen reader says that a choice has come, and that the question under your eyes has ended. A comment that was not sent stays on the screen.
+- A comment of more than 1,000 characters was cut without a word when you pasted it. Now nothing is cut: the page says how many characters to take out.
+- When Pelote was closed or started again, its old page said to try again, which could not work. It now says to open the new address.
+- Three long texts no longer go into three very thin columns.
+- `pelote ask` says in which folder it did not find an image.
 - The guide gives Mistral Vibe 3.2.10 and OpenCode 1.19.6 as the last versions tried on macOS too.
 - One test of the plan limits failed with the Python of Apple. Nothing changes in what you install.
 

@@ -146,7 +146,7 @@ test('only a PNG, a JPEG or a WebP, known by its content, and never through a li
   refused('pipe.png', /not a file/);
   refused('src', /not a file/);
   refused('/dev/zero', /not a file/);
-  refused('missing.png', /cannot be read \(ENOENT\)/);
+  refused('missing.png', /missing\.png was not found in \/.*\. Give the whole address of the file\./);
   put(w, 'photo', jpeg());
   put(w, 'light', webp());
   // The name does not matter, and a folder above may be a link.
@@ -668,4 +668,22 @@ test('no command answers a question', t => {
   assert.deepEqual(code.sort(), ['ask.mjs', 'open.mjs']);
   appendFileSync(join(folder(w, id), 'ask.json'), ' ');  // Still one question, whatever is around it.
   assert.equal(wait(w, id).status, 3);
+});
+
+test('what an image shows goes to the page and not into the answer, and a wrong place for it is said', async t => {
+  const w = world(t), a = put(w, 'calm.png'), b = put(w, 'bold.png', png(4, 3, [200, 60, 20]));
+  const id = ask(w, 'Which cover?', '--image', a, '--alt', ' A calm\n sea\u202e ', '--image', b), app = await open(t, w);
+  const [one] = (await app.state()).asks;
+  assert.deepEqual(one.options, [{ image: 'calm.png', alt: 'A calm sea' }, { image: 'bold.png' }]);
+  assert.equal((await app.answer({ ask: one.id, token: one.token, option: 'A', comment: '' })).code, 200);
+  const { out } = wait(w, id);
+  assert.deepEqual([out.option, out.image, 'alt' in out], ['A', 'calm.png', false]);
+  for (const args of [['--alt', 'x', '--image', a, '--image', b], ['--image', a, '--image', b, '--alt', 'x', '--alt', 'y'], ['--text', 'a', '--alt', 'x', '--text', 'b']]) {
+    const { status, stderr } = run(w, ['Which?', ...args]);
+    assert.equal(status, 2);
+    assert.match(stderr, /^Give --alt right after the --image that it describes, and only once\./);
+  }
+  const long = run(w, ['Which?', '--image', a, '--alt', 'a'.repeat(201), '--image', b]);
+  assert.equal(long.status, 1);
+  assert.match(long.stderr, /longer than 200 characters/);
 });

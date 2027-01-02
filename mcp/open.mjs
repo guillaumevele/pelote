@@ -32,6 +32,8 @@ const changes = parts => [
   // Names of folders are never translated.
   ['names', "const prive='script,style,", , "const prive='[data-brut],#en-fil strong,script,style,"],
   ['outage', "const panneR = (vieux, ret) => vieux ? 'Le Mac ne répond pas.'", , "const panneR = (vieux, ret) => window.peloteOpen ? '' : vieux ? 'Le Mac ne répond pas.'"],
+  // The demo keeps its own size. Here, the person enlarges the page as any other one.
+  ['zoom', '/* Limiter le zoom à la surface de Pelote, en conservant le défilement à un doigt. */', "'NumpadAdd','NumpadSubtract'].includes(e.key))stop(e)\n },true);\n})();", ''],
   // The 24 hours of every project, not only of those at work now.
   ['day', 'const actifsJ=()=>{const A=pro().filter(actif);return A.length?A:', , 'const actifsJ=()=>{return '],
   ['hours', '${tuile(p,\'ir-picto\')}<b>${e(noms(p))}</b><i aria-hidden="true" style="--duree:', , '${tuile(p,\'ir-picto\')}<b data-brut>${eBrut(noms(p))}</b><i aria-hidden="true" style="--duree:'],
@@ -182,7 +184,7 @@ export function askDesk(home) {
   const secret = randomBytes(32), token = (name, raw) => createHmac('sha256', secret).update(name + '\n' + raw).digest('base64url');
   return {
     list: () => readAsks(home()).map(({ name, raw, question, context, project, at, options }) => ({ id: name, token: token(name, raw), question, ...context && { context }, project: clean(project), at: Date.parse(at),
-      options: options.map(({ image, text }) => image === undefined ? { text } : { image }) })),
+      options: options.map(({ image, text, alt }) => image === undefined ? { text } : { image, ...alt && { alt } }) })),
     image: (name, number) => askedImage(home(), name, number),
     answer: sent => saveAnswer(home(), sent.ask, sent, raw => same(sent.token, token(sent.ask, raw)))
   };

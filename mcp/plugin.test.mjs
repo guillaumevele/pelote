@@ -8,7 +8,7 @@ import { skill, skillName } from './setup.mjs';
 
 const root = join(import.meta.dirname, '..'), plugin = join(root, 'plugins/pelote');
 const read = name => readFileSync(join(plugin, name), 'utf8'), json = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
-const claude = json('plugins/pelote/.claude-plugin/plugin.json'), portable = json('plugins/pelote/plugin.json');
+const claude = json('plugins/pelote/.claude-plugin/plugin.json'), portable = json('plugins/pelote/plugin.json'), google = json('plugins/pelote/.antigravity-plugin/plugin.json');
 
 test('the skill is the one of "pelote setup", without a permission', () => {
   const text = read(`skills/${skillName}/SKILL.md`);
@@ -18,19 +18,21 @@ test('the skill is the one of "pelote setup", without a permission', () => {
 
 test('it holds no program, no hook and no server', () => {
   const files = readdirSync(plugin, { recursive: true, withFileTypes: true }).filter(one => !one.isDirectory()).map(one => relative(plugin, join(one.parentPath, one.name))).sort();
-  assert.deepEqual(files, ['.claude-plugin/plugin.json', 'LICENSE', 'README.md', 'assets/icon.png', 'plugin.json', `skills/${skillName}/SKILL.md`]);
-  for (const manifest of [claude, portable, portable.extensions['com.openai']]) for (const key of ['hooks', 'mcpServers', 'apps', 'commands']) assert.ok(!(key in manifest), key);
+  assert.deepEqual(files, ['.antigravity-plugin/plugin.json', '.claude-plugin/plugin.json', 'LICENSE', 'README.md', 'assets/icon.png', 'plugin.json', `skills/${skillName}/SKILL.md`]);
+  for (const manifest of [claude, google, portable, portable.extensions['com.openai']]) for (const key of ['hooks', 'mcpServers', 'apps', 'commands']) assert.ok(!(key in manifest), key);
 });
 
-test('its two manifests say the same thing, within the limits of the directories', () => {
+test('its manifests say the same thing, within the limits of the directories', () => {
   for (const key of ['name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords']) assert.deepEqual(claude[key], portable[key], key);
+  for (const key of ['name', 'version', 'author', 'homepage', 'repository', 'license', 'keywords']) assert.deepEqual(google[key], portable[key], key);
+  assert.ok(google.description.length >= 120 && google.description.length <= 160 && google.suggestedPrompts.length <= 3);
   const { interface: shown, requires_local_executor: local } = portable.extensions['com.openai'];
   assert.equal(local, true);
   assert.ok(shown.displayName.length <= 30 && shown.shortDescription.length <= 30 && shown.longDescription.length <= 4000);
   assert.ok(shown.defaultPrompt.length <= 3 && shown.defaultPrompt.every(words => words.length <= 128));
   // OpenAI refuses a price in the listing, even none.
   assert.doesNotMatch(`${shown.shortDescription} ${shown.longDescription} ${portable.description}`, /\bfree\b|official/i);
-  for (const image of [claude.icon, shown.logo, shown.composerIcon]) {
+  for (const image of [claude.icon, google.logo, shown.logo, shown.composerIcon]) {
     const png = readFileSync(join(plugin, image));
     assert.equal(png.readUInt32BE(16), png.readUInt32BE(20));
   }
@@ -39,7 +41,7 @@ test('its two manifests say the same thing, within the limits of the directories
 });
 
 test('its links lead to files of this repository', () => {
-  const words = [read('README.md'), JSON.stringify(claude), JSON.stringify(portable), skill('pelote ask')].join('\n');
+  const words = [read('README.md'), JSON.stringify(claude), JSON.stringify(google), JSON.stringify(portable), skill('pelote ask')].join('\n');
   const found = [...words.matchAll(/github\.com\/guillaumevele\/pelote\/blob\/main\/([\w./-]+)/g)].map(match => match[1]);
   assert.ok(found.includes('PRIVACY.md'));
   for (const file of found) assert.ok(existsSync(join(root, file)), file);

@@ -2,7 +2,7 @@
 // A folder for each question, in the Pelote folder only. Only the page of "pelote open" writes an answer: no command does.
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 const mark = value => createHash('sha256').update(value).digest('hex');
 // The identifier is the right to read the answer. Everything else that Pelote shows or keeps only has this name, made from it.
@@ -14,7 +14,7 @@ const none = 'none';
 export const asksFolder = home => join(home, 'asks');
 
 const day = 86_400_000, most = 20, mega = 1_000_000;
-const limit = { question: 300, context: 400, text: 2000, lines: 40, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
+const limit = { question: 300, context: 400, text: 2000, lines: 40, alt: 200, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
 const old = at => !(Math.abs(Date.now() - at) < day);  // Also when the clock was moved, or is not a date.
 const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 
@@ -37,8 +37,12 @@ export function parseAsk(words) {
   if (question.startsWith('--') || !line(question)) return;
   for (let i = 0; i < rest.length; i += 2) {
     const [kind, value] = [rest[i], rest[i + 1]];
-    if (!['--image', '--text', '--context'].includes(kind) || !value || !lines(value)) return;
-    if (kind !== '--context') options.push({ [kind.slice(2)]: value });
+    if (!['--image', '--alt', '--text', '--context'].includes(kind) || !value || !lines(value)) return;
+    if (kind === '--alt') {
+      // What an image shows, right after it, for a person who cannot see it.
+      if (rest[i - 2] !== '--image') return;
+      options.at(-1).alt = value;
+    } else if (kind !== '--context') options.push({ [kind.slice(2)]: value });
     else if (context === undefined) context = value;
     else return;
   }
@@ -57,12 +61,13 @@ export function whyNotAsk(words) {
   if (question.startsWith('--') || !line(question)) return 'After ask, give the question first, in quotes.';
   for (let i = 0; i < rest.length; i += 2) {
     const [kind, value] = [rest[i], rest[i + 1]];
-    if (!['--image', '--text', '--context'].includes(kind)) return kind.startsWith('--') ? `Unknown option for ask: ${kind}` : `Not expected here: ${kind}. Put the question, and each text, in quotes.`;
+    if (!['--image', '--alt', '--text', '--context'].includes(kind)) return kind.startsWith('--') ? `Unknown option for ask: ${kind}` : `Not expected here: ${kind}. Put the question, and each text, in quotes.`;
     if (!value || !lines(value)) return `After ${kind}, give ${kind === '--image' ? 'a file' : 'words'}.`;
+    if (kind === '--alt' && seen.at(-1) !== '--image') return 'Give --alt right after the --image that it describes, and only once.';
     if (kind === '--context' && seen.includes(kind)) return 'Give --context only once.';
     seen.push(kind);
   }
-  return `Give 2 to 4 choices: this line has ${seen.filter(kind => kind !== '--context').length}. Each one is --image FILE or --text WORDS.`;
+  return `Give 2 to 4 choices: this line has ${seen.filter(kind => ['--image', '--text'].includes(kind)).length}. Each one is --image FILE or --text WORDS.`;
 }
 
 // The type and the size in points, from the first bytes. Never from the name: a page or a drawing with a script is none of these.
@@ -93,7 +98,7 @@ function readImage(path) {
   const name = line(basename(path)) || 'image';
   let file;
   try { file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch (error) {
-    throw refuse(error.code === 'ELOOP' ? `${name} is a link. Give the file itself` : error.code === 'ENXIO' ? `${name} is not a file` : `${name} cannot be read (${error.code ?? error.message})`);
+    throw refuse(error.code === 'ELOOP' ? `${name} is a link. Give the file itself` : error.code === 'ENXIO' ? `${name} is not a file` : absent(error) ? `${name} was not found in ${line(dirname(resolve(path)))}. Give the whole address of the file` : ['EACCES', 'EPERM'].includes(error.code) ? `Pelote may not read ${name}. Correct its rights` : `${name} cannot be read (${error.code ?? error.message})`);
   }
   try {
     const { size: length } = fstatSync(file);
@@ -112,7 +117,7 @@ function readImage(path) {
 
 const words = value => typeof value === 'string' && /\S/.test(value);
 const isOption = one => Object.keys(one ?? {}).join() === 'text' ? words(one.text)
-  : Object.keys(one ?? {}).join() === 'image,type,sha256' && words(one.image) && ['image/png', 'image/jpeg', 'image/webp'].includes(one.type) && /^[0-9a-f]{64}$/.test(one.sha256);
+  : ['image,type,sha256', 'image,type,sha256,alt'].includes(Object.keys(one ?? {}).join()) && words(one.image) && (one.alt === undefined || words(one.alt)) && ['image/png', 'image/jpeg', 'image/webp'].includes(one.type) && /^[0-9a-f]{64}$/.test(one.sha256);
 // What "pelote ask" writes, and nothing else.
 const isAsk = note => ['question,project,place,at,options', 'question,context,project,place,at,options'].includes(Object.keys(note ?? {}).join()) && [note.question, note.project, note.context ?? 'none'].every(words) && /^[0-9a-f]{12}$/.test(note.place) &&
   Number.isFinite(Date.parse(note.at)) && Array.isArray(note.options) && note.options.length >= 2 && note.options.length <= 4 && note.options.every(isOption);
@@ -201,10 +206,12 @@ export function openAsk({ question, context, options }, home, { project, place }
   const asked = line(question), why = context && line(context);
   if (size(asked) > limit.question) throw refuse('the question is longer than 300 characters');
   if (why && size(why) > limit.context) throw refuse('the context is longer than 400 characters');
-  const rows = options.map(({ image, text }) => {
+  const rows = options.map(({ image, text, alt }) => {
     if (image !== undefined) {
+      const shows = alt && line(alt);
+      if (shows && size(shows) > limit.alt) throw refuse('the description of an image is longer than 200 characters');
       const { name, data, type } = readImage(image);
-      return { data, row: { image: name, type, sha256: mark(data) } };
+      return { data, row: { image: name, type, sha256: mark(data), ...shows && { alt: shows } } };
     }
     const words = lines(text);
     if (size(words) > limit.text) throw refuse('a text is longer than 2,000 characters');
@@ -249,7 +256,7 @@ export function saveAnswer(home, name, { option, comment }, shown) {
     const { raw, question, at, options } = readAsk(folder);
     if (old(Date.parse(at))) return 'over';
     if (!shown(raw)) return 'changed';
-    const { type, ...chosen } = options[letters.indexOf(option)] ?? {};
+    const { type, alt, ...chosen } = options[letters.indexOf(option)] ?? {};
     if (option !== none && !Object.keys(chosen).length) return 'absent';
     if (readAnswer(folder)) return 'answered';
     try {

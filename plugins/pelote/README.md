@@ -12,7 +12,8 @@ The plugin is only the instructions for your agent. The page comes from the `pel
 
 1. Install the command, as [its guide](https://github.com/guillaumevele/pelote#readme) says.
 2. Run `pelote open`, and leave it running: the choices appear on its page.
-3. Start a new session of your agent.
+3. Add this plugin. In Claude Code: `/plugin install pelote --marketplace guillaumevele/pelote`.
+4. Start a new session of your agent.
 
 ## Try it
 
