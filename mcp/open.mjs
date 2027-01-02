@@ -245,7 +245,7 @@ export function createApp({ page = loadPage(), state, desk, key = randomBytes(24
         sent = JSON.parse(body);
       } catch { return refuse(400, 'Refused: this cannot be read.'); }
       if (!isReply(sent)) return refuse(400, 'Refused: this is not an answer.');
-      try { const status = desk.answer(sent); return answer(replies[status], 'application/json', JSON.stringify({ status })); } catch { return refuse(500, 'The answer could not be saved.'); }
+      try { const status = desk.answer(sent); return answer(replies[status], 'application/json', JSON.stringify({ status })); } catch (error) { return ['ENOSPC', 'EDQUOT'].includes(error.code) ? refuse(507, 'The disk is full.') : refuse(500, 'The answer could not be saved.'); }
     }
     try { answer(200, 'application/json', JSON.stringify(await state())); } catch { refuse(500, 'Pelote could not read the sessions.'); }
   });
@@ -313,6 +313,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   const work = () => working ??= (async () => { while (!reader.step(150)) await rest(5); })().finally(() => { working = undefined; });
   const state = async () => {
     seat.asked();
+    seat.beat();  // At once: an agent may ask in the second that follows.
     if (reader.due()) await Promise.race([work(), rest(1500)]);
     const { waits, hooks } = readHooks();
     let asks = [];
@@ -354,7 +355,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   if (notify) unwatch = watchWaits({ send: note => notify(note, shown), mine });
   let connected = true;
   try { connected = isConnected(); } catch { /* said by the page */ }
-  if (!connected) say(`No agent is connected yet, so Pelote cannot tell when one waits for you. To connect yours, run: ${command} connect`);
+  if (!connected) say(`Choices from "pelote ask" come here now. To also see when an agent waits for you in its terminal, run: ${command} connect`);
   if (!other) say(told === 'on' && !connected ? 'A notification comes only for a choice of "pelote ask" or a report of a script, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'off' ? 'Notifications are off.' : 'No notification will come: this computer has no notify-send command.');

@@ -22,6 +22,8 @@ const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 const bare = text => text.replace(/(?![\u200c\u200d])[\p{Cf}\p{Cs}]/gu, '').replace(/\t/g, ' ').replace(/ *\p{Cc}+ */gu, ' ');
 const line = text => bare(text.replace(/\s+/gu, ' ')).replace(/ +/g, ' ').trim();
 const lines = text => text.split(/\r\n|[\n\r\u2028\u2029]/).map(bare).join('\n').trim();
+// A text to choose keeps the spaces that begin its lines: in a poem or in code, they may be the whole difference.
+const block = text => text.replace(/^[ \t]+/gm, start => start.replace(/\t/g, '    ')).split(/\r\n|[\n\r\u2028\u2029]/).map(one => bare(one).trimEnd()).join('\n').replace(/^\n+|\n+$/g, '');
 const size = text => [...text].length;
 const refuse = why => Object.assign(new Error(why), { why });
 
@@ -77,9 +79,11 @@ export function imageKind(data) {
     if (at(0, '\x89PNG\r\n\x1a\n') && at(12, 'IHDR')) {
       let i = 8;
       while (i < data.length && !at(i + 4, 'IDAT') && !at(i + 4, 'acTL')) i += 12 + data.readUInt32BE(i);
+      if (i + 12 + data.readUInt32BE(i) > data.length) return;  // Cut short: a download that stopped, or a file still being written.
       return { type: 'image/png', width: data.readUInt32BE(16), height: data.readUInt32BE(20), moves: at(i + 4, 'acTL') };
     }
     if (at(0, 'RIFF') && at(8, 'WEBP')) {
+      if (data.readUInt32LE(4) + 8 > data.length) return;
       if (at(12, 'VP8X')) return { type: 'image/webp', width: data.readUIntLE(24, 3) + 1, height: data.readUIntLE(27, 3) + 1, moves: (data[20] & 2) > 0 };
       if (at(12, 'VP8 ')) return { type: 'image/webp', width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
       if (at(12, 'VP8L')) { const bits = data.readUInt32LE(21); return { type: 'image/webp', width: (bits & 0x3fff) + 1, height: (bits >>> 14 & 0x3fff) + 1 }; }
@@ -213,11 +217,13 @@ export function openAsk({ question, context, options }, home, { project, place }
       const { name, data, type } = readImage(image);
       return { data, row: { image: name, type, sha256: mark(data), ...shows && { alt: shows } } };
     }
-    const words = lines(text);
+    const words = block(text);
     if (size(words) > limit.text) throw refuse('a text is longer than 2,000 characters');
     if (words.split('\n').length > limit.lines) throw refuse('a text has more than 40 lines');
     return { row: { text: words } };
   });
+  // Most often a mistake of the shell, which turns "$10" and "$20" into "0" twice.
+  rows.forEach(({ row }, i) => { const twin = rows.findIndex(one => (one.row.text ?? one.row.sha256) === (row.text ?? row.sha256)); if (twin < i) throw refuse(`choices ${letters[twin]} and ${letters[i]} are the same${row.text === undefined ? '' : '. In a terminal, put each text in single quotes, or signs such as $ are changed'}`); });
   sweepAsks(home);
   const open = readAsks(home);
   if (open.length >= most) throw refuse(`${most} questions are already open. They go away when they are answered, or after a day`);
@@ -295,8 +301,8 @@ function take(folder, give) {
 // Gives the status: 'answered', 'waiting' when the time is over, 'already_read', or 'unknown'. A time that is over is never an answer.
 export async function waitAnswer(id, home, seconds, give) {
   const folder = join(asksFolder(home), nameOf(id)), end = performance.now() + seconds * 1000;
-  for (let damaged = 0, last = false; ;) {
-    let late = 'waiting', more = 0;
+  for (let damaged = 0, last = false, reading; ;) {
+    let late = 'waiting', until = end;
     try {
       if (take(folder, give)) return 'answered';
       if (over(folder)) return 'unknown';
@@ -305,12 +311,12 @@ export async function waitAnswer(id, home, seconds, give) {
       if (!absent(error)) throw error;
       names(home);  // A folder that cannot be read is an error, and not an absence.
       // Another reader has it. Until its files are gone, it may still put the answer back: it gets three seconds to end.
-      if (existsSync(join(folder + '.read', 'answer.json'))) { late = 'already_read'; more = 3000; }
+      if (existsSync(join(folder + '.read', 'answer.json'))) { late = 'already_read'; until = reading ??= performance.now() + 3000; }
       // Seen once, it may be a folder that is being erased.
-      else if (existsSync(folder)) { if (++damaged > 2) throw new SyntaxError('not a question of Pelote'); more = 1000; }
+      else if (existsSync(folder)) { if (++damaged > 2) throw new SyntaxError('not a question of Pelote'); until = end + 1000; }
       else return existsSync(folder + '.read') ? 'already_read' : 'unknown';
     }
-    const left = end + more - performance.now();
+    const left = until - performance.now();
     if (left <= 0) {
       // Another reader may have put the answer back since the first look: never "waiting" without a last one.
       if (late !== 'waiting' || last) return late;

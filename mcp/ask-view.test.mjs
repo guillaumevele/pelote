@@ -216,6 +216,18 @@ test('when Pelote cannot save, the choice and the comment stay, and nothing says
   }
 });
 
+test('a disk that is full is said, and the answer can be sent again', async () => {
+  const view = await screen(state([texts]));
+  view.reply = async () => ({ status: 507 });
+  await view.go(name);
+  await view.pick('A');
+  view.write('keep me');
+  await view.send();
+  assert.match(view.text, /The disk is full/);
+  assert.match(view.html, /<textarea[^>]*>keep me</);
+  assert.doesNotMatch(button(view), /disabled/);
+});
+
 test('a question that changed asks for a new look: the choice is forgotten, not the comment', async () => {
   const view = await screen(state([texts]));
   await view.go(name);

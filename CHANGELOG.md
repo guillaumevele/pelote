@@ -29,6 +29,10 @@ Corrected:
 - When Pelote was closed or started again, its old page said to try again, which could not work. It now says to open the new address.
 - Three long texts no longer go into three very thin columns.
 - `pelote ask` says in which folder it did not find an image.
+- The spaces that begin the lines of a text are kept. Two choices that are the same are refused.
+- An image that is cut short is refused, and no longer shown as a broken one.
+- After a reader that was killed, the next `pelote ask --wait` ends within a few seconds, and no longer after its whole time.
+- When the disk is full, the page says so.
 - The guide gives Mistral Vibe 3.2.10 and OpenCode 1.19.6 as the last versions tried on macOS too.
 - One test of the plan limits failed with the Python of Apple. Nothing changes in what you install.
 
