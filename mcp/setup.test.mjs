@@ -21,7 +21,7 @@ function installed(t, { name = 'pelote a test-', ...more } = {}) {
   cpSync(join(import.meta.dirname, '../package.json'), join(place, 'package.json'));
   symlinkSync(file, link);
   const run = (...args) => spawnSync(w.node, [link, ...args], { env: w.env, encoding: 'utf8' });
-  const claude = join(w.env.CLAUDE_CONFIG_DIR, 'skills', skillName, 'SKILL.md'), codex = join(w.root, '.agents/skills', skillName, 'SKILL.md');
+  const real = realpathSync(w.root), claude = join(w.env.CLAUDE_CONFIG_DIR.replace(w.root, real), 'skills', skillName, 'SKILL.md'), codex = join(real, '.agents/skills', skillName, 'SKILL.md');
   const words = ['/usr/bin/env', '-i', `HOME=${w.root}`, `PELOTE_HOME=${join(realpathSync(w.root), 'state')}`, w.node, file, 'ask'];
   return { ...w, link, run, claude, codex, words, files: [claude, codex], before: all(w.root) };
 }
@@ -214,7 +214,7 @@ test('from npx, from a copy of the code or from the packages of a project, nothi
     cpSync(place, copy, { recursive: true });
     const before = all(w.root), { status, stdout } = spawnSync(w.node, [join(copy, 'mcp/pelote.mjs'), 'setup', '--yes'], { env: w.env, encoding: 'utf8' });
     assert.equal(status, 1, other);
-    assert.match(stdout, /^Your agents need the installed command[^]*Nothing was changed\. Install it, then run setup from there:\n {2}npm install -g pelote-cli\n {2}pelote setup\n$/);
+    assert.match(stdout, /^Your agents need the installed command[^]*Nothing was changed\. Install it, then run setup from there:\n {2}npm install -g pelote-cli\n {2}pelote setup\nIf npm is not allowed to write \(EACCES\), install it in your own folder:\n {2}npm install -g pelote-cli --prefix ~\/\.local\n {2}~\/\.local\/bin\/pelote setup\n$/);
     assert.deepEqual(all(w.root), before, other);
   }
 });
@@ -294,7 +294,7 @@ test('only one tool, a missing one, an old one', t => {
   const one = installed(t);
   assert.equal(one.run('setup', '--yes', '--codex').status, 0);
   assert.deepEqual(one.files.map(file => existsSync(file)), [false, true]);
-  const alone = installed(t, { codex: undefined });
+  const alone = installed(t, { codex: '' });
   rmCodex(alone);
   const { status, stdout } = alone.run('setup', '--yes');
   assert.equal(status, 0);
@@ -357,4 +357,126 @@ test('a Node.js that npm installed for one folder is refused, and one for the wh
     for (const file of w.files) assert.equal(existsSync(file), false);
   }
   assert.equal(run('npm/lib').status, 0);
+});
+
+const as = (w, env, ...args) => spawnSync(w.node, [w.link, ...args], { env, encoding: 'utf8' });
+
+test('a "setup.json" that is not the list of Pelote is never replaced nor erased, and nothing else is written', t => {
+  for (const text of ['{"theme":"bleu"}', '{"files":["/etc/hosts"]}', '{"files":[]}', '{"files":', '']) {
+    const w = installed(t), file = join(w.state, 'setup.json');
+    mkdirSync(w.state);
+    writeFileSync(file, text);
+    const before = all(w.root), { status, stdout } = w.run('setup', '--yes');
+    assert.equal(status, 1, text);
+    assert.ok(stdout.includes('setup.json') && stdout.includes('nothing was changed'), stdout);
+    assert.deepEqual(all(w.root), before);
+    w.run('disconnect');
+    assert.deepEqual(all(w.root), before);
+  }
+  // A link with that name leads to a file of the person.
+  const w = installed(t), mine = join(w.root, 'mine.json');
+  mkdirSync(w.state);
+  writeFileSync(mine, '{"files":[]}');
+  symlinkSync(mine, join(w.state, 'setup.json'));
+  const before = all(w.root);
+  assert.equal(w.run('setup', '--yes').status, 1);
+  w.run('disconnect');
+  assert.deepEqual(all(w.root), before);
+});
+
+test('a settings folder behind a link is taken out where it really is, and one that moved is said', t => {
+  const w = installed(t), a = join(w.root, 'a'), b = join(w.root, 'b'), link = w.env.CLAUDE_CONFIG_DIR;
+  for (const folder of [a, b]) mkdirSync(folder);
+  const before = all(w.root);
+  symlinkSync(a, link);
+  assert.equal(w.run('setup', '--claude', '--yes').status, 0);
+  renameSync(link, link + '-old');
+  symlinkSync(b, link);
+  assert.equal(w.run('setup', '--claude', '--yes').status, 0);
+  for (const folder of [a, b]) assert.equal(existsSync(join(folder, 'skills', skillName, 'SKILL.md')), true);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.deepEqual(all(w.root).filter(one => !one.startsWith(link)), before);
+  // It was moved since: Pelote cannot find it, and says so.
+  assert.equal(w.run('setup', '--claude', '--yes').status, 0);
+  renameSync(b, join(w.root, 'c'));
+  assert.match(w.run('disconnect').stdout, /Setup: this file is not there any more\. If you moved its folder, delete it in the new place\.\n {2}.*\/b\/skills\//);
+});
+
+test('what a stop in the middle left is repaired, and taken out', t => {
+  const w = installed(t), head = text => text.slice(0, 20), words = text => text.split('\n<!--')[0];
+  assert.equal(w.run('setup', '--yes').status, 0);
+  const whole = readFileSync(w.claude, 'utf8');
+  // Cut short on the disk.
+  for (const text of [head(whole), '', whole.slice(0, 900)]) {
+    writeFileSync(w.claude, text);
+    const { status, stdout } = w.run('setup', '--yes');
+    assert.equal(status, 0, stdout);
+    assert.equal(words(readFileSync(w.claude, 'utf8')), words(whole));
+  }
+  writeFileSync(w.claude, head(whole));
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(existsSync(w.claude), false);
+  // Killed before the draft took its name.
+  const other = installed(t), draft = file => file + '.pelote-0a1b2c3d';
+  mkdirSync(dirname(other.claude), { recursive: true });
+  writeFileSync(draft(other.claude), head(whole));
+  assert.equal(other.run('setup', '--yes').status, 0);
+  assert.deepEqual(readdirSync(dirname(other.claude)), ['SKILL.md']);
+  writeFileSync(draft(other.claude), head(whole));
+  assert.equal(other.run('disconnect').status, 0);
+  assert.equal(existsSync(dirname(other.claude)), false);
+  // A file of the person with such a name is not a draft.
+  const third = installed(t);
+  mkdirSync(dirname(third.claude), { recursive: true });
+  writeFileSync(draft(third.claude), 'mine');
+  assert.equal(third.run('setup', '--claude', '--yes').status, 1);
+  assert.equal(readFileSync(draft(third.claude), 'utf8'), 'mine');
+});
+
+test('when one tool is refused, the other one is set up, and the exit code says it', t => {
+  const w = installed(t);
+  mkdirSync(dirname(w.codex), { recursive: true });
+  writeFileSync(w.codex, 'mine');
+  for (let i = 0; i < 2; i++) {
+    const { status, stdout } = w.run('setup', '--yes');
+    assert.equal(status, 1);
+    assert.match(stdout, /Codex: not set up/);
+    assert.equal(existsSync(w.claude), true);
+  }
+  // A tool that is not on this computer is no failure.
+  const alone = installed(t, { codex: '' });
+  assert.equal(alone.run('setup', '--yes').status, 0);
+});
+
+test('"disconnect" leaves what belongs to another Pelote folder', t => {
+  const w = installed(t), { PELOTE_HOME, CLAUDE_CONFIG_DIR, ...first } = w.env, main = join(w.root, '.claude/skills', skillName, 'SKILL.md');
+  assert.equal(as(w, first, 'setup', '--yes').status, 0);
+  assert.equal(w.run('setup', '--yes').status, 0);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.deepEqual([existsSync(main), existsSync(w.claude)], [true, false]);
+  assert.equal(as(w, first, 'disconnect').status, 0);
+  assert.equal(existsSync(main), false);
+  // Both use one skill for Codex: it is of the last one that wrote it.
+  assert.equal(as(w, first, 'setup', '--codex', '--yes').status, 0);
+  assert.equal(w.run('setup', '--codex', '--yes').status, 0);
+  assert.equal(as(w, first, 'disconnect').status, 0);
+  assert.equal(existsSync(w.codex), true);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.equal(existsSync(w.codex), false);
+});
+
+test('more than nine folders made for one file go too', t => {
+  const w = installed(t), before = all(w.root);
+  w.env.CLAUDE_CONFIG_DIR = join(w.root, ...'abcdefghijkl');
+  assert.equal(w.run('setup', '--claude', '--yes').status, 0);
+  assert.equal(w.run('disconnect').status, 0);
+  assert.deepEqual(all(w.root), before);
+});
+
+test('without Claude Code nor Codex, it says what to do, and that nothing was changed', t => {
+  const w = installed(t, { claude: '', codex: '' }), { status, stdout } = w.run('setup', '--yes');
+  assert.equal(status, 1);
+  assert.match(stdout, /Nothing was changed\./);
+  assert.match(stdout, /add its folder to PATH\. An alias does not count\./);
+  assert.deepEqual(all(w.root), w.before);
 });

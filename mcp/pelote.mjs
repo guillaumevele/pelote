@@ -10,7 +10,7 @@ import { homeFirst, inProject, program } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
 import { present } from './presence.mjs';
-import { applySetup, askWords, firstTry, plainWords, planSetup, typed, setupTools, undoSetup } from './setup.mjs';
+import { applySetup, askWords, firstTry, plainWords, planSetup, strangeList, typed, setupTools, undoSetup } from './setup.mjs';
 import { clearReports, closeReport, openReport, parseReport, projectHere, whyNotReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
@@ -36,6 +36,9 @@ function named() {
 const brief = fetched || linked && named() && 'pelote';
 const me = linked && ['--help', '-h', 'help'].includes(process.argv[2]) ? 'pelote' : brief ? brief :
   !linked && dirname(import.meta.filename) === process.cwd() ? 'node pelote.mjs' : anywhere;
+// Installed for good, by npm install -g: "setup" gives its address to the agents.
+const installed = /\/(lib|global(\/[^/]+)*)\/node_modules\/pelote-cli\/mcp\/pelote\.mjs$/.test(import.meta.filename);
+const install = 'npm install -g pelote-cli';
 const guide = 'https://github.com/guillaumevele/pelote/tree/main/mcp';
 
 const inFolder = (home, command) => homeFirst(`PELOTE_HOME=${quote(home)} ${me} ${command}`);
@@ -342,8 +345,8 @@ async function connect(options) {
 // Everything is shown before the question: each file, each line, and what it lets an agent do.
 async function setup(options) {
   // The agents get the address of this very copy, and may run it without asking: it must last, and be out of the projects where they write.
-  if (!/\/(lib|global(\/[^/]+)*)\/node_modules\/pelote-cli\/mcp\/pelote\.mjs$/.test(import.meta.filename)) {
-    console.log(`Your agents need the installed command, and this is ${fetched ? 'the copy of npx, which goes away' : 'another copy'}:\n  ${import.meta.filename}\nNothing was changed. Install it, then run setup from there:\n  npm install -g pelote-cli\n  pelote setup`);
+  if (!installed) {
+    console.log(`Your agents need the installed command, and this is ${fetched ? 'the copy of npx, which goes away' : 'another copy'}:\n  ${import.meta.filename}\nNothing was changed. Install it, then run setup from there:\n  ${install}\n  pelote setup\nIf npm is not allowed to write (EACCES), install it in your own folder:\n  ${install} --prefix ~/.local\n  ~/.local/bin/pelote setup`);
     return 1;
   }
   const home = peloteHome(), node = lastingNode(), words = askWords({ node, file: import.meta.filename, state: process.env.PELOTE_HOME && home });
@@ -359,9 +362,14 @@ async function setup(options) {
     console.log(`An address here holds a sign that could change what a permission means, so nothing was changed:\n  ${words.join('\n  ')}\nYour agents can still use the lines of this guide, and ask you each time:\n  ${guide}#for-your-agents`);
     return 1;
   }
+  const strange = strangeList(home);
+  if (strange) {
+    console.log(`Pelote did not write this file, so it stays as it is, and nothing was changed:\n  ${strange}\nPelote keeps its own list under this name. Set PELOTE_HOME to another folder, then run setup again.`);
+    return 1;
+  }
   const other = program('pelote');
   if (other && realpathSync(other) !== import.meta.filename) console.log(`Another program answers to the name "pelote" here: ${other}\nYour agents will not use it: they get the whole address of this Pelote.\n`);
-  const steps = planSetup(options.only, words);
+  const steps = planSetup(options.only, words, home);
   for (const { name, id, state, why, file } of steps) {
     if (state === 'missing') console.log(`${name}: not on your PATH (\`${id}\`), so it was left out.`);
     if (state === 'refused') console.log(`${name}: not set up, ${why}.${file ? `\n  ${file}` : ''}`);
@@ -369,17 +377,22 @@ async function setup(options) {
   }
   const todo = steps.filter(({ state }) => ['add', 'update'].includes(state));
   const ready = steps.filter(({ state }) => state === 'already');
-  if (!todo.length && !ready.length) return 1;
+  if (!todo.length && !ready.length) {
+    const missing = steps.filter(({ state }) => state === 'missing').map(({ name }) => name);
+    console.log('Nothing was changed.' + (missing.length ? ` If you use ${listed(missing, 'or')}, add its folder to PATH. An alias does not count.` : ''));
+    return 1;
+  }
   if (todo.length) {
+    console.log(`\nTo write, after your yes:\n${todo.map(({ name, file }) => `  ${name}: ${file}`).join('\n')}\nHere is every line.`);
     for (const { name, file, text, state } of todo) console.log(`\n${name}: will ${state} a skill, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
-    console.log('\nEach file also gets a last line, so that "pelote disconnect" can recognize and remove it. No other file of these tools is changed.' +
-      '\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n' +
+    console.log('\nEach file also gets a last line, by which "pelote disconnect" knows it and takes it out.\nNo other file of these tools is changed.' +
+      '\nThis adds no hook: to see which agent waits for you, there is "pelote connect".\n' +
       (todo.some(({ id }) => id === 'claude') ? '\nClaude Code will run "pelote ask" without asking you, only while it follows this skill.' : '') +
       (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you each time it runs "pelote ask", which has to write outside its sandbox. Pelote adds no rule to skip this question.' : '') +
       '\n"pelote ask" can show you any image that your account can read.\n');
     if (!options.yes && !await agreed()) return 1;
   }
-  let failed = 0;
+  let failed = steps.filter(({ state }) => state === 'refused').length;
   for (const step of todo) try { applySetup(step, home); ready.push(step); console.log(`${step.name}: done.`); } catch (error) {
     failed++;
     console.log(`${step.name}: not set up, ${cannot(error, 'written')}. Run setup again, or "pelote disconnect" to take everything out.`);
@@ -453,7 +466,7 @@ else if (wrong() !== undefined) {
   process.exitCode = await setup({ yes: rest.includes('--yes'), only: setupTools.filter(id => rest.includes('--' + id)) });
 } else if (trying) {
   const { demoAsk } = await import('./demo-ask.mjs');
-  try { process.exitCode = await demoAsk({ home: peloteHome(), command: openLine(), line: jsonLine, then: fetched ? 'npm install -g pelote-cli && pelote setup' : `${brief || anywhere} setup`, browser: !rest.includes('--no-browser') }); } catch (error) {
+  try { process.exitCode = await demoAsk({ home: peloteHome(), command: openLine(), line: jsonLine, then: !installed ? `${install} && pelote setup` : `${brief || anywhere} setup`, browser: !rest.includes('--no-browser') }); } catch (error) {
     console.error(`The choice could not be shown: ${plain(error.why ?? (error.code === 'ENOENT' && error.path ? `part of Pelote is missing, ${error.path}` : error.code ? `Pelote cannot write in ${peloteHome()} (${error.code})` : error.message))}.`);
     process.exitCode = 1;
   }
@@ -600,8 +613,9 @@ else if (command === 'open') {
   }
   // Before the hooks: the notes of "connect" say which folders to look in.
   const added = undoSetup(home);
-  for (const { file, state, why } of added) console.log({ removed: 'Setup: removed.', changed: 'Setup: you changed this file, so it was left there. Delete it if you no longer want it.', other: 'Setup: this file is not the one of Pelote any more, so it was left there.', failed: `Setup: this file could not be removed (${why}). Correct its rights, then run disconnect again.` }[state] + `\n  ${file}`);
-  if (added.some(({ state }) => state !== 'removed')) process.exitCode = 1;
+  for (const { file, state, why } of added) console.log({ removed: 'Setup: removed.', missing: 'Setup: this file is not there any more. If you moved its folder, delete it in the new place.', elsewhere: 'Setup: another Pelote folder uses this file now, so it was left there.',
+    strange: 'Setup: Pelote did not write this list, or it is damaged, so it was left there. If you ran setup, run it again with another PELOTE_HOME, or delete its skill yourself.', changed: 'Setup: you changed this file, so it was left there. Delete it if you no longer want it.', other: 'Setup: this file is not the one of Pelote any more, so it was left there.', failed: `Setup: this file could not be removed (${why}). Correct its rights, then run disconnect again.` }[state] + `\n  ${file}`);
+  if (added.some(({ state }) => !['removed', 'missing', 'elsewhere'].includes(state))) process.exitCode = 1;
   const results = disconnect(home);
   if (!results.length && !added.length && !reports && !lists && !asks) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
