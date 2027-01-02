@@ -12634,7 +12634,7 @@ document.addEventListener("click",ev=>{const a=ev.target.closest("a[href]");if(a
       b.dataset.nom=nom;if(ferme)b.title=nom;else b.removeAttribute('title');
    }
    const replier=nav.querySelector('#en-replier'), liste=nav.querySelector('[data-liste]');
-   if(replier){replier.setAttribute('aria-expanded',String(!ferme));replier.title=replier.ariaLabel=ferme?'Déployer le menu':'Réduire le menu'}
+   if(replier){replier.setAttribute('aria-expanded',String(!ferme));replier.title=replier.ariaLabel=(window.direL??String)(ferme?'Déployer le menu':'Réduire le menu')}
    if(liste)liste.setAttribute('aria-expanded',String(!cache));
    const vue=document.querySelector('#m h1'),projet=document.querySelector('#m .ph');
    const nom=vue?.dataset.fil||projet?vue.dataset.fil||vue.textContent:nav.querySelector('[aria-current=page]')?.dataset.nom||vue?.textContent||'Aujourd’hui';

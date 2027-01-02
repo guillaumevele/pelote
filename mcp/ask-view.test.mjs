@@ -324,8 +324,12 @@ test('an image that never ends loading does not hold the next one', async () => 
 });
 
 test('"demo --ask" opens on its question, and its page does not end on an alarm', async () => {
-  const view = await screen({ ...state([images, later]), only: id });
+  const seen = async (asks, more) => { const one = await screen({ ...state(asks), ...more }); await one.go(name); return one; };
+  const view = await screen({ ...state([{ ...images, context: 'The page is ready.' }, later]), only: id });
   assert.match(view.html, /<h1 id="po-demande"/);
+  // The person asked for this one: no agent is behind it.
+  assert.doesNotMatch(view.text, /agent/i);
+  assert.match((await seen([{ ...images, context: 'The page is ready.' }])).text, /The agent says: The page is ready\.[^]*Asked by an agent or a script, not by Pelote\./);
   await view.pick('B');
   view.now = { ...state([later]), only: id };
   await view.send();

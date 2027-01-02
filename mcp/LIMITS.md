@@ -164,8 +164,11 @@ What `pelote ask` accepts, and what it does in rare cases.
 ## What setup adds
 
 - Codex shows its model the name of a skill, and not its description, since 0.176. So the name says when to use it. Whether an agent thinks of it by itself depends on the agent: name Pelote in your request if it does not.
-- The skill of Claude Code allows `pelote ask` for the turn where Claude uses it, and not for the turns after. If your organization only accepts its own permission rules, Claude Code ignores this and asks you each time.
+- Claude Code first asks you whether it may use the skill. The skill then allows `pelote ask` for that turn only: if you write something before you have chosen, Claude Code may ask you once more. If your organization only accepts its own permission rules, Claude Code ignores this and asks you each time.
 - Codex says that its rules are experimental. It reads them when it starts. The rule goes by the words of the command: with a variable, `$(...)`, a redirection, or another command joined to it, the whole line stays in the sandbox, where `ask` cannot write, and Codex may ask you.
+- The command that is allowed starts with `/usr/bin/env -i`, so that no variable of a project gets in, and names Node.js and Pelote by their whole address. `setup` refuses a copy of `npx`, of a project or of the code, which an agent could change, and an address with a quote, a star or another sign that means something in a rule.
+- It protects nothing if the agent can write where Pelote or Node.js is installed. So do not open Codex on your whole home folder with the right to write there.
+- `PELOTE_HOME` is the one that was set when you ran `setup`. After a move of Node.js or of Pelote, the agent says that the command is not found: run `setup` again. With a version manager such as nvm, this is after each change of version.
 - `~/.agents/skills` does not move with `CODEX_HOME`: other tools that read this folder see the skill too, without the permission.
 - After an update of Pelote, `setup` shows what changed and asks again. It leaves alone a file that you changed: move it away to get a new one. `disconnect` leaves it too, and says where it is.
 - It follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Run it once for each folder: `disconnect` finds them all from the list that it keeps.

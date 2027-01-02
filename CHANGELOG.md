@@ -9,7 +9,7 @@ The hooks are the same as in 1.5.2: if you come from that version, there is noth
 New:
 
 - `pelote demo --ask` opens a real choice between three covers, and shows your answer in the terminal.
-- `pelote setup` teaches Claude Code and Codex to show you choices with `pelote ask`. It shows each file that it adds and what it allows, asks first, and changes no file of yours. `pelote disconnect` takes it out.
+- `pelote setup` teaches Claude Code and Codex to show you choices with `pelote ask`. It shows each file that it adds and what it allows, asks first, and changes no file of yours. The rule that lets Codex run it outside its sandbox has a question of its own. `pelote disconnect` takes it out.
 - `pelote ask` says when no Pelote runs, or when its page seems closed, and gives the command to open it. Its standard output, its JSON and its exit codes are the same.
 
 Changed:
