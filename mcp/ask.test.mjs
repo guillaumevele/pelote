@@ -626,7 +626,8 @@ test('the files can only be read by the person, and "ask" says nothing of the pa
   for (const [file, mode] of [[asks(w), 0o700], [dir, 0o700], [join(dir, 'ask.json'), 0o600], [join(dir, '1'), 0o600]]) assert.equal(statSync(file).mode & 0o777, mode, file);
   const { stderr } = run(w, ['Which?', '--text', 'a', '--text', 'b']);
   assert.match(stderr, /on the page of "pelote open"/);
-  assert.match(stderr, /ask --wait [0-9a-f]{24}\n$/);
+  // Without a page, a second line says how the person opens one. It never holds an address either.
+  assert.match(stderr, /ask --wait [0-9a-f]{24}\nNo running Pelote was found[^\n]* open\n$/);
   assert.doesNotMatch(stderr, /http|127\.0\.0\.1/);
 });
 

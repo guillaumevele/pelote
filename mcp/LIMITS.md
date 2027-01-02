@@ -146,6 +146,8 @@ What `pelote ask` accepts, and what it does in rare cases.
 - After an update from 1.4 or earlier, close the `pelote open` that still runs, and start it again. Its page shows no choice. A newer `open` takes over its notifications and says so, and `ask` tells the agent when only the old one is open. With `--no-notify`, neither can see the old one.
 - When Pelote starts again, its address changes, and so does its page: open the new one. Questions and answers are still there.
 - A question without an answer, and an answer that nobody read, go away after 24 hours. What was read is erased at once. An empty folder stays for a day, only to say "already read".
+- `ask` says when no running Pelote is found. "It may be closed" means that no page asked for news in the last minute: a page in a tab that your browser put to sleep looks the same. A Pelote that stopped less than half a minute ago, or was killed, can still be taken for a running one.
+- `pelote demo --ask` asks a real question in the same way, and uses the page that is already open, if there is one. It waits for ten minutes. Its question goes away when it ends, answered or not.
 - Everything is in `~/.pelote/asks`, readable by you only. Your other agents see the question through MCP, never its identifier. `disconnect` erases it all.
 
 ## What is kept
@@ -156,7 +158,17 @@ What `pelote ask` accepts, and what it does in rare cases.
 - The note of an ended turn also holds the identifier of its session as the tool gives it and, with `--show-questions`, the question it ended with. It stays until the next event of that session, such as your next message or its end: in a session that you leave open, that can be days. If the tool was killed, the next event of any tool removes it after a day. To erase the texts at once, run `pelote connect` without `--show-questions`.
 - Each run of `connect` sets the choice about question text for every tool it finds, in the settings folders it follows at that moment, and leaves your other folders alone. When you turn it off or disconnect, the texts of that folder go at once.
 - While `pelote open` runs, and once you have connected a tool, added a list, or used `pelote report` or `pelote ask`, `notifier.json` holds its process number, its start time and what this version can notify, so that only one Pelote notifies. It goes when `open` stops. If this folder is read-only, two of them both notify.
+- For the same reason as above, each `pelote open` keeps a small file, `open-XXXXXXXX.json`: when its page last asked for news, and nothing else. It holds no address. `pelote setup` keeps `setup.json`: the list of the files that it added.
 - Two projects of the same name get the start of their identifier, as in `site (0478)`. When several requests of one project wait together, `next` names them all, up to five, and the agents of the project list each one.
+
+## What setup adds
+
+- Codex shows its model the name of a skill, and not its description, since 0.176. So the name says when to use it. Whether an agent thinks of it by itself depends on the agent: name Pelote in your request if it does not.
+- The skill of Claude Code allows `pelote ask` for the turn where Claude uses it, and not for the turns after. If your organization only accepts its own permission rules, Claude Code ignores this and asks you each time.
+- Codex says that its rules are experimental. It reads them when it starts. The rule goes by the words of the command: with a variable, `$(...)`, a redirection, or another command joined to it, the whole line stays in the sandbox, where `ask` cannot write, and Codex may ask you.
+- `~/.agents/skills` does not move with `CODEX_HOME`: other tools that read this folder see the skill too, without the permission.
+- After an update of Pelote, `setup` shows what changed and asks again. It leaves alone a file that you changed: move it away to get a new one. `disconnect` leaves it too, and says where it is.
+- It follows `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Run it once for each folder: `disconnect` finds them all from the list that it keeps.
 
 ## Settings files
 

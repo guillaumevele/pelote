@@ -9,18 +9,33 @@
 </picture>
 </p>
 
-```sh
-npm install -g pelote-cli@1.5.2
-pelote open
-```
+An agent puts two to four images or texts side by side on a page of your computer. You click one, and the agent gets your choice, with your comment.
 
-An agent puts two to four images or texts side by side on a page of your computer. You click one, and the agent gets your choice, with your comment. Try it in a second terminal:
+**1. Install.**
 
 ```sh
-pelote ask "Which first line?" --text "The sea was calm." --text "Nobody saw the boat."
+npm install -g pelote-cli@1.6.0
 ```
 
-**Silence is never taken for a yes**, and an answer is given only once. The choices appear while `pelote open` runs. [Images, limits, and the lines for your `CLAUDE.md` or `AGENTS.md`](mcp/README.md#ask-the-person-to-choose)
+**2. Try it.** Three covers open in your browser. Click one: your terminal shows the answer.
+
+```sh
+pelote demo --ask
+```
+
+**3. Set up your agent**, Claude Code or Codex. This shows [each file that it adds, and what it allows](mcp/README.md#for-your-agents), and asks first.
+
+```sh
+pelote setup
+```
+
+Then run `pelote open` and leave it running: the choices appear on its page. Paste this in a new session of your agent:
+
+```text
+Write three first lines for a short story about the sea, and let me choose one on the page of Pelote.
+```
+
+**Silence is never taken for a yes**, and an answer is given only once. [Images, limits, and other agents](mcp/README.md#ask-the-person-to-choose)
 
 Pelote is free and open source. You need macOS or Linux, and Node.js 20.19 or later. To look without installing, run `cd && npx pelote-cli@latest open`. It starts with `cd` to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command).
 
@@ -60,6 +75,8 @@ The same list in a terminal: `pelote waiting --watch`. In tmux, `pelote next` go
 
 ## Connect your own agents
 
+`pelote setup` lets your agents show you choices. `pelote connect` is for the rest: it adds the hooks that tell Pelote who waits for you.
+
 <a name="try-it"></a>
 
 **1. Connect.** This shows the [settings it would change](mcp/README.md#connect-your-tools) and asks before the first change. Add `--show-questions` to read each question in Pelote too: its text is then [kept on your disk](#what-stays-on-your-computer) until you answer. Add `--claude`, `--codex`, `--vibe` or `--opencode` to start with one tool.
@@ -83,7 +100,7 @@ Nothing under **Waiting for you**? [Check the first signal](mcp/README.md#first-
 
 **To update,** install again with the line at the top, then run `pelote connect` with the options you chose. If you installed Pelote from GitHub, first run `npm uninstall -g pelote`. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
 
-**To leave Pelote,** run this. It takes the hooks out of your settings, erases your Pelote lists, reports and choices, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
+**To leave Pelote,** run this. It takes the hooks out of your settings, removes what `setup` added, erases your Pelote lists, reports and choices, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
 
 ```sh
 pelote disconnect && npm uninstall -g pelote-cli pelote

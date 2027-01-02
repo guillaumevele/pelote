@@ -2,6 +2,25 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
+## 1.6.0
+
+The hooks are the same as in 1.5.2: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again.
+
+New:
+
+- `pelote demo --ask` opens a real choice between three covers, and shows your answer in the terminal.
+- `pelote setup` teaches Claude Code and Codex to show you choices with `pelote ask`. It shows each file that it adds and what it allows, asks first, and changes no file of yours. `pelote disconnect` takes it out.
+- `pelote ask` says when no Pelote runs, or when its page seems closed, and gives the command to open it. Its standard output, its JSON and its exit codes are the same.
+
+Changed:
+
+- The guide no longer tells you to open the folder of the questions to Codex with `--add-dir`. An agent that can write there can also write an answer in your place. If you start Codex that way, stop, and run `pelote setup`.
+
+Corrected:
+
+- The guide gives Mistral Vibe 3.2.10 and OpenCode 1.19.6 as the last versions tried on macOS too.
+- One test of the plan limits failed with the Python of Apple. Nothing changes in what you install.
+
 ## 1.5.2
 
 The hooks are the same as in 1.5.1: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again.

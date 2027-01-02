@@ -1,6 +1,6 @@
 {
   "name": "pelote-cli",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "Your agents show you. You choose. And see which of Claude Code, Codex, Mistral Vibe and OpenCode waits for you.",
   "license": "Apache-2.0",
   "author": "Guillaume Velé (https://github.com/guillaumevele)",

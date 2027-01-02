@@ -18,7 +18,7 @@ const project = { project: 'short-film', place: 'de305a5cde30' };
 const rest = ms => new Promise(done => setTimeout(done, ms));
 
 // Gives the exit code. "line" turns an answer into the line that an agent would read.
-export async function demoAsk({ home, command, line, browser = true, seconds = 600, say = console.log }) {
+export async function demoAsk({ home, command, line, browser = true, seconds = 600, then, say = console.log }) {
   const before = { home: existsSync(home), asks: existsSync(asksFolder(home)) };
   let id, app, note, stopped;
   const stop = new Promise(done => { stopped = () => done('stopped'); });
@@ -40,6 +40,7 @@ export async function demoAsk({ home, command, line, browser = true, seconds = 6
       say(note.option === 'none' ? '\nYou chose none of these. That is an answer too: an agent must then apply none of them.' : `\nYou chose ${note.option}, ${plain(note.image)}.`);
       if (note.comment) say(`Your comment: ${plain(note.comment)}`);
       say(`An agent would get this line, once:\n  ${line(note)}`);
+      if (then) say(`\nTo let your own agents ask you like this:\n  ${then}`);
       // The page still has to hear that the answer was saved, and that nothing waits any more.
       if (app) await rest(1000);
       return 0;

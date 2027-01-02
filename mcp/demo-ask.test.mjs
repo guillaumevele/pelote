@@ -46,7 +46,7 @@ test('a click gives the letter, the picture, the comment and the line of an agen
   for (const number of [1, 2, 3]) assert.equal((await fetch(`${app.url}image-${now.only}-${number}`)).headers.get('content-type'), 'image/webp');
   assert.equal(await click(app.url, 'B', 'The lighthouse.\x1b[2J', now), 200);
   assert.equal(await app.ended, 0);
-  assert.match(app.out, /\nYou chose B, night\.webp\.\nYour comment: The lighthouse\.[^\x1b]*\nAn agent would get this line, once:\n {2}(\{.*\})\n$/);
+  assert.match(app.out, /\nYou chose B, night\.webp\.\nYour comment: The lighthouse\.[^\x1b]*\nAn agent would get this line, once:\n {2}(\{.*\})\n\nTo let your own agents ask you like this:\n {2}[^\n]* setup\n$/);
   const line = JSON.parse(app.out.match(/\{.*\}/)[0]);
   assert.deepEqual([line.status, line.option, line.image], ['answered', 'B', 'night.webp']);
   assert.equal(line.sha256, createHash('sha256').update(readFileSync(join(import.meta.dirname, 'demo/night.webp'))).digest('hex'));

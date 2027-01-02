@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pelote open | notify | connect | disconnect | waiting | next | report | ask | add | remove | demo. Needs Node.js only, no package.
+// pelote open | notify | setup | connect | disconnect | waiting | next | report | ask | add | remove | demo. Needs Node.js only, no package.
 import './needs-node.mjs';
 import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathSync, statSync, writeSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { homeFirst } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
 import { present } from './presence.mjs';
+import { applySetup, firstTry, planSetup, setupTools, undoSetup } from './setup.mjs';
 import { clearReports, closeReport, openReport, parseReport, projectHere, whyNotReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
@@ -65,6 +66,8 @@ const usage = `Usage: ${me} <command>
                                        Shows the change and asks first.
     ${Object.keys(clientNames).map(id => '--' + id).join(' | ')}
                                        Only this one.
+  setup [--yes] [--claude | --codex]   Teach Claude Code and Codex to let you choose with "pelote ask".
+                                       Shows each file that it adds, and asks first. It adds no hook.
   waiting                              What needs you now.
     --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait
                                        that lasts five seconds, or thirty for an approval of
@@ -95,6 +98,7 @@ const usage = `Usage: ${me} <command>
                                        The choice that the person clicked, as JSON, once. 90 seconds at most
                                        without --timeout. Ends with 3 when there is no answer yet: that is not a yes.
   disconnect                           Put the settings back as they were, in every connected folder.
+                                       Takes out what "setup" added, too.
                                        Erases the reports and questions, and forgets the lists too.
   --version                            The version of this copy.`;
 
@@ -330,11 +334,58 @@ async function connect(options) {
   return failed ? 1 : 0;
 }
 
+// Everything is shown before the question: each file, each line, and what it lets an agent do.
+async function setup(options) {
+  // The files name the command "pelote". They would be worth nothing without it, and wrong if it were another program.
+  const first = (process.env.PATH ?? '').split(delimiter).map(folder => join(folder || '.', 'pelote')).find(file => { try { accessSync(file, constants.X_OK); return statSync(file).isFile(); } catch { return false; } });
+  if (fetched || !named()) {
+    console.log(!fetched && first ? `Another command named "pelote" comes first on your PATH, so your agents would run that one:\n  ${first}\nNothing was changed. If it is another copy of Pelote, run its own setup. If it is another program, Pelote cannot be set up while it has this name.`
+      : 'Your agents need the command "pelote", and it is not installed. Nothing was changed. Install it, then run setup again:\n  npm install -g pelote-cli\n  pelote setup');
+    return 1;
+  }
+  const steps = planSetup(options.only), home = peloteHome();
+  for (const { name, id, state, why, file } of steps) {
+    if (state === 'missing') console.log(`${name}: not on your PATH (\`${id}\`), so it was left out.`);
+    if (state === 'refused') console.log(`${name}: not set up, ${why}.${file ? `\n  ${file}` : ''}`);
+    if (state === 'already') console.log(`${name}: already set up.`);
+  }
+  const todo = steps.filter(({ state }) => ['add', 'update'].includes(state)), ready = steps.filter(({ state }) => state === 'already');
+  if (!todo.length && !ready.length) return 1;
+  if (todo.length) {
+    for (const { name, files } of todo) for (const { what, file, text, now } of files) {
+      if (now.text === text) continue;
+      console.log(`\n${name}: will ${now.state === 'ours' ? 'update' : 'add'} ${what}, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
+    }
+    const has = id => todo.some(step => step.id === id);
+    console.log('\nEach file also gets a last line, so that "pelote disconnect" can recognize and remove it. No other file of these tools is changed.' +
+      '\n\nWhat this allows: your agents may run "pelote ask" without asking you each time. It copies the PNG, JPEG or WebP images that they name, from any folder that you can read, to the page of Pelote on this computer, and it reads your answer.' +
+      (has('claude') ? '\n- Claude Code: only while it follows this skill. Its other commands still ask you.' : '') +
+      (has('codex') ? '\n- Codex: in every project, and outside its sandbox. A command that is joined to it stays in the sandbox.' : '') +
+      '\nIt goes by the name "pelote", and not by the program itself.' +
+      '\n\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n');
+    if (!options.yes) {
+      if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return 1; }
+      const prompt = createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
+      prompt.close();
+      if (!/^y(es)?$/i.test(answer.trim())) { console.log('Nothing was changed.'); return 1; }
+    }
+  }
+  let failed = 0;
+  for (const step of todo) try { applySetup(step, home); ready.push(step); console.log(`${step.name}: done.`); } catch (error) {
+    failed++;
+    console.log(`${step.name}: not set up, ${cannot(error, 'written')}. Run setup again, or "pelote disconnect" to take everything out.`);
+  }
+  if (!ready.length) return 1;
+  console.log(`\nTo try it, keep the page open in one terminal:\n  ${brief} open\nThen paste this in a new session of ${listed(ready.map(({ name }) => name), 'or')}:\n  ${firstTry}`);
+  return failed ? 1 : 0;
+}
+
 // Said in one line, without a stack trace. "waiting" has its own words when only the last folder is closed.
 const barred = () => {
   let home;
   try { readdirSync(home = peloteHome()); } catch (error) {
-    if (['EACCES', 'EPERM'].includes(error.code) && (!home || ['connect', 'disconnect'].includes(command))) return `Pelote cannot read its folder, so nothing was changed: ${plain(home ?? askedHome())} (${error.code}).\nCorrect its rights, or those of the folder around it, then try again.`;
+    if (['EACCES', 'EPERM'].includes(error.code) && (!home || ['connect', 'setup', 'disconnect'].includes(command))) return `Pelote cannot read its folder, so nothing was changed: ${plain(home ?? askedHome())} (${error.code}).\nCorrect its rights, or those of the folder around it, then try again.`;
   }
 };
 // With sudo, macOS keeps the home of the person: every file written there would then belong to the administrator.
@@ -350,10 +401,10 @@ const trying = command === 'demo' && rest.includes('--ask');
 // "open" takes one value: the port.
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
-const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, demo: trying && ['--ask', '--no-browser'] || [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest, ask: asking && rest }[command];
+const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, setup: ['--yes', ...setupTools.map(id => '--' + id)], demo: trying && ['--ask', '--no-browser'] || [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest, ask: asking && rest }[command];
 // What is wrong in the line that was typed, in words. '' when only the help can answer.
 function wrong() {
-  const known = ['open', 'connect', 'waiting', 'next', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report', 'ask'];
+  const known = ['open', 'setup', 'connect', 'waiting', 'next', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report', 'ask'];
   if (!known.includes(command)) return command === undefined ? '' : plain(`Unknown command: ${command}`);
   if (!goodPort) return 'After --port, give a number from 0 to 65535.';
   if (command === 'next' && !allowed) return 'After next, give a tmux pane such as %5, or nothing.';
@@ -372,7 +423,7 @@ else if (wrong() !== undefined) {
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
   process.exitCode = 1;
-} else if (['connect', 'disconnect'].includes(command) && borrowed()) {
+} else if (['connect', 'setup', 'disconnect'].includes(command) && borrowed()) {
   console.error('Nothing was changed. Run this without sudo: your settings would belong to the administrator, and your tools could no longer read them.');
   process.exitCode = 1;
 } else if ((command !== 'demo' || trying) && barred()) {
@@ -390,9 +441,11 @@ else if (wrong() !== undefined) {
 } else if (command === 'connect') {
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
     only: ids.filter(id => rest.includes('--' + id)) });
+} else if (command === 'setup') {
+  process.exitCode = await setup({ yes: rest.includes('--yes'), only: setupTools.filter(id => rest.includes('--' + id)) });
 } else if (trying) {
   const { demoAsk } = await import('./demo-ask.mjs');
-  try { process.exitCode = await demoAsk({ home: peloteHome(), command: openLine(), line: jsonLine, browser: !rest.includes('--no-browser') }); } catch (error) {
+  try { process.exitCode = await demoAsk({ home: peloteHome(), command: openLine(), line: jsonLine, then: fetched ? 'npm install -g pelote-cli && pelote setup' : `${brief || anywhere} setup`, browser: !rest.includes('--no-browser') }); } catch (error) {
     console.error(`The choice could not be shown: ${plain(error.why ?? (error.code === 'ENOENT' && error.path ? `part of Pelote is missing, ${error.path}` : error.code ? `Pelote cannot write in ${peloteHome()} (${error.code})` : error.message))}.`);
     process.exitCode = 1;
   }
@@ -535,8 +588,12 @@ else if (command === 'open') {
     process.exitCode = 1;
     console.log(`Lists: some could not be removed from ${peloteHome()}. Correct its rights, then run disconnect again.`);
   }
+  // Before the hooks: the notes of "connect" say which folders to look in.
+  const added = undoSetup(home);
+  for (const { file, state, why } of added) console.log({ removed: 'Setup: removed.', changed: 'Setup: you changed this file, so it was left there. Delete it if you no longer want it.', other: 'Setup: this file is not the one of Pelote any more, so it was left there.', failed: `Setup: this file could not be removed (${why}). Correct its rights, then run disconnect again.` }[state] + `\n  ${file}`);
+  if (added.some(({ state }) => state !== 'removed')) process.exitCode = 1;
   const results = disconnect(home);
-  if (!results.length && !reports && !lists && !asks) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
+  if (!results.length && !added.length && !reports && !lists && !asks) console.log(`Pelote was not connected. It looked here:\n  ${[...ids.map(settingsFile), peloteHome()].join('\n  ')}\nIf you set ${ids.map(id => folderVariable[id]).join(', ')} or PELOTE_HOME for connect, set them again, then run disconnect.`);
   for (const { id, name, file, state, copy, left, other } of results) console.log(`${name}: ` + {
     restored: 'settings back as they were', untouched: 'Pelote is not in this file', cleaned: id === 'opencode' ? 'Pelote removed. This file was its plugin, so all of it was deleted' : 'Pelote removed, everything else kept',
     replaced: `this file has no hook of Pelote any more, so it was left alone. If the one that was connected moved, run disconnect again with ${folderVariable[id]} set to its new folder`,

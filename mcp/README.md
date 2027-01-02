@@ -2,7 +2,7 @@
 
 The `pelote` command shows which coding agent waits for you, in your browser or in a terminal. The MCP server is optional: it lets an agent read the same list. Rare cases are in [Limits](LIMITS.md).
 
-- Start: [install](#install-the-command), [the page](#the-app-in-your-browser), [connect your tools](#connect-your-tools), [first signal](#first-signal)
+- Start: [install](#install-the-command), [the page](#the-app-in-your-browser), [set up your agent](#for-your-agents), [connect your tools](#connect-your-tools), [first signal](#first-signal)
 - The list: [in a terminal](#from-any-folder), [in a status bar](extras/README.md), [GitHub issues and your own file](#your-other-decisions-in-the-same-list), [from a script](#from-a-script-or-another-agent)
 - Choices: [an agent shows you images or texts, and you click one](#ask-the-person-to-choose)
 - Know what it does: [what is kept, what it cannot see](#what-it-does), [leave Pelote](#taking-it-out)
@@ -13,7 +13,7 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 You need macOS or Linux, and Node.js 20.19 or later.
 
 ```sh
-npm install -g pelote-cli@1.5.2
+npm install -g pelote-cli@1.6.0
 ```
 
 On npm, the package is named `pelote-cli`, and the command `pelote`. If you installed Pelote from GitHub, first remove that copy with `npm uninstall -g pelote`: your connected tools stay as they are.
@@ -29,7 +29,7 @@ Never use `sudo` with `pelote connect`. If you did with an earlier version, give
 If your system refuses a global install, keep a copy instead. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install. `connect` prints the full line that works from any folder: keep the copy in place.
 
 ```sh
-git clone --depth 1 --branch v1.5.2 https://github.com/guillaumevele/pelote.git &&
+git clone --depth 1 --branch v1.6.0 https://github.com/guillaumevele/pelote.git &&
   cd pelote/mcp &&
   node pelote.mjs connect
 ```
@@ -244,7 +244,9 @@ An agent or a script shows 2 to 4 images or texts, and gets back the one that th
 pelote ask "Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --image green.png
 ```
 
-It prints an identifier. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
+To see one without an agent, run `pelote demo --ask`: three covers, and your answer in the terminal.
+
+It prints an identifier, alone on its standard output. If no Pelote runs, or if its page seems closed, it says so on standard error, with the command for the person. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
 
 ```sh
 pelote ask --wait IDENTIFIER
@@ -265,7 +267,29 @@ With `npx`, the line starts from your home folder: give the full address of each
 
 ### For your agents
 
-Put these lines in the `CLAUDE.md` or the `AGENTS.md` of your project:
+```sh
+pelote setup
+```
+
+It teaches Claude Code and Codex to use `pelote ask`, in all your projects. It shows each file, line by line, and asks before it writes. Add `--claude` or `--codex` for one of them. It needs the [installed command](#install-the-command): your agents run `pelote` by its name.
+
+| Tool | What it adds | What that allows |
+| --- | --- | --- |
+| Claude Code | A [skill](https://code.claude.com/docs/en/skills), `~/.claude/skills/let-user-choose-between-images-or-texts/SKILL.md` | `pelote ask` runs without asking you, while Claude follows this skill |
+| Codex | The same skill in `~/.agents/skills`, and a [rule](https://developers.openai.com/codex/rules), `~/.codex/rules/pelote.rules` | `pelote ask` runs without asking you, in every project and outside the sandbox |
+
+- **No file of yours is changed**: neither your settings, nor a `CLAUDE.md` or an `AGENTS.md`. A file of the same name that Pelote did not write, or that you changed, is never replaced nor erased.
+- **Nothing else is allowed.** Not `pelote open`, `connect` nor `setup`, and Codex keeps in its sandbox a command that is joined to `pelote ask`. But `pelote ask` itself can copy any PNG, JPEG or WebP image that you can read to your page. Both go by the name `pelote`: whoever can put another program of that name on your PATH gets the same right.
+- **It adds no hook.** To see who waits for you, there is [`pelote connect`](#connect-your-tools), apart.
+- **To take it out**, run `pelote disconnect`, even if you never ran `connect`. It also does what [Taking it out](#taking-it-out) says.
+
+Start a new session of your agent, and keep `pelote open` running. To see a first choice, paste this:
+
+```text
+Write three first lines for a short story about the sea, and let me choose one on the page of Pelote.
+```
+
+**For another agent, or for one project only**, put these lines in its `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 ## Let me choose
@@ -281,8 +305,7 @@ When I have to choose between 2 to 4 images or texts, show them to me with Pelot
 Do not open the page of Pelote, and do not touch its folder. To publish, pay or delete something, ask me in your own tool.
 ```
 
-- **Claude Code** asks before it runs a command. To allow this one, add `"Bash(pelote ask:*)"` to `permissions.allow` in its settings. In the settings of a project, that counts once you have trusted the folder.
-- **Codex** runs commands in a sandbox that cannot write in your home. Make the folder of the questions once with `(umask 077; mkdir -p ~/.pelote/asks)`, then start Codex with `codex --add-dir ~/.pelote/asks`. Never give it the whole of `~/.pelote`: your hooks run from there, outside the sandbox.
+Without `setup`, Claude Code asks you before each of these commands. Codex does too, or fails: its sandbox cannot write in your home. Do not open `~/.pelote` to it, not even the folder of the questions: an agent that can write there can also write your answer.
 
 ### What protects an answer
 
@@ -324,7 +347,7 @@ Without an answer, a question goes away after 24 hours. [Sizes, times and rare c
 
 ## Taking it out
 
-This takes Pelote out of every connected folder, puts the settings back, and erases your lists, your reports and the questions of `pelote ask`. Do it before you uninstall the command, or go back to an older Claude Code.
+This takes Pelote out of every connected folder, puts the settings back, removes the files that `setup` added, and erases your lists, your reports and the questions of `pelote ask`. Do it before you uninstall the command, or go back to an older Claude Code.
 
 ```sh
 pelote disconnect
