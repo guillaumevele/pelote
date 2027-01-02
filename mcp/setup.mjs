@@ -39,8 +39,10 @@ Write it exactly like this each time, and alone: no variable, no \`$(...)\`, no 
 
    The question is one short sentence, without the names of the choices. The context says what you were doing and why you stopped, in two sentences at most: the person may come from another project. The command prints an identifier. Tell the person that a choice waits on the page of Pelote. If it also says that no page is open, give them the line that it prints.
 2. Wait for the answer: the same command, followed by \`--wait IDENTIFIER\`. It waits for 90 seconds at most, and prints one line of JSON.
+
+   In a sandbox that asks the person for each command, as in Codex, add \`--timeout 3600\` and run it once only. Your tool then gives you a session that still runs: read that session again, with an empty input, until the JSON comes. Do not start the command a second time while it runs: the person would have to allow it again.
 3. \`"status":"answered"\`: \`option\` is the choice of the person, A is the first one that you gave, and \`comment\` is what they say about it. It is given only once, and it allows nothing else. For an image, \`sha256\` is the mark of the one that they saw: if your file has changed since, tell them before you use it. When \`option\` is \`none\`, apply none of the choices: read \`comment\`, then show something else, or ask them.
-4. \`"status":"waiting"\`: there is no answer yet. It ends with the code 3, which is not an error. This is not a yes. Run the same line again. After ten times, or if you have to stop, give the person the identifier and leave the choice open.
+4. \`"status":"waiting"\`: there is no answer yet. It ends with the code 3, which is not an error. This is not a yes. Run the same line again. After ten times, or one hour, or if you have to stop, give the person the identifier and leave the choice open.
 5. Anything else: you have no answer, and no choice is the one by default. Ask again, or ask the person here.
 
 If the command is not found, or prints no identifier, do not install nor repair anything. Tell the person what it said, and that Pelote is at https://github.com/guillaumevele/pelote: they may have to install it, or to run its setup again. Then ask your question here.

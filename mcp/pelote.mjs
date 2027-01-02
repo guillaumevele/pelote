@@ -413,7 +413,8 @@ async function setup(options) {
   if (todo.length) {
     console.log(`\nTo write, only after your yes:\n${todo.map(({ name, file }) => `  ${name}: ${file}`).join('\n')}\n` +
       (todo.some(({ id }) => id === 'claude') ? '\nClaude Code will run "pelote ask" without asking you, only while it follows this skill.' : '') +
-      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you each time it runs "pelote ask", which has to write outside\nits sandbox. Pelote adds no rule to skip this question.' : '') +
+      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you each time it runs "pelote ask", which has to write outside\nits sandbox: once to show a choice, once to wait for your answer.' +
+        '\nBetter say yes each time: if you choose "don\'t ask again", Codex writes a rule of\nits own. Your shell then starts outside the sandbox without a question, and first\nloads the file that BASH_ENV names, which an agent may have changed. Pelote adds\nno such rule, and "pelote disconnect" does not take it out.' : '') +
       '\n"pelote ask" can show you any image that your account can read.' +
       '\nNo other file of these tools is changed, and no hook is added: to see which agent\nwaits for you, there is "pelote connect".' +
       '\nTo take it all out: pelote disconnect');

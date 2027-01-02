@@ -47,6 +47,9 @@ test('each file and each line is shown first, and without a yes nothing is writt
   assert.match(stdout, /Each file also gets a last line/);
   assert.match(stdout, /Claude Code will run "pelote ask" without asking you[^]*Codex will ask you each time it runs "pelote ask"[^]*can show you any image that your account can read\.[^]*To take it all out: pelote disconnect\n[^]*Every line of the skill/);
   assert.match(stdout, /no hook is added/);
+  // What the offer of Codex really does, before the yes.
+  assert.match(stdout, /Better say yes each time: if you choose "don't ask again"[^]*outside the sandbox without a question[^]*BASH_ENV[^]*Every line of the skill/);
+  assert.match(readFileSync(w.codex, 'utf8'), /add `--timeout 3600` and run it once only/);
 });
 
 // In a real terminal: types these answers, each once its question is there, and gives back what was shown.

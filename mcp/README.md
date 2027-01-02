@@ -253,7 +253,7 @@ pelote ask "Which cover?" --context "The page is ready, only its cover is missin
 
 To see one without an agent, run `pelote demo --ask`: three covers, and your answer in the terminal.
 
-It prints an identifier, alone on its standard output. If no Pelote runs, or if its page seems closed, it says so on standard error, with the command for the person. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text 'Some words'` shows a text in place of an image: keep the single quotes, or the shell changes signs such as `$`. `--alt`, just after an image, says in one short sentence what it shows, for a person who cannot see it. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
+It prints an identifier, alone on its standard output. If no Pelote runs, or if its page seems closed, it says so on standard error, with the command for the person. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text 'Some words'` shows a text in place of an image: keep the single quotes, or the shell changes signs such as `$`, and write an apostrophe inside them as `'\''`. `--alt`, just after an image, says in one short sentence what it shows, for a person who cannot see it. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
 
 ```sh
 pelote ask --wait IDENTIFIER
@@ -283,10 +283,11 @@ It teaches Claude Code and Codex to use `pelote ask`, in all your projects. It s
 | Tool | What it adds | What happens then |
 | --- | --- | --- |
 | Claude Code | A [skill](https://code.claude.com/docs/en/skills), `~/.claude/skills/let-user-choose-between-images-or-texts/SKILL.md` | Claude Code asks you whether it may use the skill. While Claude follows it, `pelote ask` runs without asking you |
-| Codex | The same [skill](https://developers.openai.com/codex/skills), in `~/.agents/skills` | Codex asks you each time it runs `pelote ask`, which has to write outside its sandbox: once to show the choice, then each time it waits for your answer, for 90 seconds at most. It offers not to ask again |
+| Codex | The same [skill](https://developers.openai.com/codex/skills), in `~/.agents/skills` | Codex asks you each time it runs `pelote ask`, which has to write outside its sandbox: once to show the choice, and once to wait for your answer, for an hour at most |
 
 - **No file of yours is changed**: neither your settings, nor a `CLAUDE.md` or an `AGENTS.md`. A file of the same name that Pelote did not write, or that you changed, is never replaced nor erased.
 - **Nothing else is allowed.** Not `pelote open`, `connect` nor `setup`, nor a command that is joined to `pelote ask`. But `pelote ask` itself can show you any PNG, JPEG or WebP image that your account can read.
+- **In Codex, better say yes each time.** If you choose “don't ask again”, Codex writes a rule of its own, which `pelote disconnect` does not take out. Your shell then starts outside the sandbox without a question, and first loads the file that `BASH_ENV` names, which an agent may have changed. [Details](LIMITS.md#what-setup-adds)
 - **Another `pelote` in a project is not used.** The skill holds one long command: the whole address of Node.js and of this Pelote, which starts without any variable of the project. [Its limits](LIMITS.md#what-setup-adds)
 - **It adds no hook.** To see who waits for you, there is [`pelote connect`](#connect-your-tools), apart.
 - **To take it out**, run `pelote disconnect`, even if you never ran `connect`. It also does what [Taking it out](#taking-it-out) says.
@@ -306,8 +307,8 @@ If you move or update Node.js and your agent no longer finds the command, run `p
 
 When I have to choose between 2 to 4 images or texts, show them to me with Pelote. Never choose for me.
 
-1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text '...'` for words, in single quotes: the shell changes signs such as `$` in others. After each image, `--alt "..."` says in one short sentence what it shows. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
-2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
+1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text '...'` for words, in single quotes: the shell changes signs such as `$` in others. Inside them, write each apostrophe as `'\''`. After each image, `--alt "..."` says in one short sentence what it shows: look at the image first, or leave it out. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
+2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON. In Codex, add `--timeout 3600`, run it once, and read the session that still runs until the JSON comes: I then allow it only once.
 3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else. For an image, `sha256` is the fingerprint of the one I saw: if your file has changed since, tell me before you use it. When `option` is `none`, none of them suits me: apply none of them. Read `comment`, then show me something else, or ask me.
 4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.
 5. Anything else: you have no answer. Ask again, or ask me here.
