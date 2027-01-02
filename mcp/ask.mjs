@@ -223,7 +223,7 @@ export function openAsk({ question, context, options }, home, { project, place }
     return { row: { text: words } };
   });
   // Most often a mistake of the shell, which turns "$10" and "$20" into "0" twice.
-  rows.forEach(({ row }, i) => { const twin = rows.findIndex(one => (one.row.text ?? one.row.sha256) === (row.text ?? row.sha256)); if (twin < i) throw refuse(`choices ${letters[twin]} and ${letters[i]} are the same${row.text === undefined ? '' : '. In a terminal, put each text in single quotes, or signs such as $ are changed'}`); });
+  rows.forEach(({ row }, i) => { const twin = rows.findIndex(one => (one.row.text ?? one.row.sha256) === (row.text ?? row.sha256)); if (twin < i) throw refuse(`choices ${letters[twin]} and ${letters[i]} are the same${row.text === undefined ? '' : '. In a terminal, put each text in single quotes, or signs such as $ are changed. Inside them, an apostrophe is written \'\\\'\''}`); });
   sweepAsks(home);
   const open = readAsks(home);
   if (open.length >= most) throw refuse(`${most} questions are already open. They go away when they are answered, or after a day`);

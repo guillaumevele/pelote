@@ -13,7 +13,7 @@ pelote ask
 
 Write it exactly like this each time, and alone: no variable, no `$(...)`, no `&&`, no pipe and no redirection. Any of these would need another permission. In a sandbox, the command has to write outside: ask the person at once for the right to run it there.
 
-1. Ask, with 2 to 4 choices. After the command, write the question, then `--image FILE` for each PNG, JPEG or WebP file, or `--text 'WORDS'`. Put each text in single quotes, or the shell changes signs such as `$`. An SVG file or a web page is refused: make a PNG of it first. If you have more than 4, leave none out by yourself: show them in several rounds.
+1. Ask, with 2 to 4 choices. After the command, write the question, then `--image FILE` for each PNG, JPEG or WebP file, or `--text 'WORDS'`. Put each text in single quotes, or the shell changes signs such as `$`. Inside them, write each apostrophe as `'\''`: `'It didn'\''t cost $10'`. An SVG file or a web page is refused: make a PNG of it first. If you have more than 4, leave none out by yourself: show them in several rounds.
 
    `"Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --alt "A blue sea at night" --image green.png --alt "A green hill at noon"`
 
