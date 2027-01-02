@@ -10,7 +10,14 @@ import { world } from './world.fixture.mjs';
 
 const cli = join(import.meta.dirname, 'pelote.mjs');
 const all = folder => readdirSync(folder, { recursive: true, withFileTypes: true }).map(one => { const path = join(one.parentPath, one.name); return path + (one.isFile() ? ' ' + createHash('sha256').update(readFileSync(path)).digest('hex') : one.isSymbolicLink() ? ' -> ' + readlinkSync(path) : ''); }).sort();
-const copyOf = to => { mkdirSync(dirname(to), { recursive: true }); try { linkSync(process.execPath, to); } catch { cpSync(process.execPath, to); } return to; };
+const copyOf = to => {
+  const from = realpathSync(process.execPath), library = join(dirname(from), '../lib');
+  mkdirSync(dirname(to), { recursive: true });
+  try { linkSync(from, to); } catch { cpSync(from, to); }
+  // The one of Homebrew does not start without the library that is beside it.
+  for (const name of existsSync(library) ? readdirSync(library) : []) if (/^libnode\./.test(name) && !existsSync(join(dirname(to), name))) symlinkSync(join(library, name), join(dirname(to), name));
+  return to;
+};
 // As npm installs it: a folder of its own, and a link called "pelote" on PATH. The space is on purpose.
 function installed(t, { name = 'pelote a test-', ...more } = {}) {
   const w = world(t, { ...more, name }), place = join(realpathSync(w.root), 'npm/lib/node_modules/pelote-cli'), link = join(w.root, 'bin', 'pelote'), file = join(place, 'mcp/pelote.mjs');

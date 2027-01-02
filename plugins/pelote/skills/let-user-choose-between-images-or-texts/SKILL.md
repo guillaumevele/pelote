@@ -17,7 +17,7 @@ Write it exactly like this each time, and alone: no variable, no `$(...)`, no `&
 
    `"Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --alt "A blue sea at night" --image green.png --alt "A green hill at noon"`
 
-   After each image, `--alt` says in one short sentence what it shows, for a person who cannot see it. Describe, and do not recommend.
+   After each image, `--alt` says in one short sentence what it shows, for a person who cannot see it. Look at the image first: the name of its file is no description. If you cannot see it, leave `--alt` out. Describe, and do not recommend.
 
    The question is one short sentence, without the names of the choices. The context says what you were doing and why you stopped, in two sentences at most: the person may come from another project. The command prints an identifier. Tell the person that a choice waits on the page of Pelote. If it also says that no page is open, give them the line that it prints.
 2. Wait for the answer: the same command, followed by `--wait IDENTIFIER`. It waits for 90 seconds at most, and prints one line of JSON.
