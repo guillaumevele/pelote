@@ -226,6 +226,17 @@ function chat(steps) {
     (silent.length ? ` ${listed(silent, 'and')} ${silent.length > 1 ? 'do' : 'does'} not report a question left in plain chat.` : '');
 }
 
+// Nothing is written without a yes, typed in a terminal.
+async function agreed() {
+  if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return false; }
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
+  prompt.close();
+  const yes = /^y(es)?$/i.test(answer.trim());
+  if (!yes) console.log('Nothing was changed.');
+  return yes;
+}
+
 async function connect(options) {
   const [stranger] = strangers();
   if (stranger) {
@@ -275,13 +286,7 @@ async function connect(options) {
       (options.showQuestions ? steps.filter(step => givesNoText(step.id) && step.state !== 'missing').map(step => ` ${step.name} does not give the text of its questions.`).join('') : '') +
       '\nPelote sends nothing itself. If you added its MCP server to an agent, that agent and its model provider will see these lines, from every connected settings folder.' +
       `\nA full copy of the current settings, with any key written in them, stays in ${peloteHome()} until "${short ? brief : command} disconnect" puts them back. Do not share that folder.\n`);
-    if (!options.yes) {
-      if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return 1; }
-      const prompt = createInterface({ input: process.stdin, output: process.stdout });
-      const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
-      prompt.close();
-      if (!/^y(es)?$/i.test(answer.trim())) { console.log('Nothing was changed.'); return 1; }
-    }
+    if (!options.yes && !await agreed()) return 1;
   }
   let failed = 0;
   // A text that could not be erased is said, and the next run tries again.
@@ -363,13 +368,7 @@ async function setup(options) {
       (has('codex') ? '\n- Codex: in every project, and outside its sandbox. A command that is joined to it stays in the sandbox.' : '') +
       '\nIt goes by the name "pelote", and not by the program itself.' +
       '\n\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n');
-    if (!options.yes) {
-      if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return 1; }
-      const prompt = createInterface({ input: process.stdin, output: process.stdout });
-      const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
-      prompt.close();
-      if (!/^y(es)?$/i.test(answer.trim())) { console.log('Nothing was changed.'); return 1; }
-    }
+    if (!options.yes && !await agreed()) return 1;
   }
   let failed = 0;
   for (const step of todo) try { applySetup(step, home); ready.push(step); console.log(`${step.name}: done.`); } catch (error) {
