@@ -305,7 +305,7 @@ When I have to choose between 2 to 4 images or texts, show them to me with Pelot
 Do not open the page of Pelote, and do not touch its folder. To publish, pay or delete something, ask me in your own tool.
 ```
 
-Without `setup`, Claude Code asks you before each of these commands. Codex does too, or fails: its sandbox cannot write in your home. Do not open `~/.pelote` to it, not even the folder of the questions: an agent that can write there can also write your answer.
+Without `setup`, Claude Code asks you before each of these commands. Codex does too, or fails: its sandbox cannot write in your home. Never give it the whole of `~/.pelote`, nor the folder of the questions in it: an agent that can write there can also write your answer.
 
 ### What protects an answer
 

@@ -9,8 +9,8 @@ import { liveSnapshot } from './live.mjs';
 const cli = join(import.meta.dirname, 'pelote.mjs');
 
 // A made-up home with made-up clients: the real settings are never opened.
-export function world(t, { claude = '2.1.358 (Claude Code)', codex = 'codex-cli 0.180.0', vibe, opencode } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "pelote it's a test-"));
+export function world(t, { claude = '2.1.358 (Claude Code)', codex = 'codex-cli 0.180.0', vibe, opencode, name = "pelote it's a test-" } = {}) {
+  const root = mkdtempSync(join(tmpdir(), name));
   t.after(() => rmSync(root, { recursive: true }));
   const bin = join(root, 'bin');
   mkdirSync(bin);

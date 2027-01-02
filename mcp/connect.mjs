@@ -379,12 +379,16 @@ const waitName = /^(claude|codex|vibe|opencode)-(([0-9a-f]{12}-){2}([0-9a-f]{12}
 export const strangers = (home = peloteHome()) => Object.keys(written).map(name => join(home, name))
   .filter(file => { const data = read(file); return data !== null && !written[basename(file)](data.toString('utf8')); });
 
-export function installReceiver(home = peloteHome()) {
-  mkdirSync(join(home, 'waits'), { recursive: true, mode: 0o700 });
-  // Prefer the name on PATH: the real file moves at each Node.js update.
+// Prefer the name on PATH: the real file moves at each Node.js update.
+export function lastingNode() {
   const onpath = program('node');
   // Not the folder that fnm makes for one terminal: it goes away with it.
-  const node = onpath && !onpath.includes('fnm_multishells') && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
+  return onpath && !onpath.includes('fnm_multishells') && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
+}
+
+export function installReceiver(home = peloteHome()) {
+  mkdirSync(join(home, 'waits'), { recursive: true, mode: 0o700 });
+  const node = lastingNode();
   // A copy, so that Pelote's own folder can move.
   save(join(home, 'receive.mjs'), readFileSync(shipped), 0o600);
   // Readable by all, as it holds no secret: where sh is dash, a script that cannot be read ends with 2 too.

@@ -5,12 +5,12 @@ import { accessSync, constants, existsSync, readFileSync, readdirSync, realpathS
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited } from './connect.mjs';
+import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited, lastingNode } from './connect.mjs';
 import { homeFirst } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
 import { present } from './presence.mjs';
-import { applySetup, firstTry, planSetup, setupTools, undoSetup } from './setup.mjs';
+import { applySetup, askWords, firstTry, plainWords, planSetup, typed, setupTools, undoSetup } from './setup.mjs';
 import { clearReports, closeReport, openReport, parseReport, projectHere, whyNotReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
@@ -227,13 +227,13 @@ function chat(steps) {
 }
 
 // Nothing is written without a yes, typed in a terminal.
-async function agreed() {
+async function agreed(question = 'Go ahead? [y/N] ', no = 'Nothing was changed.') {
   if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return false; }
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
+  const answer = await prompt.question(question).catch(() => '');
   prompt.close();
   const yes = /^y(es)?$/i.test(answer.trim());
-  if (!yes) console.log('Nothing was changed.');
+  if (!yes) console.log(no);
   return yes;
 }
 
@@ -341,34 +341,39 @@ async function connect(options) {
 
 // Everything is shown before the question: each file, each line, and what it lets an agent do.
 async function setup(options) {
-  // The files name the command "pelote". They would be worth nothing without it, and wrong if it were another program.
-  const first = (process.env.PATH ?? '').split(delimiter).map(folder => join(folder || '.', 'pelote')).find(file => { try { accessSync(file, constants.X_OK); return statSync(file).isFile(); } catch { return false; } });
-  if (fetched || !named()) {
-    console.log(!fetched && first ? `Another command named "pelote" comes first on your PATH, so your agents would run that one:\n  ${first}\nNothing was changed. If it is another copy of Pelote, run its own setup. If it is another program, Pelote cannot be set up while it has this name.`
-      : 'Your agents need the command "pelote", and it is not installed. Nothing was changed. Install it, then run setup again:\n  npm install -g pelote-cli\n  pelote setup');
+  // The agents get the address of this very copy, and may run it outside their sandbox: it must last, and be out of the projects where they write.
+  if (!/\/(lib|global(\/[^/]+)*)\/node_modules\/pelote-cli\/mcp\/pelote\.mjs$/.test(import.meta.filename)) {
+    console.log(`Your agents need the installed command, and this is ${fetched ? 'the copy of npx, which goes away' : 'another copy'}:\n  ${import.meta.filename}\nNothing was changed. Install it, then run setup from there:\n  npm install -g pelote-cli\n  pelote setup`);
     return 1;
   }
-  const steps = planSetup(options.only), home = peloteHome();
+  const home = peloteHome(), words = askWords({ node: lastingNode(), file: import.meta.filename, state: process.env.PELOTE_HOME && home });
+  if (!plainWords(words)) {
+    console.log(`An address here holds a sign that could change what a permission means, so nothing was changed:\n  ${words.join('\n  ')}\nYour agents can still use the lines of this guide, and ask you each time:\n  ${guide}#for-your-agents`);
+    return 1;
+  }
+  const steps = planSetup(options.only, words);
   for (const { name, id, state, why, file } of steps) {
     if (state === 'missing') console.log(`${name}: not on your PATH (\`${id}\`), so it was left out.`);
     if (state === 'refused') console.log(`${name}: not set up, ${why}.${file ? `\n  ${file}` : ''}`);
     if (state === 'already') console.log(`${name}: already set up.`);
   }
-  const todo = steps.filter(({ state }) => ['add', 'update'].includes(state)), ready = steps.filter(({ state }) => state === 'already');
+  let todo = steps.filter(({ state }) => ['add', 'update'].includes(state));
+  const ready = steps.filter(({ state }) => state === 'already');
   if (!todo.length && !ready.length) return 1;
   if (todo.length) {
-    for (const { name, files } of todo) for (const { what, file, text, now } of files) {
-      if (now.text === text) continue;
-      console.log(`\n${name}: will ${now.state === 'ours' ? 'update' : 'add'} ${what}, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
-    }
-    const has = id => todo.some(step => step.id === id);
+    const wanted = todo.flatMap(({ name, files }) => files.filter(({ now, text }) => now.text !== text).map(one => ({ name, ...one })));
+    for (const { name, what, file, text, now } of wanted) console.log(`\n${name}: will ${now.state === 'ours' ? 'update' : 'add'} ${what}, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
     console.log('\nEach file also gets a last line, so that "pelote disconnect" can recognize and remove it. No other file of these tools is changed.' +
-      '\n\nWhat this allows: your agents may run "pelote ask" without asking you each time. It copies the PNG, JPEG or WebP images that they name, from any folder that you can read, to the page of Pelote on this computer, and it reads your answer.' +
-      (has('claude') ? '\n- Claude Code: only while it follows this skill. Its other commands still ask you.' : '') +
-      (has('codex') ? '\n- Codex: in every project, and outside its sandbox. A command that is joined to it stays in the sandbox.' : '') +
-      '\nIt goes by the name "pelote", and not by the program itself.' +
-      '\n\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n');
-    if (!options.yes && !await agreed()) return 1;
+      '\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n');
+    if (wanted.some(({ id }) => id === 'claude')) console.log('Claude Code will run "pelote ask" without asking you, only while it follows this skill. It can show you any image that your account can read.');
+    const rule = wanted.some(one => one.rule);
+    if (rule) console.log('With its rule, Codex will run "pelote ask" without asking you, in all your projects, outside its sandbox. It can show you any image that your account can read. You can leave this rule out: Codex then asks you each time.');
+    console.log('');
+    if (!options.yes && wanted.some(one => !one.rule) && !await agreed()) return 1;
+    if (rule && !options.yes && !await agreed('Add the rule of Codex? [y/N] ', 'The rule was not added.')) {
+      todo = todo.map(step => ({ ...step, files: step.files.filter(one => !one.rule) }));
+      if (!todo.some(({ files }) => files.length) || !process.stdin.isTTY) return 1;
+    }
   }
   let failed = 0;
   for (const step of todo) try { applySetup(step, home); ready.push(step); console.log(`${step.name}: done.`); } catch (error) {
@@ -376,7 +381,7 @@ async function setup(options) {
     console.log(`${step.name}: not set up, ${cannot(error, 'written')}. Run setup again, or "pelote disconnect" to take everything out.`);
   }
   if (!ready.length) return 1;
-  console.log(`\nTo try it, keep the page open in one terminal:\n  ${brief} open\nThen paste this in a new session of ${listed(ready.map(({ name }) => name), 'or')}:\n  ${firstTry}`);
+  console.log(`\nTo try it, keep the page open in one terminal:\n  ${brief || anywhere} open\nThen paste this in a new session of ${listed(ready.map(({ name }) => name), 'or')}:\n  ${firstTry}`);
   return failed ? 1 : 0;
 }
 
@@ -523,7 +528,9 @@ else if (command === 'open') {
     process.exitCode = 1;
   }
 } else if (command === 'ask') {
-  const home = peloteHome(), same = words => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ${words}`), again = id => same(`ask --wait ${id}`);
+  const home = peloteHome(), same = words => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ${words}`), 
+    // Started as setup told an agent, without any variable: only the same words are allowed again.
+    again = id => process.env.PATH === undefined ? `${typed(askWords({ node: process.argv0, file: process.argv[1], state: process.env.PELOTE_HOME }))} --wait ${id}` : same(`ask --wait ${id}`);
   // What is known of the page, on standard error only. The agent that reads this must not open the page: it would hold the address, and could answer.
   const unseen = { none: `No running Pelote was found, so nobody may see this question. Ask the person to run this in a terminal, and do not run it yourself: ${same('open')}`,
     open: 'Pelote runs, but no page asked it anything for a minute: it may be closed. Ask the person to open the address that "pelote open" printed in its terminal.' };

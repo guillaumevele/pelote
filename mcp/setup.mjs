@@ -11,36 +11,47 @@ import { versions } from './versions.mjs';
 // Codex shows its model the name of a skill, and not its description: the name has to say when to use it.
 export const skillName = 'let-user-choose-between-images-or-texts';
 const about = 'Shows the person 2 to 4 images or texts side by side, and gives back the one that they click. Use it when they have to choose between things that they must see or read, such as covers, logos, screenshots, layouts, titles or first lines, or when they ask to see, compare or pick variants. Not for a yes or no, and not to get permission for an action.';
-const skill = more => `---
-name: ${skillName}
-description: ${about}
-${more}---
+// The whole command for an agent, as words. A project can hold its own "pelote" or "node", and variables that make Node.js load one of its files.
+// Here every word is fixed and no variable gets in, so the permission is for this copy of Pelote and for nothing else.
+export const askWords = ({ node, file, home = homedir(), state }) => ['/usr/bin/env', '-i', `HOME=${home}`, ...state ? [`PELOTE_HOME=${state}`] : [], node, file, 'ask'];
+export const typed = words => words.map(word => /^[\p{L}\p{N}_@+=,./-]+$/u.test(word) ? word : `'${word}'`).join(' ');
+// In a rule, any other sign could mean something else.
+export const plainWords = words => words.every(word => /^[\p{L}\p{N}_@+=,./ -]+$/u.test(word));
 
+// The same words for every tool. A copy that does not come from "pelote setup" keeps the short command.
+export const skillBody = (command = 'pelote ask') => `
 # Let the person choose
 
-Pelote shows the choices on a page of this computer, and the person clicks one. Never choose for them.
+Pelote shows the choices on a page of this computer, and the person clicks one. Never choose for them. The command is:
 
-1. Ask, with 2 to 4 choices. Use \`--image FILE\` for a PNG, JPEG or WebP file, or \`--text "WORDS"\`:
+\`\`\`sh
+${command}
+\`\`\`
 
-   \`pelote ask "Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --image green.png\`
+Write it exactly like this each time, and alone: no variable, no \`$(...)\`, no \`&&\`, no pipe and no redirection. Any of these would need another permission.
 
-   The question is one short sentence, without the names of the choices. The context says what you were doing and why you stopped, in two sentences at most: the person may come from another project. The command prints an identifier. Tell the person that a choice waits on the page of Pelote. If the command says that no page is open, give them the line that it prints.
-2. Wait for the answer: \`pelote ask --wait IDENTIFIER\`. It waits for 90 seconds at most, and prints one line of JSON.
+1. Ask, with 2 to 4 choices. After the command, write the question, then \`--image FILE\` for each PNG, JPEG or WebP file, or \`--text "WORDS"\`:
+
+   \`"Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --image green.png\`
+
+   The question is one short sentence, without the names of the choices. The context says what you were doing and why you stopped, in two sentences at most: the person may come from another project. The command prints an identifier. Tell the person that a choice waits on the page of Pelote. If it also says that no page is open, give them the line that it prints.
+2. Wait for the answer: the same command, followed by \`--wait IDENTIFIER\`. It waits for 90 seconds at most, and prints one line of JSON.
 3. \`"status":"answered"\`: \`option\` is the choice of the person, A is the first one that you gave, and \`comment\` is what they say about it. It is given only once, and it allows nothing else. For an image, \`sha256\` is the mark of the one that they saw: if your file has changed since, tell them before you use it. When \`option\` is \`none\`, apply none of the choices: read \`comment\`, then show something else, or ask them.
 4. \`"status":"waiting"\`: there is no answer yet. This is not a yes. Run the same line again. If you have to stop, give the person the identifier and leave the choice open.
 5. Anything else: you have no answer. Ask again, or ask the person here.
 
-Run each of these commands alone, with the words written in it: no variable, no \`$(...)\`, no \`&&\`, no pipe and no redirection. Any of these would need another permission.
+If the command is not found, or prints no identifier, do not install nor repair anything. If your sandbox stopped it, you may ask the person for the right to run it outside. Otherwise tell them what it said, and that Pelote is at https://github.com/guillaumevele/pelote: they may have to install it, or to run \`pelote setup\` again. Then ask your question here.
 
 Do not run \`pelote open\`, do not open the page of Pelote, and do not touch its folder: only the person answers. To publish, to pay or to delete, ask in this tool, and not with Pelote.
 `;
-const rule = `# Lets Codex run "pelote ask" without asking each time, outside its sandbox. Nothing else of Pelote.
+export const skill = (command, more = '') => `---\nname: ${skillName}\ndescription: ${about}\n${more}---\n${skillBody(command)}`;
+const rule = words => `# Lets Codex run "pelote ask" without asking each time, outside its sandbox. Nothing else of Pelote.
 prefix_rule(
-    pattern = ["pelote", "ask"],
+    pattern = ${JSON.stringify(words)},
     decision = "allow",
     justification = "Shows a choice to the person on a page of this computer, and gives back their answer.",
-    match = ["pelote ask --wait 0123456789abcdef01234567"],
-    not_match = ["pelote open", "pelote connect", "pelote setup", "npx pelote-cli ask"],
+    match = [${JSON.stringify(typed(words) + ' --wait 0123456789abcdef01234567')}],
+    not_match = ["pelote ask", ${JSON.stringify(typed([...words.slice(0, -1), 'open']))}],
 )
 `;
 
@@ -48,10 +59,10 @@ prefix_rule(
 export const firstTry = 'Write three first lines for a short story about the sea, and let me choose one on the page of Pelote.';
 export const setupTools = ['claude', 'codex'];
 // The files for one settings folder of one tool.
-const filesOf = (id, folder) => id === 'claude'
-  ? [{ id, what: 'a skill', file: join(folder, 'skills', skillName, 'SKILL.md'), text: skill('allowed-tools: Bash(pelote ask *)\n'), sign: html }]
-  : [{ id, what: 'a skill', file: join(homedir(), '.agents', 'skills', skillName, 'SKILL.md'), text: skill(''), sign: html },
-    { id, what: 'a rule', file: join(folder, 'rules', 'pelote.rules'), text: rule, sign: hash }];
+const filesOf = (id, folder, words = []) => id === 'claude'
+  ? [{ id, what: 'a skill', file: join(folder, 'skills', skillName, 'SKILL.md'), text: skill(typed(words), `allowed-tools:\n  - Bash(${typed(words)} *)\n`), sign: html }]
+  : [{ id, what: 'a skill', file: join(homedir(), '.agents', 'skills', skillName, 'SKILL.md'), text: skill(typed(words)), sign: html },
+    { id, rule: true, what: 'a rule', file: join(folder, 'rules', 'pelote.rules'), text: rule(words), sign: hash }];
 const html = words => `\n<!-- ${words} -->\n`, hash = words => `\n# ${words}\n`;
 
 // "made" counts the folders that were made for this file: they go with it, when nothing else is in them.
@@ -71,7 +82,7 @@ function look(file) {
 }
 
 // What setup would do. Writes nothing.
-export function planSetup(only = []) {
+export function planSetup(only, words) {
   const found = new Map(toolVersions().map(tool => [tool.id, tool]));
   return setupTools.filter(id => !only.length || only.includes(id)).map(id => {
     const tool = found.get(id), step = { id, name: clientNames[id] };
@@ -79,7 +90,7 @@ export function planSetup(only = []) {
     if (tool.state === 'unknown') return { ...step, state: 'refused', why: 'its version could not be read' };
     if (tool.state === 'too-old') return { ...step, state: 'refused', why: `version ${tool.version} is too old, ${versions[id].least} or later is needed` };
     try {
-      const files = filesOf(id, settingsFolder(id, settingsFile(id))).map(one => ({ ...one, now: look(one.file) }));
+      const files = filesOf(id, settingsFolder(id, settingsFile(id)), words).map(one => ({ ...one, now: look(one.file) }));
       for (const { file, now } of files) {
         if (now.state === 'changed') return { ...step, state: 'refused', file, why: 'you changed this file since Pelote wrote it, so it stays as it is. To start again, move it away, then run setup again' };
         if (now.state === 'other') return { ...step, state: 'refused', file, why: 'Pelote did not write this file, so it stays as it is' };
