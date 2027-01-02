@@ -29,9 +29,9 @@ export async function demoAsk({ home, command, line, browser = true, seconds = 6
     const finding = async () => {
       // A page that is open asks every four seconds. One that was just closed does not: then this command opens its own.
       for (let i = 0; shared && i < 50 && lastPage(home) <= asked; i++) await rest(100);
-      if (shared && lastPage(home) > asked) return say('A choice waits for you, on the page of Pelote that is already open in your browser. Press Ctrl C to stop.');
+      if (shared && lastPage(home) > asked) return say('A choice waits for you, on the page of Pelote that is already open in your browser.\nClick a picture, then the button under it, Send. Press Ctrl C to stop.');
       app = await open({ browser: false, notify: false, signals: false, only: pageName(id), command, say: () => {} });
-      say(`A choice waits for you, on a page of this computer only:\n  ${app.address()}\nPress Ctrl C to stop.`);
+      say(`A choice waits for you, on a page of this computer only:\n  ${app.address()}\nClick a picture, then the button under it, Send. Press Ctrl C to stop.`);
       if (browser) openBrowser(app.launch(), () => say('No browser could be started from here. Open the address above yourself.'));
     };
     const found = finding().then(() => new Promise(() => {}));

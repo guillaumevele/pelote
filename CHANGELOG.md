@@ -1,10 +1,10 @@
 # What changed
 
-After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
+After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before. If you used `pelote setup`, run it again too.
 
 ## 1.6.0
 
-The hooks are the same as in 1.5.2: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again.
+The hooks are the same as in 1.5.2: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again: the page of 1.5.2 does not show a question with `--alt`.
 
 New:
 
@@ -19,6 +19,7 @@ New:
 Changed:
 
 - The guide no longer tells you to open the folder of the questions to Codex with `--add-dir`. An agent that can write there can also write an answer in your place. If you start Codex that way, stop, and run `pelote setup`.
+- After a mistake in a command, Pelote says what is wrong, and no longer prints the whole help after it. `pelote open --help` shows the help of that command only, and no line is longer than 80 columns.
 
 Corrected:
 

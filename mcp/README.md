@@ -4,7 +4,7 @@ The `pelote` command shows which coding agent waits for you, in your browser or 
 
 - Start: [install](#install-the-command), [the page](#the-app-in-your-browser), [set up your agent](#for-your-agents), [connect your tools](#connect-your-tools), [first signal](#first-signal)
 - The list: [in a terminal](#from-any-folder), [in a status bar](extras/README.md), [GitHub issues and your own file](#your-other-decisions-in-the-same-list), [from a script](#from-a-script-or-another-agent)
-- Choices: [an agent shows you images or texts, and you click one](#ask-the-person-to-choose)
+- Choices: [an agent shows you images or texts, and you choose one](#ask-the-person-to-choose)
 - Know what it does: [what is kept, what it cannot see](#what-it-does), [leave Pelote](#taking-it-out)
 - MCP: [add it to a client](#add-it-to-a-client), [tools](#tools), [plan limits](#plan-limits), [snapshots](#write-your-own-snapshot)
 
@@ -18,7 +18,14 @@ npm install -g pelote-cli@1.6.0
 
 On npm, the package is named `pelote-cli`, and the command `pelote`. If you installed Pelote from GitHub, first remove that copy with `npm uninstall -g pelote`: your connected tools stay as they are.
 
-The line names one version: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote connect` again, with `--show-questions` if you use it. If `pelote open` still runs, close it and start it again: it keeps the page of the version before. Until you connect again, the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
+If npm is not allowed to write (`EACCES`), do not use `sudo`. Install it in a folder of yours, and start it by its address, here and wherever this guide says `pelote`:
+
+```sh
+npm install -g pelote-cli@1.6.0 --prefix ~/.local
+~/.local/bin/pelote demo --ask
+```
+
+The line names one version: nothing changes until you run it with another one. To update, run the line of the [latest version](https://github.com/guillaumevele/pelote#connect-your-own-agents), then `pelote setup` again if you used it, and `pelote connect` if your tools are connected, with `--show-questions` if you use it. If `pelote open` still runs, close it and start it again: it keeps the page of the version before. Until you connect again, the hooks stay those of the version before, and both `pelote waiting` and `pelote open` say so, with the command to run. [What changed](../CHANGELOG.md)
 
 Without installing, start a command with `cd && npx pelote-cli@latest` in the place of `pelote`. It takes a few seconds more each time. Keep the `cd`, which goes to your home folder: `npx` obeys the folder it starts in, and a project that you do not trust could make it run another program. The installed command does not have this problem. If something comes before `pelote`, such as `nohup` or `PELOTE_HOME=...`, put it after the `&&`, as in [this line](#without-a-terminal). From your home folder, give `add` the full address of its file, and `report` the name of the project with `--project`.
 
@@ -26,7 +33,7 @@ Never use `sudo` with `pelote connect`. If you did with an earlier version, give
 
 ### From a copy of the code
 
-If your system refuses a global install, keep a copy instead. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install. `connect` prints the full line that works from any folder: keep the copy in place.
+You can also keep a copy of the code. In its `mcp` folder, `node pelote.mjs` does the same as `pelote`, without any package to install, except `setup`, which needs the installed command. `connect` prints the full line that works from any folder: keep the copy in place.
 
 ```sh
 git clone --depth 1 --branch v1.6.0 https://github.com/guillaumevele/pelote.git &&
@@ -238,15 +245,15 @@ To have an agent do it, add this to its instructions: "Before you wait for me, r
 
 ## Ask the person to choose
 
-An agent or a script shows 2 to 4 images or texts, and gets back the one that the person clicked. It works without `connect`.
+An agent or a script shows 2 to 4 images or texts, and gets back the one that the person clicked and sent. It works without `connect`.
 
 ```sh
-pelote ask "Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --image green.png
+pelote ask "Which cover?" --context "The page is ready, only its cover is missing." --image blue.png --alt "A blue sea at night" --image green.png --alt "A green hill at noon"
 ```
 
 To see one without an agent, run `pelote demo --ask`: three covers, and your answer in the terminal.
 
-It prints an identifier, alone on its standard output. If no Pelote runs, or if its page seems closed, it says so on standard error, with the command for the person. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text "Some words"` shows a text in place of an image. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
+It prints an identifier, alone on its standard output. If no Pelote runs, or if its page seems closed, it says so on standard error, with the command for the person. The choices are on the page of `pelote open`, side by side, with a button to enlarge each image, "None of these" and a place for a comment, and a [notification](#notifications) says that they wait. `--text 'Some words'` shows a text in place of an image: keep the single quotes, or the shell changes signs such as `$`. `--alt`, just after an image, says in one short sentence what it shows, for a person who cannot see it. `--context` is optional: it is shown under the question, as the words of the agent. Then, with that identifier:
 
 ```sh
 pelote ask --wait IDENTIFIER
@@ -299,7 +306,7 @@ If you move or update Node.js and your agent no longer finds the command, run `p
 
 When I have to choose between 2 to 4 images or texts, show them to me with Pelote. Never choose for me.
 
-1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text "..."` for words. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
+1. Run `pelote ask "Your question" --context "..." --image a.png --image b.png`, or `--text '...'` for words, in single quotes: the shell changes signs such as `$` in others. After each image, `--alt "..."` says in one short sentence what it shows. The question is one short sentence. The context says what you were doing and why you stopped, in two sentences at most: I may come from another project. Do not repeat the names of the choices. Images are PNG, JPEG or WebP files. It prints an identifier. Tell me that a choice waits on the page of `pelote open`.
 2. Run `pelote ask --wait IDENTIFIER`. It waits for 90 seconds at most and prints JSON.
 3. `"status":"answered"`: `option` is my choice, A is the first one you gave, and `comment` is what I say about it. Note it: it is given only once. It is about this question, and allows nothing else. For an image, `sha256` is the fingerprint of the one I saw: if your file has changed since, tell me before you use it. When `option` is `none`, none of them suits me: apply none of them. Read `comment`, then show me something else, or ask me.
 4. `"status":"waiting"`: I have not answered. This is not a yes. Run the same line again. If you have to stop, give me the identifier, leave the choice open, and wait again when I come back.
