@@ -58,52 +58,76 @@ const ids = Object.keys(clientNames);
 const listed = (words, last) => words.length > 1 ? `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}` : words[0];
 function every(last, of = clientNames) { return listed(ids.map(id => of[id]), last); }
 
+// 80 columns at most. Each command starts a block, and "pelote open --help" shows only its own.
 const usage = `Usage: ${me} <command>
+With --help after a command: only its own lines.
 
-  open [--no-browser] [--port N]       The app, in your browser, with your own sessions of Claude Code and Codex.
-                                       On this computer only. It reads your sessions and changes no settings.
-                                       It saves the choice that you click for "ask", and never answers for you.
-    --no-notify                        Without the notification for a new wait that lasts.
-  notify                               Show a made-up notification now, to check that yours can be seen.
-  connect [--yes] [--show-questions]   Listen to ${every('and')}.
-                                       Shows the change and asks first.
-    ${Object.keys(clientNames).map(id => '--' + id).join(' | ')}
-                                       Only this one.
-  setup [--yes] [--claude | --codex]   Teach Claude Code and Codex to let you choose with "pelote ask".
-                                       Shows each file that it adds, and asks first. It adds no hook.
-  waiting                              What needs you now.
-    --watch [--bell]                   Keep it open. The bell of the terminal rings once for a new wait
-                                       that lasts five seconds, or thirty for an approval of
-                                       Codex or Mistral Vibe: they do not say when you answered.
-    --short                            One line for a status bar. Empty only when nothing waits
-                                       and every connected tool was heard.
-    --json                             For a script. Doubts go to standard error.
-  next [PANE]                          In tmux, go to the next session that waits. It types nothing.
-                                       If Pelote is not sure which one it is, it shows the choices.
-  demo                                 What it looks like, with made-up projects.
-  demo --ask [--no-browser]            Try a real choice between three pictures, on the page. The answer comes
-                                       back here. Nothing of it stays.
-  add FILE                             Show the decisions of a pelote.v1 file in the same list.
-                                       For GitHub issues, see ${guide}.
-  remove NAME                          Take that list out. Your file stays.
-                                       If two have the same name, give the address of the file.
-  refresh                              Read the imported GitHub issues again: gh asks GitHub now.
-                                       It needs a copy of the code, like the import.
-  report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
-                                       For a script, or an agent that Pelote does not hear.
-                                       Prints an identifier.
-  report --done IDENTIFIER             That wait is over.
-  ask "Which cover?" --image a.png --image b.png
-                                       For an agent or a script: 2 to 4 choices, --image FILE or --text WORDS,
-                                       shown side by side on the page of "open". Prints an identifier.
-                                       --context WORDS says what you were doing, and why you stopped.
+  open [--no-browser] [--port N] [--no-notify]
+      The app, in your browser, with your own sessions of Claude Code and Codex.
+      On this computer only. It reads your sessions and changes no settings.
+      It saves the choice that you send for "ask", and never answers for you.
+      --no-notify     No notification for a new wait that lasts.
+  demo --ask [--no-browser]
+      Try a real choice between three pictures, on the page.
+      The answer comes back here. Nothing of it stays.
+  demo
+      What the list looks like, with made-up projects.
+  setup [--yes] [--claude | --codex]
+      Teach Claude Code and Codex to let you choose with "pelote ask".
+      Shows each file that it adds, and asks first. It adds no hook.
+  connect [--yes] [--show-questions] [${ids.map(id => '--' + id).join(' | ')}]
+      Listen to your tools, to see which one waits for you:
+      ${every('and')}.
+      Shows the change and asks first. With a name, only this one.
+      --show-questions  Keep the text of each question too.
+  disconnect
+      Put the settings back as they were, in every connected folder.
+      Takes out what "setup" added, too.
+      Erases the reports and questions, and forgets the lists.
+  waiting [--watch [--bell] | --short | --json]
+      What needs you now.
+      --watch   Keep it open.
+      --bell    The bell of the terminal rings once for a new wait that lasts
+                five seconds, or thirty for an approval of Codex or Mistral
+                Vibe: they do not say when you answered.
+      --short   One line for a status bar. Empty only when nothing waits and
+                every connected tool was heard.
+      --json    For a script. Doubts go to standard error.
+  next [PANE]
+      In tmux, go to the next session that waits. It types nothing.
+      If Pelote is not sure which one it is, it shows the choices.
+  notify
+      Show a made-up notification now, to check that yours can be seen.
+  add FILE
+      Show the decisions of a pelote.v1 file in the same list.
+      For GitHub issues, see
+      ${guide}
+  remove NAME
+      Take that list out. Your file stays.
+      If two have the same name, give the address of the file.
+  refresh
+      Read the imported GitHub issues again: gh asks GitHub now.
+      It needs a copy of the code, like the import.
+  ask "Which cover?" --image a.png --alt "A blue sea" --image b.png
+      For an agent or a script. Prints an identifier.
+      2 to 4 choices, side by side on the page of "open":
+      --image FILE      A PNG, JPEG or WebP image.
+      --alt WORDS       After an --image: what it shows, for a person who
+                        cannot see it.
+      --text 'WORDS'    Words, in single quotes: the shell changes $ in others.
+      --context WORDS   What you were doing, and why you stopped.
   ask --wait IDENTIFIER [--timeout SECONDS]
-                                       The choice that the person clicked, as JSON, once. 90 seconds at most
-                                       without --timeout. Ends with 3 when there is no answer yet: that is not a yes.
-  disconnect                           Put the settings back as they were, in every connected folder.
-                                       Takes out what "setup" added, too.
-                                       Erases the reports and questions, and forgets the lists too.
-  --version                            The version of this copy.`;
+      The choice that the person sent, as JSON, once. 90 seconds at most
+      without --timeout. Ends with 3 when there is no answer yet: that is
+      not a yes.
+  report --waiting "Which headline?" [--project NAME] [--choice A --choice B]
+      For a script, or an agent that Pelote does not hear.
+      Prints an identifier.
+  report --done IDENTIFIER
+      That wait is over.
+  --version
+      The version of this copy.`;
+const helpFor = command => usage.split(/\n(?= {2}\S)/).filter(block => block.startsWith(`  ${command} `) || block.startsWith(`  ${command}\n`)).join('\n');
 
 function ago(at) {
   const minutes = Math.floor((Date.now() - Date.parse(at)) / 60_000);
@@ -418,7 +442,7 @@ const jsonLine = value => JSON.stringify(value).replace(/[\p{Cc}\p{Cf}]/gu, sign
 const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined, asking = command === 'ask' ? parseAsk(rest) : undefined;
-const trying = command === 'demo' && rest.includes('--ask');
+const trying = command === 'demo' && rest.includes('--ask'), bar = command === 'waiting' && rest.includes('--short');
 // "open" takes one value: the port.
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
@@ -432,14 +456,14 @@ function wrong() {
   if (!allowed) return plain(command === 'ask' ? whyNotAsk(rest) : command === 'report' ? whyNotReport(rest) : '');
   const other = rest.find(option => !allowed.includes(option));
   if (other !== undefined) return plain(`Unknown option for ${command}: ${other}`);
-  if (['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1) return 'Use one of --watch, --short and --json at a time.';
+  if (command === 'waiting' && ['--watch', '--short', '--json'].filter(option => rest.includes(option)).length > 1) return 'Use one of --watch, --short and --json at a time.';
   if (rest.includes('--bell') && !rest.includes('--watch')) return 'Use --bell with --watch.';
 }
-if (['--help', '-h', 'help'].includes(command) || !report && !asking && rest.some(option => ['--help', '-h'].includes(option))) console.log(usage);
+if (['--help', '-h', 'help'].includes(command) || !report && !asking && rest.some(option => ['--help', '-h'].includes(option))) console.log(helpFor(command) ? `Usage: ${me} ${command}\n\n${helpFor(command)}\n\nFor every command: ${me} --help` : usage);
 else if (['--version', '-v'].includes(command) && !rest.length) console.log(version ?? 'unknown: the package.json of Pelote is missing');
 else if (wrong() !== undefined) {
-  // An agent that reads the cause needs no page of help after it.
-  console.error(['ask', 'report'].includes(command) ? `${wrong()}\nFor every command: ${me} --help` : [wrong(), usage].filter(Boolean).join('\n\n'));
+  // The cause alone: a page of help after it would push it out of sight.
+  console.error(wrong() ? `${wrong()}\n` + (helpFor(command) && !['ask', 'report'].includes(command) ? `For this command: ${me} ${command} --help` : `For every command: ${me} --help`) : usage);
   process.exitCode = 2;
 } else if (process.platform === 'win32') {
   console.error('Only macOS and Linux are supported for now.');
@@ -449,15 +473,15 @@ else if (wrong() !== undefined) {
   process.exitCode = 1;
 } else if ((command !== 'demo' || trying) && barred()) {
   console.error(barred());
-  if (rest.includes('--short')) console.log('Pelote: cannot read');
+  if (bar) console.log('Pelote: cannot read');
   process.exitCode = 1;
 } else if (['waiting', 'disconnect'].includes(command) && process.env.PELOTE_EXPECT_HOME && process.env.PELOTE_EXPECT_HOME !== peloteHome()) {
   console.error(moved);
-  if (rest.includes('--short')) console.log('Pelote: cannot read');
+  if (bar) console.log('Pelote: cannot read');
   process.exitCode = 1;
 } else if ((command !== 'demo' || trying) && statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
   console.error(`This is not a folder, so Pelote cannot keep its notes there: ${peloteHome()}\nCorrect ${process.env.PELOTE_HOME ? 'PELOTE_HOME' : 'it'}, then try again.`);
-  if (rest.includes('--short')) console.log('Pelote: cannot read');  // An empty status bar would look calm.
+  if (bar) console.log('Pelote: cannot read');  // An empty status bar would look calm.
   process.exitCode = 1;
 } else if (command === 'connect') {
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),

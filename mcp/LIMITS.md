@@ -171,7 +171,9 @@ What `pelote ask` accepts, and what it does in rare cases.
 - `PELOTE_HOME` is the one that was set when you ran `setup`. After a move of Node.js or of Pelote, the agent says that the command is not found: run `setup` again. With a version manager such as nvm, this is after each change of version.
 - `~/.agents/skills` does not move with `CODEX_HOME`: other tools that read this folder see the skill too.
 - After an update of Pelote, `setup` shows what changed and asks again. It leaves alone a file that you changed: move it away to get a new one. `disconnect` leaves it too, and says where it is.
-- It follows `CLAUDE_CONFIG_DIR`. Run it once for each folder: `disconnect` finds them all from the list that it keeps.
+- It follows `CLAUDE_CONFIG_DIR`. Run it once for each folder: `disconnect` finds them all from the list that it keeps, `setup.json` in the Pelote folder. If that folder holds a file of this name that Pelote did not write, `setup` changes nothing and `disconnect` leaves it.
+- It keeps the real address of each skill. If a link of yours leads elsewhere later, `disconnect` still takes out the first file. If you moved the folder itself, it says which file it no longer finds: delete that one yourself.
+- With two Pelote folders, each `disconnect` takes out its own skills. Both use the same file for Codex: it is of the last `setup`.
 
 ## Settings files
 

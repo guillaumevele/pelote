@@ -27,6 +27,29 @@ test('a command or an option that does not exist is named before the help', t =>
   // What was typed may hold signs that a terminal obeys.
   assert.match(first('\x1b[2Jopen'), /^Unknown command: +\[2Jopen$/);
   assert.match(first(), /^Usage: /);
+  // The cause is the first of two lines: nothing pushes it out of sight.
+  assert.match(w.run('waiting', '--wacth').stderr, /^[^\n]+\nFor this command: .* waiting --help\n$/);
+  assert.match(w.run('wating').stderr, /^[^\n]+\nFor every command: .* --help\n$/);
+});
+
+test('the help fits in 80 columns, and the one of a command says nothing of the others', t => {
+  const w = world(t), run = (...args) => { const { status, stdout } = w.run(...args); assert.equal(status, 0, args.join(' ')); return stdout; };
+  symlinkSync(join(import.meta.dirname, 'pelote.mjs'), join(w.root, 'bin/pelote'));
+  const all = spawnSync(process.execPath, [join(w.root, 'bin/pelote'), '--help'], { env: w.env, encoding: 'utf8' }).stdout;
+  assert.deepEqual(all.split('\n').filter(line => line.length > 80), []);
+  const commands = [...new Set([...all.matchAll(/^ {2}([a-z]+)\b/gm)].map(([, command]) => command))];
+  assert.equal(commands.length, 13);
+  for (const command of commands) {
+    const text = run(command, '--help');
+    assert.deepEqual([...new Set([...text.matchAll(/^ {2}([a-z]+)\b/gm)].map(([, one]) => one))], [command]);
+  }
+  assert.match(run('ask', '--help'), /--alt WORDS/);
+});
+
+test('words that look like options of "waiting" stay words elsewhere', t => {
+  const { status, stdout } = world(t).run('ask', 'Which?', '--text', '--short', '--text', '--json');
+  assert.equal(status, 0);
+  assert.match(stdout, /^[0-9a-f]{24}\n$/);
 });
 
 test('every address to install names the version of this code', () => {

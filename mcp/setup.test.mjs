@@ -425,6 +425,13 @@ test('what a stop in the middle left is repaired, and taken out', t => {
   writeFileSync(draft(other.claude), head(whole));
   assert.equal(other.run('disconnect').status, 0);
   assert.equal(existsSync(dirname(other.claude)), false);
+  // Killed just after the file took its name: the draft is a second name of the same file.
+  const late = installed(t);
+  assert.equal(late.run('setup', '--yes').status, 0);
+  linkSync(late.claude, draft(late.claude));
+  assert.match(late.run('setup', '--yes').stdout, /Claude Code: already set up/);
+  assert.equal(late.run('disconnect').status, 0);
+  assert.deepEqual(all(late.root), late.before);
   // A file of the person with such a name is not a draft.
   const third = installed(t);
   mkdirSync(dirname(third.claude), { recursive: true });

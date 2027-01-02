@@ -9,7 +9,9 @@
 </picture>
 </p>
 
-An agent puts two to four images or texts side by side on a page of your computer. You click one, and the agent gets your choice, with your comment.
+An agent puts two to four images or texts side by side on a page of your computer. You click one and send it, and the agent gets your choice, with your comment.
+
+You need macOS or Linux, and Node.js 20.19 or later.
 
 **1. Install.**
 
@@ -17,7 +19,7 @@ An agent puts two to four images or texts side by side on a page of your compute
 npm install -g pelote-cli@1.6.0
 ```
 
-**2. Try it.** Three covers open in your browser. Click one: your terminal shows the answer.
+**2. Try it.** Three covers open in your browser. Click one, then **Send**: your terminal shows the answer. If no browser opens, open the address that the terminal shows.
 
 ```sh
 pelote demo --ask
@@ -29,7 +31,13 @@ pelote demo --ask
 pelote setup
 ```
 
-Then run `pelote open` and leave it running: the choices appear on its page. Paste this in a new session of your agent:
+**4. Open the page**, and leave this running: the choices appear there.
+
+```sh
+pelote open
+```
+
+Then paste this in a new session of your agent:
 
 ```text
 Write three first lines for a short story about the sea, and let me choose one on the page of Pelote.
@@ -37,7 +45,7 @@ Write three first lines for a short story about the sea, and let me choose one o
 
 **Silence is never taken for a yes**, and an answer is given only once. [Images, limits, and other agents](mcp/README.md#ask-the-person-to-choose)
 
-Pelote is free and open source. You need macOS or Linux, and Node.js 20.19 or later. To look without installing, run `cd && npx pelote-cli@latest open`. It starts with `cd` to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command).
+Pelote is free and open source. To try it without installing, run `cd && npx pelote-cli@latest demo --ask`. It starts with `cd` to leave the current folder: [`npx` obeys the project it starts in](mcp/README.md#install-the-command). If npm is not allowed to install, [use your own folder](mcp/README.md#install-the-command). There is also [a plugin](plugins/pelote/README.md), which gives your agent the instructions alone.
 
 ## See which agent is waiting for you
 
@@ -98,7 +106,7 @@ Sessions that were already open are not followed: close them and open them again
 
 Nothing under **Waiting for you**? [Check the first signal](mcp/README.md#first-signal).
 
-**To update,** install again with the line at the top, then run `pelote connect` with the options you chose. If you installed Pelote from GitHub, first run `npm uninstall -g pelote`. If your system refuses a global install, [use a copy of the code](mcp/README.md#from-a-copy-of-the-code).
+**To update,** install again with the line at the top, then run `pelote setup` if you used it, and `pelote connect` with the options you chose if you connected your tools. If you installed Pelote from GitHub, first run `npm uninstall -g pelote`.
 
 **To leave Pelote,** run this. It takes the hooks out of your settings, removes what `setup` added, erases your Pelote lists, reports and choices, then removes the command. If it stops before the end, do what it says and run it again. [What it puts back, and what it may leave](mcp/README.md#taking-it-out)
 
