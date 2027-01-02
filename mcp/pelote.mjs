@@ -347,7 +347,7 @@ async function setup(options) {
     return 1;
   }
   const home = peloteHome(), node = lastingNode(), words = askWords({ node, file: import.meta.filename, state: process.env.PELOTE_HOME && home });
-  if (node.includes('/node_modules/') && !/\/(lib|global(\/[^/]+)*)\/node_modules\//.test(node)) {
+  if (node.includes('/node_modules/') && !node.startsWith(resolve(import.meta.dirname, '../..') + '/')) {
     console.log(`npm installed this Node.js for one folder only, or for npx, so it may change or go away, and nothing was changed:\n  ${node}\nUse the Node.js of your computer, then run setup again.`);
     return 1;
   }

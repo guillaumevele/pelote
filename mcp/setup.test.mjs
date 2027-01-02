@@ -349,9 +349,12 @@ test('a home that does not exist yet is not an error', t => {
 
 test('a Node.js that npm installed for one folder is refused, and one for the whole computer is not', t => {
   const w = installed(t), run = place => spawnSync(copyOf(join(w.root, place, 'node_modules/node/bin/node')), [w.link, 'setup', '--yes'], { env: w.env, encoding: 'utf8' });
-  const local = run('other');
-  assert.equal(local.status, 1, local.stderr);
-  assert.match(local.stdout, /npm installed this Node\.js for one folder only[^]*other\/node_modules\/node/);
-  for (const file of w.files) assert.equal(existsSync(file), false);
-  assert.equal(run('lib').status, 0);
+  // A project can have a folder called "lib" too: only the folder where npm put this Pelote counts.
+  for (const place of ['other', 'other/lib', '.npm/_npx/0123/lib']) {
+    const local = run(place);
+    assert.equal(local.status, 1, place + local.stderr);
+    assert.ok(local.stdout.includes('npm installed this Node.js for one folder only') && local.stdout.includes(`${place}/node_modules/node/bin/node`), local.stdout);
+    for (const file of w.files) assert.equal(existsSync(file), false);
+  }
+  assert.equal(run('npm/lib').status, 0);
 });
