@@ -6,7 +6,7 @@ import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnotherVersion, givesNoText, installReceiver, lookFor, mute, planAll, stillThere, strangers, tidy, whatFile, whyEdited, lastingNode } from './connect.mjs';
-import { homeFirst } from './programs.mjs';
+import { homeFirst, inProject, program } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
 import { present } from './presence.mjs';
@@ -346,11 +346,17 @@ async function setup(options) {
     console.log(`Your agents need the installed command, and this is ${fetched ? 'the copy of npx, which goes away' : 'another copy'}:\n  ${import.meta.filename}\nNothing was changed. Install it, then run setup from there:\n  npm install -g pelote-cli\n  pelote setup`);
     return 1;
   }
-  const home = peloteHome(), words = askWords({ node: lastingNode(), file: import.meta.filename, state: process.env.PELOTE_HOME && home });
+  const home = peloteHome(), node = lastingNode(), words = askWords({ node, file: import.meta.filename, state: process.env.PELOTE_HOME && home });
+  for (const [what, path, bad] of [['This Node.js', node, node.includes('/node_modules/')], ['This Pelote', import.meta.filename], ['The folder of PELOTE_HOME', home]]) if (bad || inProject(path)) {
+    console.log(`${what} is in the project of this folder, where an agent can write, so nothing was changed:\n  ${path}\nUse one that is outside your projects, then run setup again.`);
+    return 1;
+  }
   if (!plainWords(words)) {
     console.log(`An address here holds a sign that could change what a permission means, so nothing was changed:\n  ${words.join('\n  ')}\nYour agents can still use the lines of this guide, and ask you each time:\n  ${guide}#for-your-agents`);
     return 1;
   }
+  const other = program('pelote');
+  if (other && realpathSync(other) !== import.meta.filename) console.log(`Another program answers to the name "pelote" here: ${other}\nYour agents will not use it: they get the whole address of this Pelote.\n`);
   const steps = planSetup(options.only, words);
   for (const { name, id, state, why, file } of steps) {
     if (state === 'missing') console.log(`${name}: not on your PATH (\`${id}\`), so it was left out.`);

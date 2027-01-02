@@ -40,7 +40,7 @@ Write it exactly like this each time, and alone: no variable, no \`$(...)\`, no 
 4. \`"status":"waiting"\`: there is no answer yet. This is not a yes. Run the same line again. If you have to stop, give the person the identifier and leave the choice open.
 5. Anything else: you have no answer. Ask again, or ask the person here.
 
-If the command is not found, or prints no identifier, do not install nor repair anything. If your sandbox stopped it, you may ask the person for the right to run it outside. Otherwise tell them what it said, and that Pelote is at https://github.com/guillaumevele/pelote: they may have to install it, or to run \`pelote setup\` again. Then ask your question here.
+If the command is not found, or prints no identifier, do not install nor repair anything. If your sandbox stopped it, you may ask the person for the right to run it outside. Otherwise tell them what it said, and that Pelote is at https://github.com/guillaumevele/pelote: they may have to install it, or to run its setup again. Then ask your question here.
 
 Do not run \`pelote open\`, do not open the page of Pelote, and do not touch its folder: only the person answers. To publish, to pay or to delete, ask in this tool, and not with Pelote.
 `;

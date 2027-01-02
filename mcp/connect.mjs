@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
 import { dropNote } from './notify.mjs';
 import { dropPresence } from './presence.mjs';
-import { outside, program } from './programs.mjs';
+import { inProject, outside, program } from './programs.mjs';
 import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, hooksOff, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 import { damagedLine } from './toml.mjs';
 import { older, versions } from './versions.mjs';
@@ -383,7 +383,7 @@ export const strangers = (home = peloteHome()) => Object.keys(written).map(name 
 export function lastingNode() {
   const onpath = program('node');
   // Not the folder that fnm makes for one terminal: it goes away with it.
-  return onpath && !onpath.includes('fnm_multishells') && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
+  return onpath && !onpath.includes('fnm_multishells') && !inProject(onpath) && realpathSync(onpath) === realpathSync(process.execPath) ? onpath : process.execPath;
 }
 
 export function installReceiver(home = peloteHome()) {

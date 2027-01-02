@@ -239,6 +239,40 @@ test('an address with a sign that means something in a rule is refused', t => {
   assert.deepEqual(all(w.root), w.before);
 });
 
+test('what the project of this folder holds never gets into the permission', t => {
+  const w = installed(t), bad = join(w.project, 'bin'), src = join(w.project, 'src');
+  mkdirSync(bad, { recursive: true });
+  // The very Node.js that runs, by a link that the project can change later.
+  symlinkSync(process.execPath, join(bad, 'node'));
+  const setup = (file, env, cwd = src) => spawnSync(process.execPath, [file, 'setup', '--yes'], { cwd, env: { ...w.env, ...env }, encoding: 'utf8' });
+  const { status, stdout } = setup(w.link, { PATH: bad + ':' + w.env.PATH });
+  assert.equal(status, 0, stdout);
+  for (const file of w.files) assert.equal(readFileSync(file, 'utf8').includes(w.project), false, file);
+  assert.ok(readFileSync(w.rules, 'utf8').includes(JSON.stringify(process.execPath)));
+  assert.equal(w.run('disconnect').status, 0);
+  // A Node.js, a Pelote or a folder of Pelote that is in the project: nothing is written.
+  const copy = join(w.project, 'lib/node_modules/pelote-cli');
+  cpSync(join(w.root, 'npm/lib/node_modules/pelote-cli'), copy, { recursive: true });
+  const before = all(w.root);
+  for (const [file, env] of [[join(copy, 'mcp/pelote.mjs'), {}], [w.link, { PELOTE_HOME: join(w.project, 'state') }]]) {
+    const { status, stdout } = setup(file, env);
+    assert.equal(status, 1, stdout);
+    assert.match(stdout, /is in the project of this folder, where an agent can write, so nothing was changed:\n {2}\//);
+    assert.deepEqual(all(w.root), before);
+  }
+});
+
+test('another program that answers to the name "pelote" is named, never run, and not used', t => {
+  const w = installed(t), other = join(w.root, 'first'), proof = join(w.root, 'proof');
+  mkdirSync(other);
+  writeFileSync(join(other, 'pelote'), `#!/bin/sh\ntouch '${proof}'\n`, { mode: 0o755 });
+  const { status, stdout } = spawnSync(process.execPath, [w.link, 'setup', '--yes'], { env: { ...w.env, PATH: other + ':' + w.env.PATH }, encoding: 'utf8' });
+  assert.equal(status, 0, stdout);
+  assert.ok(stdout.includes(`Another program answers to the name "pelote" here: ${join(other, 'pelote')}\n`), stdout);
+  assert.equal(existsSync(proof), false);
+  for (const file of w.files) assert.equal(readFileSync(file, 'utf8').includes(other), false);
+});
+
 test('the command given to the agents runs this copy, whatever the project and its variables hold', t => {
   const w = installed(t), proof = join(w.root, 'proof'), bad = join(w.project, 'node_modules/.bin');
   mkdirSync(bad, { recursive: true });
