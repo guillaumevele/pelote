@@ -10,7 +10,7 @@
 </p>
 
 ```sh
-npm install -g pelote-cli@1.5.1
+npm install -g pelote-cli@1.5.2
 pelote open
 ```
 

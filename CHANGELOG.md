@@ -2,7 +2,7 @@
 
 After each update, run `pelote connect` again with the options you chose: until then, your tools keep the hooks of the version before.
 
-## Next version
+## 1.5.2
 
 The hooks are the same as in 1.5.1: if you come from that version, there is nothing to connect again. Close the `pelote open` that still runs, and start it again.
 

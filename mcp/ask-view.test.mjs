@@ -15,14 +15,14 @@ const state = (asks = [], more = []) => snapshot({ read: createReader({ folders:
   waits: asks.map(one => ({ key: one.id, client: 'ask', kind: 'ask', place: 'a', project: 'Atlas', name: 'Choice', at: new Date().toISOString(), text: one.question })).concat(more) });
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate); };
 
-async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {}, bitmap = async () => { throw new Error('not an image'); } } = {}) {
+async function screen(now, { image = async () => ({ ok: true, blob: async () => ({}) }), decode = async () => {}, bitmap = async () => { throw new Error('not an image'); }, later = () => '' } = {}) {
   const heard = {}, drawn = {}, sent = [], focused = [], nothing = () => '', asked = [];
   const element = key => ({ focus: () => focused.push(key), id: key, dataset: {}, content: { querySelector: () => null }, remove: nothing });
   // The window of an enlarged image: what it was given, and whether it is still open.
   const large = () => view.large = { dataset: {}, acts: {}, open: false, setAttribute: nothing, addEventListener(type, act) { this.acts[type] = act; }, showModal() { this.open = true; }, close() { this.open = false; this.acts.close?.(); }, remove: nothing };
   const on = (type, act) => { (heard[type] ??= []).push(act); };
   const view = { now, sent, asked, focused, reply: async () => ({ status: 200 }), get html() { return drawn.m; }, get text() { return drawn.m.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
-  const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: nothing, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
+  const page = createContext({ console, Intl, clearTimeout: nothing, setTimeout: later, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac' }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
     URL: { createObjectURL: () => 'blob:one', revokeObjectURL: nothing }, Image: class { naturalWidth = 30; naturalHeight = 40; decode = decode; }, createImageBitmap: bitmap,
     peloteOpen: { ask: async () => ({ ok: !view.gone, status: 403, json: async () => view.now }), image: (...which) => { asked.push(which.join()); return image(...which); }, choose: async answer => { sent.push(answer); return view.reply(answer); } },
     document: { documentElement: { lang: 'en', dataset: {} }, hidden: false, activeElement: null, addEventListener: on, getElementById: element, querySelector: one => one === '[data-po-envoi]' ? element('send') : null, querySelectorAll: () => [], createElement: key => key === 'dialog' ? large() : element(key), body: { append: nothing } },
@@ -311,4 +311,14 @@ test('a large image that the browser has no room to prepare at once can still be
   await huge.go(name);
   assert.doesNotMatch(huge.html, /value="[AB]"[^>]* disabled/);
   assert.equal(closed, 2);
+});
+
+test('an image that never ends loading does not hold the next one', async () => {
+  const waits = [];
+  let first = true;
+  const view = await screen(state([images]), { decode: () => { if (!first) return Promise.resolve(); first = false; return new Promise(() => {}); }, later: (act, delay) => { if (delay === 3000) waits.push(act); return ''; } });
+  await view.go(name);
+  while (waits.length) { waits.shift()(); await settle(); }
+  assert.match(view.html, /value="A"[^>]* disabled/);
+  assert.match(view.html, /value="B" aria-labelledby="[^"]*"\s*>/);
 });

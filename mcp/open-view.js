@@ -294,7 +294,8 @@
   let turn = Promise.resolve();
   const prepare = (image, blob) => {
     const mine = turn.then(() => image.decode()).catch(async () => { (await createImageBitmap(blob)).close(); });
-    turn = mine.catch(() => {});
+    // One that never ends does not hold the others for long.
+    turn = Promise.race([mine.catch(() => {}), new Promise(done => setTimeout(done, 3000))]);
     return mine;
   };
   const load = async (one, i) => {
