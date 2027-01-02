@@ -12,7 +12,7 @@ The plugin is only the instructions for your agent. The page comes from the `pel
 
 1. Install the command, as [its guide](https://github.com/guillaumevele/pelote#readme) says.
 2. Run `pelote open`, and leave it running: the choices appear on its page.
-3. Add this plugin. In Claude Code: `/plugin install pelote --marketplace guillaumevele/pelote`.
+3. Add this plugin. For Claude Code, in a terminal: `claude plugin install pelote --marketplace guillaumevele/pelote`.
 4. Start a new session of your agent.
 
 ## Try it
@@ -25,7 +25,7 @@ The plugin is only the instructions for your agent. The page comes from the `pel
 
 - `pelote ask`, with a question and 2 to 4 images or texts, then `pelote ask --wait`, which waits for your click. Nothing else: the plugin has no program, no hook and no server of its own, and it installs nothing.
 - It gives your agent no permission. Your tool can ask you before each of these commands. In Codex, they need to run outside the sandbox, because Pelote keeps the question in your home folder.
-- To stop being asked, `pelote setup` can replace this plugin: it adds the same instructions with the permission for `pelote ask`, after it shows you each file. Use one or the other, not both.
+- In Claude Code, `pelote setup` can replace this plugin if you no longer want to be asked: it adds the same instructions with the permission for `pelote ask`, after it shows you each file. In Codex, it gives no permission either. Use one or the other, not both.
 
 ## What it keeps, and what it sends
 
