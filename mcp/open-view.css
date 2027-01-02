@@ -128,7 +128,7 @@
 .po-option { white-space: nowrap; }
 
 /* The choices of "pelote ask": side by side, as large as the window allows, and never cropped. */
-#m .po-demande{display:grid;gap:18px}
+#m .po-demande{display:grid;gap:18px;container:po-demande/inline-size}
 #m h1[data-long]{font-size:1.5rem;line-height:1.25;letter-spacing:-.02em}
 #m .po-contexte{margin:8px 0 0;max-width:72ch;font-size:1rem;line-height:1.5;color:var(--ink);overflow-wrap:anywhere;text-wrap:pretty}
 #m .po-contexte b{font-weight:620}
@@ -148,9 +148,22 @@
 #po-grand[open]{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;background:var(--c2);color:var(--ink)}
 #po-grand p{display:flex;align-items:center;gap:10px;min-width:0;margin:0;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--c1)}
 #po-grand b{font:640 1.2rem/1 var(--titre,system-ui)}
-#po-grand span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--g);font-size:.93rem}
+#po-grand span{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;color:var(--g);font-size:.93rem;line-height:1.35}
 #po-grand .b{flex:none;min-height:44px}
-#po-grand img{place-self:center;display:block;max-width:100%;max-height:100%;min-height:0;object-fit:contain}
+#po-grand i{font-style:normal}
+#po-grand[data-taille=fenetre] i+i,#po-grand[data-taille=vraie] i:first-child{display:none}
+#po-grand div{display:grid;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
+#po-grand div:focus-visible{outline:2px solid var(--ton);outline-offset:-2px}
+#po-grand img{display:block;margin:auto;min-width:0;min-height:0;max-width:none;max-height:none}
+#po-grand[data-taille=fenetre] div{grid-template:minmax(0,1fr)/minmax(0,1fr);overflow:hidden}
+#po-grand[data-taille=fenetre] img{max-width:100%;max-height:100%;object-fit:contain}
+#po-grand[data-long=haut][data-taille=vraie] img{max-width:100%;height:auto}
+#po-grand[data-long=large][data-taille=vraie] img{max-height:100%;width:auto}
+#po-grand:has([data-po-taille]) img{cursor:zoom-in}
+#po-grand[data-taille=vraie]:has([data-po-taille]) img{cursor:zoom-out}
+#po-dit{position:fixed;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The demo keeps its own size under the fingers. Here, the page is enlarged as any other one. */
+html,body,#m,dialog[open],#tab,#nav,#m button,dialog button,#tab button,#nav button{touch-action:auto}
 :root[data-encre] #m .po-choix .po-aucune{grid-column:1/-1;grid-template-rows:auto}
 #m .po-aucune .po-nom-choix{border-top:0}
 #m .po-aucune .po-nom-choix span{color:var(--ink);font-size:1rem}
@@ -166,7 +179,7 @@
 #m #po-demande:focus{outline:0}
 #m .po-envoi{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:760px}
 #m .po-envoi label{font-size:.93rem;font-weight:560;color:var(--ink)}
-:root[data-encre] #m .po-envoi textarea{background:var(--c1);box-shadow:inset 0 0 0 1px var(--l);min-height:72px}
+:root[data-encre] #m .po-envoi textarea{background:var(--c1);box-shadow:inset 0 0 0 1px var(--g);min-height:72px}
 #m .po-envoi .po-note{margin:0;min-height:1.45em;max-width:none}
 #m .po-note[data-grave]{color:var(--ink);font-weight:560}
 :root[data-encre] #m :is(.po-envoi,.po-voir) .b{justify-self:start;min-height:48px;padding-inline:22px;background:var(--ton);color:var(--c1);font-weight:620}
@@ -175,7 +188,12 @@
 #m .po-pris{justify-self:start;max-width:min(100%,520px);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--l)}
 #m .po-pris img{display:block;max-width:100%;max-height:50dvh;width:auto;height:auto}
 #m .po-demande>.po-texte{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;max-width:68ch}
-@media(max-width:699px){#m .po-choix[data-forme=haut]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#m [data-forme=haut] .po-un .po-nom-choix{flex-wrap:wrap;align-content:start;row-gap:0;padding:10px 10px 4px}#m [data-forme=haut] .po-un .po-nom-choix span{order:-1;flex:0 0 calc(100% + 42px);margin-inline-end:-42px}#m [data-forme=haut] .po-un .po-nom-choix :is(input,b){margin-block:12px}:root[data-encre] #m .po-envoi .b{justify-self:stretch;justify-content:center;text-align:center}}
-@media(min-width:700px){#m .po-choix{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}#m .po-choix[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}#m .po-choix[data-n="4"][data-forme=haut]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container po-demande (max-width:559px){#m .po-choix[data-forme=haut]{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@container po-demande (max-width:719px){#m [data-forme=haut] .po-un .po-nom-choix{flex-wrap:wrap;align-content:start;row-gap:0;padding:10px 10px 4px}#m [data-forme=haut] .po-un .po-nom-choix span{order:-1;flex:0 0 calc(100% + 42px);margin-inline-end:-42px}#m [data-forme=haut] .po-un .po-nom-choix :is(input,b){margin-block:12px}}
+@media(max-width:699px){:root[data-encre] #m .po-envoi .b{justify-self:stretch;justify-content:center;text-align:center}}
+/* By the room that the choices really have, and not by the window: the menu takes some of it, and an enlarged page too. */
+@container po-demande (min-width:560px){#m .po-choix{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}#m .po-choix[data-n="3"]:not([data-forme=mots]){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container po-demande (min-width:720px){#m .po-choix[data-n="4"][data-forme=haut]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container po-demande (min-width:820px){#m .po-choix[data-n="3"][data-forme=mots]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:900px){#m .po-envoi{grid-template:"nom nom" "mot bouton" "note note"/minmax(0,1fr) auto;column-gap:14px;max-width:none}#m .po-envoi label{grid-area:nom}#m .po-envoi textarea{grid-area:mot}#m .po-envoi .po-note{grid-area:note}:root[data-encre] #m .po-envoi .b{grid-area:bouton;align-self:end}}
 @media(forced-colors:active){#m .po-choix label{border:1px solid}#m .po-choix label:has(:checked){border:4px solid Highlight}}

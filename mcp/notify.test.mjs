@@ -188,10 +188,10 @@ test('the real command uses the one of the desktop, says it, and --no-notify tur
   assert.match(readFileSync(seen + '-try', 'utf8'), /only a test/);
   // Nothing promises the waits of an agent that is not connected.
   const early = await begin();
-  assert.match(early, /No agent is connected yet, so Pelote cannot tell when one waits for you\. To connect yours, run: PELOTE_HOME=.*pelote\.mjs' connect\n/);
+  assert.match(early, /Choices from "pelote ask" come here now\. To also see when an agent waits for you in its terminal, run: PELOTE_HOME=.*pelote\.mjs' connect\n/);
   assert.match(early, /A notification comes only for a choice of "pelote ask" or a report of a script/);
   assert.doesNotMatch(early, /when a new wait lasts/);
-  assert.match(await begin('--no-notify'), /No agent is connected yet/);
+  assert.match(await begin('--no-notify'), /Choices from "pelote ask" come here now/);
   await Promise.all(begun.splice(0).map(child => new Promise(done => { child.once('exit', done); child.kill('SIGKILL'); })));  // Only one Pelote notifies.
   assert.equal(w.run('connect', '--yes', '--claude').status, 0);
   assert.match(await begin('--no-notify'), /Notifications are off/);

@@ -146,7 +146,7 @@ test('only a PNG, a JPEG or a WebP, known by its content, and never through a li
   refused('pipe.png', /not a file/);
   refused('src', /not a file/);
   refused('/dev/zero', /not a file/);
-  refused('missing.png', /cannot be read \(ENOENT\)/);
+  refused('missing.png', /missing\.png was not found in \/.*\. Give the whole address of the file\./);
   put(w, 'photo', jpeg());
   put(w, 'light', webp());
   // The name does not matter, and a folder above may be a link.
@@ -475,6 +475,32 @@ test('an answer that went out in part is not given again', async t => {
   assert.deepEqual(wait(w, id).out, { status: 'already_read' });
 });
 
+test('the one that comes after a reader that was killed waits for three seconds, whatever its own time', async t => {
+  const w = world(t), id = two(w), app = await open(t, w);
+  await click(app, await shown(app));
+  const code = `import { waitAnswer } from ${JSON.stringify(join(import.meta.dirname, 'ask.mjs'))}; await waitAnswer(${JSON.stringify(id)}, ${JSON.stringify(w.state)}, 1, () => process.kill(process.pid, 'SIGKILL'));`;
+  spawnSync(process.execPath, ['--input-type=module', '-e', code]);
+  const from = performance.now();
+  assert.deepEqual(wait(w, id, 60).out, { status: 'already_read' });
+  assert.ok(performance.now() - from < 10_000);
+});
+
+test('the spaces that begin a line stay, and two choices that are the same are refused', async t => {
+  const w = world(t), app = await open(t, w), id = ask(w, 'Which one?', '--text', '\n  if (a)\n\tgo()  \n', '--text', 'if (a)\ngo()');
+  assert.deepEqual((await shown(app)).options.map(one => one.text), ['  if (a)\n    go()', 'if (a)\ngo()']);
+  assert.ok(id);
+  const twice = run(w, ['Which price?', '--text', '10', '--text', '0', '--text', '0']);
+  assert.notEqual(twice.status, 0);
+  assert.match(twice.stderr, /choices B and C are the same.*single quotes/s);
+  const image = put(w, 'one.png');
+  assert.match(run(w, ['Which?', '--image', image, '--image', image]).stderr, /choices A and B are the same/);
+});
+
+test('an image that is cut short is refused', t => {
+  const w = world(t);
+  for (const [name, data] of [['cut.png', png().subarray(0, 50)], ['head.png', png().subarray(0, 33)], ['cut.webp', webp(4, 3).subarray(0, -2)]]) assert.notEqual(run(w, ['Which?', '--image', put(w, name, data), '--text', 'b']).status, 0, name);
+});
+
 test('an image that moves is not one image', t => {
   const w = world(t);
   for (const [name, data] of [['moves.png', png(4, 3, [1, 2, 3], true)], ['moves.webp', webp(4, 3, true)]]) {
@@ -668,4 +694,22 @@ test('no command answers a question', t => {
   assert.deepEqual(code.sort(), ['ask.mjs', 'open.mjs']);
   appendFileSync(join(folder(w, id), 'ask.json'), ' ');  // Still one question, whatever is around it.
   assert.equal(wait(w, id).status, 3);
+});
+
+test('what an image shows goes to the page and not into the answer, and a wrong place for it is said', async t => {
+  const w = world(t), a = put(w, 'calm.png'), b = put(w, 'bold.png', png(4, 3, [200, 60, 20]));
+  const id = ask(w, 'Which cover?', '--image', a, '--alt', ' A calm\n sea\u202e ', '--image', b), app = await open(t, w);
+  const [one] = (await app.state()).asks;
+  assert.deepEqual(one.options, [{ image: 'calm.png', alt: 'A calm sea' }, { image: 'bold.png' }]);
+  assert.equal((await app.answer({ ask: one.id, token: one.token, option: 'A', comment: '' })).code, 200);
+  const { out } = wait(w, id);
+  assert.deepEqual([out.option, out.image, 'alt' in out], ['A', 'calm.png', false]);
+  for (const args of [['--alt', 'x', '--image', a, '--image', b], ['--image', a, '--image', b, '--alt', 'x', '--alt', 'y'], ['--text', 'a', '--alt', 'x', '--text', 'b']]) {
+    const { status, stderr } = run(w, ['Which?', ...args]);
+    assert.equal(status, 2);
+    assert.match(stderr, /^Give --alt right after the --image that it describes, and only once\./);
+  }
+  const long = run(w, ['Which?', '--image', a, '--alt', 'a'.repeat(201), '--image', b]);
+  assert.equal(long.status, 1);
+  assert.match(long.stderr, /longer than 200 characters/);
 });

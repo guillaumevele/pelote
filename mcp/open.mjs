@@ -32,6 +32,8 @@ const changes = parts => [
   // Names of folders are never translated.
   ['names', "const prive='script,style,", , "const prive='[data-brut],#en-fil strong,script,style,"],
   ['outage', "const panneR = (vieux, ret) => vieux ? 'Le Mac ne répond pas.'", , "const panneR = (vieux, ret) => window.peloteOpen ? '' : vieux ? 'Le Mac ne répond pas.'"],
+  // The demo keeps its own size. Here, the person enlarges the page as any other one.
+  ['zoom', '/* Limiter le zoom à la surface de Pelote, en conservant le défilement à un doigt. */', "'NumpadAdd','NumpadSubtract'].includes(e.key))stop(e)\n },true);\n})();", ''],
   // The 24 hours of every project, not only of those at work now.
   ['day', 'const actifsJ=()=>{const A=pro().filter(actif);return A.length?A:', , 'const actifsJ=()=>{return '],
   ['hours', '${tuile(p,\'ir-picto\')}<b>${e(noms(p))}</b><i aria-hidden="true" style="--duree:', , '${tuile(p,\'ir-picto\')}<b data-brut>${eBrut(noms(p))}</b><i aria-hidden="true" style="--duree:'],
@@ -182,7 +184,7 @@ export function askDesk(home) {
   const secret = randomBytes(32), token = (name, raw) => createHmac('sha256', secret).update(name + '\n' + raw).digest('base64url');
   return {
     list: () => readAsks(home()).map(({ name, raw, question, context, project, at, options }) => ({ id: name, token: token(name, raw), question, ...context && { context }, project: clean(project), at: Date.parse(at),
-      options: options.map(({ image, text }) => image === undefined ? { text } : { image }) })),
+      options: options.map(({ image, text, alt }) => image === undefined ? { text } : { image, ...alt && { alt } }) })),
     image: (name, number) => askedImage(home(), name, number),
     answer: sent => saveAnswer(home(), sent.ask, sent, raw => same(sent.token, token(sent.ask, raw)))
   };
@@ -243,7 +245,7 @@ export function createApp({ page = loadPage(), state, desk, key = randomBytes(24
         sent = JSON.parse(body);
       } catch { return refuse(400, 'Refused: this cannot be read.'); }
       if (!isReply(sent)) return refuse(400, 'Refused: this is not an answer.');
-      try { const status = desk.answer(sent); return answer(replies[status], 'application/json', JSON.stringify({ status })); } catch { return refuse(500, 'The answer could not be saved.'); }
+      try { const status = desk.answer(sent); return answer(replies[status], 'application/json', JSON.stringify({ status })); } catch (error) { return ['ENOSPC', 'EDQUOT'].includes(error.code) ? refuse(507, 'The disk is full.') : refuse(500, 'The answer could not be saved.'); }
     }
     try { answer(200, 'application/json', JSON.stringify(await state())); } catch { refuse(500, 'Pelote could not read the sessions.'); }
   });
@@ -311,6 +313,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   const work = () => working ??= (async () => { while (!reader.step(150)) await rest(5); })().finally(() => { working = undefined; });
   const state = async () => {
     seat.asked();
+    seat.beat();  // At once: an agent may ask in the second that follows.
     if (reader.due()) await Promise.race([work(), rest(1500)]);
     const { waits, hooks } = readHooks();
     let asks = [];
@@ -352,7 +355,7 @@ export async function open({ browser = true, port, command, say = console.log, n
   if (notify) unwatch = watchWaits({ send: note => notify(note, shown), mine });
   let connected = true;
   try { connected = isConnected(); } catch { /* said by the page */ }
-  if (!connected) say(`No agent is connected yet, so Pelote cannot tell when one waits for you. To connect yours, run: ${command} connect`);
+  if (!connected) say(`Choices from "pelote ask" come here now. To also see when an agent waits for you in its terminal, run: ${command} connect`);
   if (!other) say(told === 'on' && !connected ? 'A notification comes only for a choice of "pelote ask" or a report of a script, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'on' ? 'A notification comes when a new wait lasts, even with the page closed, as long as this command runs. To turn that off, add --no-notify.'
     : told === 'off' ? 'Notifications are off.' : 'No notification will come: this computer has no notify-send command.');

@@ -1,0 +1,28 @@
+{
+  "name": "pelote",
+  "version": "1.0.0",
+  "description": "Your agent shows you 2 to 4 images or texts side by side on a page of your computer. You click one, and it gets your choice. Needs the pelote command, on macOS or Linux.",
+  "author": {
+    "name": "Guillaume Velé",
+    "url": "https://github.com/guillaumevele"
+  },
+  "homepage": "https://github.com/guillaumevele/pelote#readme",
+  "repository": "https://github.com/guillaumevele/pelote",
+  "license": "Apache-2.0",
+  "keywords": [
+    "choose",
+    "compare",
+    "images",
+    "design",
+    "screenshots",
+    "variants",
+    "human-in-the-loop",
+    "local-first"
+  ],
+  "displayName": "Pelote",
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://github.com/guillaumevele/pelote/blob/main/plugins/pelote/README.md",
+  "supportUrl": "https://github.com/guillaumevele/pelote/issues",
+  "privacyPolicyUrl": "https://github.com/guillaumevele/pelote/blob/main/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/guillaumevele/pelote/blob/main/LICENSE"
+}

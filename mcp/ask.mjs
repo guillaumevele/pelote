@@ -2,7 +2,7 @@
 // A folder for each question, in the Pelote folder only. Only the page of "pelote open" writes an answer: no command does.
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 const mark = value => createHash('sha256').update(value).digest('hex');
 // The identifier is the right to read the answer. Everything else that Pelote shows or keeps only has this name, made from it.
@@ -14,7 +14,7 @@ const none = 'none';
 export const asksFolder = home => join(home, 'asks');
 
 const day = 86_400_000, most = 20, mega = 1_000_000;
-const limit = { question: 300, context: 400, text: 2000, lines: 40, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
+const limit = { question: 300, context: 400, text: 2000, lines: 40, alt: 200, comment: 1000, image: 10 * mega, all: 200 * mega, points: 50 * mega };
 const old = at => !(Math.abs(Date.now() - at) < day);  // Also when the clock was moved, or is not a date.
 const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 
@@ -22,6 +22,8 @@ const absent = error => ['ENOENT', 'ENOTDIR'].includes(error.code);
 const bare = text => text.replace(/(?![\u200c\u200d])[\p{Cf}\p{Cs}]/gu, '').replace(/\t/g, ' ').replace(/ *\p{Cc}+ */gu, ' ');
 const line = text => bare(text.replace(/\s+/gu, ' ')).replace(/ +/g, ' ').trim();
 const lines = text => text.split(/\r\n|[\n\r\u2028\u2029]/).map(bare).join('\n').trim();
+// A text to choose keeps the spaces that begin its lines: in a poem or in code, they may be the whole difference.
+const block = text => text.replace(/^[ \t]+/gm, start => start.replace(/\t/g, '    ')).split(/\r\n|[\n\r\u2028\u2029]/).map(one => bare(one).trimEnd()).join('\n').replace(/^\n+|\n+$/g, '');
 const size = text => [...text].length;
 const refuse = why => Object.assign(new Error(why), { why });
 
@@ -37,8 +39,12 @@ export function parseAsk(words) {
   if (question.startsWith('--') || !line(question)) return;
   for (let i = 0; i < rest.length; i += 2) {
     const [kind, value] = [rest[i], rest[i + 1]];
-    if (!['--image', '--text', '--context'].includes(kind) || !value || !lines(value)) return;
-    if (kind !== '--context') options.push({ [kind.slice(2)]: value });
+    if (!['--image', '--alt', '--text', '--context'].includes(kind) || !value || !lines(value)) return;
+    if (kind === '--alt') {
+      // What an image shows, right after it, for a person who cannot see it.
+      if (rest[i - 2] !== '--image') return;
+      options.at(-1).alt = value;
+    } else if (kind !== '--context') options.push({ [kind.slice(2)]: value });
     else if (context === undefined) context = value;
     else return;
   }
@@ -57,12 +63,13 @@ export function whyNotAsk(words) {
   if (question.startsWith('--') || !line(question)) return 'After ask, give the question first, in quotes.';
   for (let i = 0; i < rest.length; i += 2) {
     const [kind, value] = [rest[i], rest[i + 1]];
-    if (!['--image', '--text', '--context'].includes(kind)) return kind.startsWith('--') ? `Unknown option for ask: ${kind}` : `Not expected here: ${kind}. Put the question, and each text, in quotes.`;
+    if (!['--image', '--alt', '--text', '--context'].includes(kind)) return kind.startsWith('--') ? `Unknown option for ask: ${kind}` : `Not expected here: ${kind}. Put the question, and each text, in quotes.`;
     if (!value || !lines(value)) return `After ${kind}, give ${kind === '--image' ? 'a file' : 'words'}.`;
+    if (kind === '--alt' && seen.at(-1) !== '--image') return 'Give --alt right after the --image that it describes, and only once.';
     if (kind === '--context' && seen.includes(kind)) return 'Give --context only once.';
     seen.push(kind);
   }
-  return `Give 2 to 4 choices: this line has ${seen.filter(kind => kind !== '--context').length}. Each one is --image FILE or --text WORDS.`;
+  return `Give 2 to 4 choices: this line has ${seen.filter(kind => ['--image', '--text'].includes(kind)).length}. Each one is --image FILE or --text WORDS.`;
 }
 
 // The type and the size in points, from the first bytes. Never from the name: a page or a drawing with a script is none of these.
@@ -72,9 +79,11 @@ export function imageKind(data) {
     if (at(0, '\x89PNG\r\n\x1a\n') && at(12, 'IHDR')) {
       let i = 8;
       while (i < data.length && !at(i + 4, 'IDAT') && !at(i + 4, 'acTL')) i += 12 + data.readUInt32BE(i);
+      if (i + 12 + data.readUInt32BE(i) > data.length) return;  // Cut short: a download that stopped, or a file still being written.
       return { type: 'image/png', width: data.readUInt32BE(16), height: data.readUInt32BE(20), moves: at(i + 4, 'acTL') };
     }
     if (at(0, 'RIFF') && at(8, 'WEBP')) {
+      if (data.readUInt32LE(4) + 8 > data.length) return;
       if (at(12, 'VP8X')) return { type: 'image/webp', width: data.readUIntLE(24, 3) + 1, height: data.readUIntLE(27, 3) + 1, moves: (data[20] & 2) > 0 };
       if (at(12, 'VP8 ')) return { type: 'image/webp', width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
       if (at(12, 'VP8L')) { const bits = data.readUInt32LE(21); return { type: 'image/webp', width: (bits & 0x3fff) + 1, height: (bits >>> 14 & 0x3fff) + 1 }; }
@@ -93,7 +102,7 @@ function readImage(path) {
   const name = line(basename(path)) || 'image';
   let file;
   try { file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch (error) {
-    throw refuse(error.code === 'ELOOP' ? `${name} is a link. Give the file itself` : error.code === 'ENXIO' ? `${name} is not a file` : `${name} cannot be read (${error.code ?? error.message})`);
+    throw refuse(error.code === 'ELOOP' ? `${name} is a link. Give the file itself` : error.code === 'ENXIO' ? `${name} is not a file` : absent(error) ? `${name} was not found in ${line(dirname(resolve(path)))}. Give the whole address of the file` : ['EACCES', 'EPERM'].includes(error.code) ? `Pelote may not read ${name}. Correct its rights` : `${name} cannot be read (${error.code ?? error.message})`);
   }
   try {
     const { size: length } = fstatSync(file);
@@ -112,7 +121,7 @@ function readImage(path) {
 
 const words = value => typeof value === 'string' && /\S/.test(value);
 const isOption = one => Object.keys(one ?? {}).join() === 'text' ? words(one.text)
-  : Object.keys(one ?? {}).join() === 'image,type,sha256' && words(one.image) && ['image/png', 'image/jpeg', 'image/webp'].includes(one.type) && /^[0-9a-f]{64}$/.test(one.sha256);
+  : ['image,type,sha256', 'image,type,sha256,alt'].includes(Object.keys(one ?? {}).join()) && words(one.image) && (one.alt === undefined || words(one.alt)) && ['image/png', 'image/jpeg', 'image/webp'].includes(one.type) && /^[0-9a-f]{64}$/.test(one.sha256);
 // What "pelote ask" writes, and nothing else.
 const isAsk = note => ['question,project,place,at,options', 'question,context,project,place,at,options'].includes(Object.keys(note ?? {}).join()) && [note.question, note.project, note.context ?? 'none'].every(words) && /^[0-9a-f]{12}$/.test(note.place) &&
   Number.isFinite(Date.parse(note.at)) && Array.isArray(note.options) && note.options.length >= 2 && note.options.length <= 4 && note.options.every(isOption);
@@ -201,16 +210,20 @@ export function openAsk({ question, context, options }, home, { project, place }
   const asked = line(question), why = context && line(context);
   if (size(asked) > limit.question) throw refuse('the question is longer than 300 characters');
   if (why && size(why) > limit.context) throw refuse('the context is longer than 400 characters');
-  const rows = options.map(({ image, text }) => {
+  const rows = options.map(({ image, text, alt }) => {
     if (image !== undefined) {
+      const shows = alt && line(alt);
+      if (shows && size(shows) > limit.alt) throw refuse('the description of an image is longer than 200 characters');
       const { name, data, type } = readImage(image);
-      return { data, row: { image: name, type, sha256: mark(data) } };
+      return { data, row: { image: name, type, sha256: mark(data), ...shows && { alt: shows } } };
     }
-    const words = lines(text);
+    const words = block(text);
     if (size(words) > limit.text) throw refuse('a text is longer than 2,000 characters');
     if (words.split('\n').length > limit.lines) throw refuse('a text has more than 40 lines');
     return { row: { text: words } };
   });
+  // Most often a mistake of the shell, which turns "$10" and "$20" into "0" twice.
+  rows.forEach(({ row }, i) => { const twin = rows.findIndex(one => (one.row.text ?? one.row.sha256) === (row.text ?? row.sha256)); if (twin < i) throw refuse(`choices ${letters[twin]} and ${letters[i]} are the same${row.text === undefined ? '' : '. In a terminal, put each text in single quotes, or signs such as $ are changed'}`); });
   sweepAsks(home);
   const open = readAsks(home);
   if (open.length >= most) throw refuse(`${most} questions are already open. They go away when they are answered, or after a day`);
@@ -249,7 +262,7 @@ export function saveAnswer(home, name, { option, comment }, shown) {
     const { raw, question, at, options } = readAsk(folder);
     if (old(Date.parse(at))) return 'over';
     if (!shown(raw)) return 'changed';
-    const { type, ...chosen } = options[letters.indexOf(option)] ?? {};
+    const { type, alt, ...chosen } = options[letters.indexOf(option)] ?? {};
     if (option !== none && !Object.keys(chosen).length) return 'absent';
     if (readAnswer(folder)) return 'answered';
     try {
@@ -288,8 +301,8 @@ function take(folder, give) {
 // Gives the status: 'answered', 'waiting' when the time is over, 'already_read', or 'unknown'. A time that is over is never an answer.
 export async function waitAnswer(id, home, seconds, give) {
   const folder = join(asksFolder(home), nameOf(id)), end = performance.now() + seconds * 1000;
-  for (let damaged = 0, last = false; ;) {
-    let late = 'waiting', more = 0;
+  for (let damaged = 0, last = false, reading; ;) {
+    let late = 'waiting', until = end;
     try {
       if (take(folder, give)) return 'answered';
       if (over(folder)) return 'unknown';
@@ -298,12 +311,12 @@ export async function waitAnswer(id, home, seconds, give) {
       if (!absent(error)) throw error;
       names(home);  // A folder that cannot be read is an error, and not an absence.
       // Another reader has it. Until its files are gone, it may still put the answer back: it gets three seconds to end.
-      if (existsSync(join(folder + '.read', 'answer.json'))) { late = 'already_read'; more = 3000; }
+      if (existsSync(join(folder + '.read', 'answer.json'))) { late = 'already_read'; until = reading ??= performance.now() + 3000; }
       // Seen once, it may be a folder that is being erased.
-      else if (existsSync(folder)) { if (++damaged > 2) throw new SyntaxError('not a question of Pelote'); more = 1000; }
+      else if (existsSync(folder)) { if (++damaged > 2) throw new SyntaxError('not a question of Pelote'); until = end + 1000; }
       else return existsSync(folder + '.read') ? 'already_read' : 'unknown';
     }
-    const left = end + more - performance.now();
+    const left = until - performance.now();
     if (left <= 0) {
       // Another reader may have put the answer back since the first look: never "waiting" without a last one.
       if (late !== 'waiting' || last) return late;

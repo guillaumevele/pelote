@@ -346,7 +346,7 @@ async function screen(state) {
   const on = (type, act) => { (heard[type] ??= []).push(act); };
   const page = createContext({ console, Intl, URL, clearTimeout: nothing, setTimeout: nothing, scrollTo: nothing, scrollY: 0, addEventListener: on, getSelection: () => '', navigator: { platform: 'Mac', language: 'fr', languages: ['fr'] }, location: { pathname: '/', hash: '' }, history: { pushState: nothing },
     localStorage: { getItem: () => null, setItem: nothing }, matchMedia: () => ({ matches: false, addEventListener: nothing }), peloteOpen: { ask: async () => ({ ok: true, json: async () => state }) }, marquePixel: nothing, peloteLangue: 'fr',
-    document: { documentElement: { lang: 'fr', dataset: {} }, hidden: true, addEventListener: on, getElementById: element, querySelector: () => null, querySelectorAll: () => [], createElement: element },
+    document: { documentElement: { lang: 'fr', dataset: {} }, hidden: true, addEventListener: on, getElementById: element, querySelector: () => null, querySelectorAll: () => [], createElement: key => ({ ...element(key), setAttribute() {} }), body: { append() {} } },
     eBrut: value => String(value).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt()};`), V: { reglages: nothing }, ecrans: {}, haut: {}, page: '', m: { id: 'm' }, D: {}, CHAT: {}, $: name => ({ id: name }), ic: nothing, tuile: nothing, irisFil: { ciel: nothing, projets: () => [], trame: nothing }, heuresEnsemble: () => null,
     rendre: (where, html) => { drawn[where.id] = html; }, menus: nothing, dessine: nothing, va: nothing, lit: nothing, frais: nothing, pose1: nothing, entre: nothing, reveil: nothing, ecris: () => 'demo' });
   page.window = page;
