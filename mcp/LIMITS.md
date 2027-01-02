@@ -62,7 +62,7 @@ The [guide](README.md) has what you need every day. This page says what Pelote c
 
 **What was tried**
 
-- Real sessions have been tried on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.10 and OpenCode 1.19.6, and on macOS with the same Claude Code and Codex, Mistral Vibe 3.2.9 and OpenCode 1.16.2.
+- Real sessions have been tried on Ubuntu 24.04 under WSL 2 with Claude Code 2.1.358, Codex 0.180.0, Mistral Vibe 3.2.10 and OpenCode 1.19.6, and on macOS with the same versions.
 - The newcomer test uses a local script as the model to exercise a question and an approval in each client, plus refusals and interruptions in Vibe and OpenCode.
 - Other Linux systems are only covered by the tests with made-up clients.
 

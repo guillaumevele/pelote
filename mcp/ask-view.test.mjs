@@ -322,3 +322,32 @@ test('an image that never ends loading does not hold the next one', async () => 
   assert.match(view.html, /value="A"[^>]* disabled/);
   assert.match(view.html, /value="B" aria-labelledby="[^"]*"\s*>/);
 });
+
+test('"demo --ask" opens on its question, and its page does not end on an alarm', async () => {
+  const view = await screen({ ...state([images, later]), only: id });
+  assert.match(view.html, /<h1 id="po-demande"/);
+  await view.pick('B');
+  await view.send();
+  assert.match(view.text, /Answer saved: B/);
+  // The command has ended, and its page server with it.
+  view.gone = true;
+  await view.look(view.now);
+  assert.match(view.text, /Answer saved: B/);
+  assert.doesNotMatch(view.text, /no longer answers/);
+  // Anywhere else, the page would show a state of before: there it says so.
+  await view.go('');
+  await view.look(view.now);
+  assert.match(view.text, /no longer answers/);
+});
+
+test('without "demo --ask", the page still opens on the home page, and says when Pelote is gone', async () => {
+  const view = await screen(state([images]));
+  assert.doesNotMatch(view.html, /id="po-demande"/);
+  await view.go(name);
+  await view.pick('B');
+  await view.send();
+  view.gone = true;
+  await view.look(view.now);
+  await view.go('');
+  assert.match(view.text, /no longer answers/);
+});

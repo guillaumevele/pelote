@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { parseJSON } from './json.mjs';
 import { dropNote } from './notify.mjs';
+import { dropPresence } from './presence.mjs';
 import { outside, program } from './programs.mjs';
 import { askedHome, canonical, clientNames, connections, countHooks, damaged, elsewhere, folderVariable, hookFile, hooksIn, hooksOff, mentions, otherHome, ours, peloteHome, quote, reportsElsewhere, settingsFile, strayed } from './live.mjs';
 import { damagedLine } from './toml.mjs';
@@ -629,6 +630,7 @@ export function tidy(home = peloteHome()) {
   const foreign = strangers(home);
   for (const name of Object.keys(written)) if (!foreign.includes(join(home, name))) remove(join(home, name));
   dropNote(home);
+  dropPresence(home);
   for (const name of readdirSync(home)) if (/^(heard|unread)-(claude|codex|vibe|opencode)-[0-9a-f]{12}$/.test(name)) remove(join(home, name));
   // The folder behind a link was chosen by the user, and the link would lead nowhere without it.
   if (!lstatSync(askedHome(), { throwIfNoEntry: false })?.isSymbolicLink()) removeEmpty(home);

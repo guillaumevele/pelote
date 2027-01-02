@@ -499,13 +499,17 @@
   // A selection is kept while only the times change. It never hides a wait that came, or one that is over.
   const calls = () => JSON.stringify([stopped, sure(), waiting().map(one => [one.id, one.quiet]), S.asks?.map(one => one.token), S.hooks]);
   let timer, drawn;
+  // "demo --ask" ends with its answer: on the page that says it was saved, there is nothing more to ask.
+  const ended = () => S?.only && page === 'ask-' + S.only && drafts.get(S.only)?.status === 'saved';
   const ask = async () => {
     clearTimeout(timer);
+    if (ended()) { timer = setTimeout(ask, 1000); return; }
     try {
       const answer = await window.peloteOpen.ask();
       if (!answer.ok) throw new Error(String(answer.status));
       const state = await answer.json(), first = !S;
       take(state);
+      if (first && !page && state.only && asked('ask-' + state.only)) page = 'ask-' + state.only;
       if (first || !chosen() && !document.hidden || calls() !== drawn) { dessine(); drawn = calls(); }
     } catch {
       if (S && !stopped) { stopped = true; dessine(); drawn = calls(); }

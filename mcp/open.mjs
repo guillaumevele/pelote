@@ -10,6 +10,7 @@ import { basename, dirname, join } from 'node:path';
 import { askedImage, isReply, readAsks, saveAnswer, sweepAsks } from './ask.mjs';
 import { canonical, clean, clientNames, connections, folderVariable, isConnected, isDone, isUsed, listening, newCalls, peloteHome, quote, readWaits, reportsElsewhere, settingsFile, settingsFolder, unreadable } from './live.mjs';
 import { onlyOne, systemNotifier, wording } from './notify.mjs';
+import { presence } from './presence.mjs';
 import { homeFirst, outside, program } from './programs.mjs';
 import { createReader, sessionFolders, slot, slots, stateOf } from './sessions.mjs';
 
@@ -83,7 +84,7 @@ function apart({ key, id }, twins, home) {
 
 // What the page shows. No path, no title and no text of a conversation. "asks" holds what agents wrote for "pelote ask".
 // "command" starts Pelote again from this terminal: the page adds what to do.
-export function snapshot({ read, waits = [], asks = [], hooks = {}, command, home = homedir(), folders, notify }) {
+export function snapshot({ read, waits = [], asks = [], hooks = {}, command, home = homedir(), folders, notify, only }) {
   const now = read.at, projects = new Map(), byPlace = new Map();
   const project = (key, name, places) => {
     let row = projects.get(key);
@@ -137,7 +138,7 @@ export function snapshot({ read, waits = [], asks = [], hooks = {}, command, hom
     tools: Object.keys(folders).map(id => ({ id, name: clientNames[id], found: Boolean(read.found[id]), ...read.barred[id] && { barred: true }, sessions: read.sessions.filter(session => session.tool === id).length,
       folders: folders[id].map(folder => shortPath(join(folder, id === 'claude' ? 'projects' : 'sessions'), home)) })),
     hooks: { rows: heard.rows, unreadable: Boolean(hooks.unreadable), doubt: Boolean(hooks.doubt) || heard.rows.some(row => row.state === 'broken'), ...hooks.update && { update: hooks.update } },
-    command: homeFirst(`${heard.other}${command} connect`), run: command, ...notify && { notify }, asks, projects: rows
+    command: homeFirst(`${heard.other}${command} connect`), run: command, ...notify && { notify }, ...only && { only }, asks, projects: rows
   };
 }
 
@@ -268,7 +269,7 @@ export async function listen(server, port) {
   }
 }
 
-function openBrowser(address, failed) {
+export function openBrowser(address, failed) {
   const [command, usable] = process.platform === 'darwin' ? ['/usr/bin/open', true] : [program('xdg-open'), Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY || process.env.WSL_DISTRO_NAME)];
   if (!command || !usable) return failed();
   const child = spawn(command, [address], { ...outside(), stdio: 'ignore', detached: true });
@@ -300,35 +301,42 @@ export function watchWaits({ send, read = readHooks, every = 1000, mine = () => 
 
 // "notify" is false to stay silent, or what shows a notification.
 // "update" gives the line to run when the hooks are those of another version.
-export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier(), update = () => undefined }) {
+// "only" is the question that the page shows first, for "demo --ask", which also looks after the signals.
+export async function open({ browser = true, port, command, say = console.log, notify = systemNotifier(), update = () => undefined, only, signals = true }) {
   const folders = everyFolder(), reader = createReader({ folders }), desk = askDesk(peloteHome);
   let working, place, told = notify ? 'on' : notify === false ? 'off' : 'none', unwatch = () => {};
+  const seat = presence(peloteHome, isUsed);
   // By slices, so that a page which asks meanwhile gets what is already known.
   // Forgotten only once it was noted: a reading may end before the first "await".
   const work = () => working ??= (async () => { while (!reader.step(150)) await rest(5); })().finally(() => { working = undefined; });
   const state = async () => {
+    seat.asked();
     if (reader.due()) await Promise.race([work(), rest(1500)]);
     const { waits, hooks } = readHooks();
     let asks = [];
     try { asks = desk.list(); } catch { /* said by the doubt of the hooks */ }
-    return snapshot({ read: reader.sessions(), waits, asks, hooks: { ...hooks, update: hooks.unreadable ? undefined : update() }, command, folders, notify: told });
+    return snapshot({ read: reader.sessions(), waits, asks, hooks: { ...hooks, update: hooks.unreadable ? undefined : update() }, command, folders, notify: told, only });
   };
   const app = createApp({ state, desk });
   await listen(app.server, port);
   work().catch(() => {});
   const address = app.address();
   // Before the address is shown: the signal may come right after.
-  const stop = () => { unwatch(); place?.leave(); app.server.close(); app.server.closeAllConnections(); say('\nPelote is closed.'); process.exit(0); };
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop);
+  seat.beat();
+  const beats = setInterval(seat.beat, 1000);
+  app.close = () => { unwatch(); clearInterval(beats); seat.leave(); place?.leave(); app.server.close(); app.server.closeAllConnections(); };
+  const stop = () => { app.close(); say('\nPelote is closed.'); process.exit(0); };
+  if (signals) for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop);
   // A terminal that closes ends what it shows. Started in the background, with its words in a file, Pelote goes on:
   // Node.js forgets what "nohup" asked for, so it has to be said here.
-  process.on('SIGHUP', process.stdout.isTTY ? stop : () => {});
+  if (signals) process.on('SIGHUP', process.stdout.isTTY ? stop : () => {});
   say(`Pelote is open on this computer only:\n  ${address}\nIt reads your sessions and changes no settings. It never answers for you: it only saves the choice that you click. Press Ctrl C to stop.`);
   // Said once in the terminal. The next ones are still tried, and the page follows.
   let complained = false;
   const shown = ok => { told = ok ? 'on' : 'none'; if (!ok && !complained) { complained = true; say('A notification could not be shown here. The page still shows every wait.'); } };
   // Questions that nobody answered in a day.
-  setInterval(() => { try { sweepAsks(peloteHome()); } catch { /* not readable: the page says so */ } }, 60_000).unref();
+  const sweeps = setInterval(() => { try { sweepAsks(peloteHome()); } catch { /* not readable: the page says so */ } }, 60_000);
+  sweeps.unref();
   let other, old;
   const mine = () => {
     const before = other;

@@ -9,6 +9,7 @@ import { apply, cannot, disconnect, dropTexts, eventsOf, forgetUnread, fromAnoth
 import { homeFirst } from './programs.mjs';
 import { addFile, clearLists, removeList } from './lists.mjs';
 import { clearAsks, openAsk, parseAsk, waitAnswer, whyNotAsk } from './ask.mjs';
+import { present } from './presence.mjs';
 import { clearReports, closeReport, openReport, parseReport, projectHere, whyNotReport } from './report.mjs';
 import { askedHome, clientNames, connected, connections, describe, doubt, fit, folderVariable, isConnected, isDone, isUsed, lastHeard, liveSource, newCalls, peloteHome, plain, quote, readWaits, reportsElsewhere, reviews, settingsFile, settingsFolder, shortLine, silentClients } from './live.mjs';
 
@@ -74,6 +75,8 @@ const usage = `Usage: ${me} <command>
   next [PANE]                          In tmux, go to the next session that waits. It types nothing.
                                        If Pelote is not sure which one it is, it shows the choices.
   demo                                 What it looks like, with made-up projects.
+  demo --ask [--no-browser]            Try a real choice between three pictures, on the page. The answer comes
+                                       back here. Nothing of it stays.
   add FILE                             Show the decisions of a pelote.v1 file in the same list.
                                        For GitHub issues, see ${guide}.
   remove NAME                          Take that list out. Your file stays.
@@ -336,13 +339,18 @@ const barred = () => {
 };
 // With sudo, macOS keeps the home of the person: every file written there would then belong to the administrator.
 const borrowed = () => process.getuid?.() === 0 && +process.env.SUDO_UID > 0 && statSync(homedir(), { throwIfNoEntry: false })?.uid > 0;
+// JSON leaves some signs as they are, and a terminal obeys them.
+// The line that the page offers to copy keeps the folders of this terminal.
+const openLine = () => homeFirst(['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(resolve(process.env[name]))} `).join('') + (brief || anywhere));
+const jsonLine = value => JSON.stringify(value).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join(''));
 const moved = 'The Pelote folder now points elsewhere. Restore the original folder before using this command.';
 const [command, ...rest] = process.argv.slice(2);
 const report = command === 'report' ? parseReport(rest) : undefined, asking = command === 'ask' ? parseAsk(rest) : undefined;
+const trying = command === 'demo' && rest.includes('--ask');
 // "open" takes one value: the port.
 const openPort = command === 'open' && rest.includes('--port') ? rest[rest.indexOf('--port') + 1] ?? '' : undefined;
 const goodPort = openPort === undefined || /^\d{1,5}$/.test(openPort) && +openPort < 65_536;
-const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, demo: [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest, ask: asking && rest }[command];
+const allowed = { open: goodPort && ['--no-browser', '--no-notify', '--port', openPort], connect: ['--yes', '--show-questions', ...ids.map(id => '--' + id)], waiting: ['--watch', '--bell', '--short', '--json'], disconnect: [], next: rest.length < 2 && rest.every(word => /^%\d+$/.test(word)) && rest, demo: trying && ['--ask', '--no-browser'] || [], notify: [], refresh: [], add: rest.length === 1 && rest, remove: rest.length === 1 && rest, report: report && rest, ask: asking && rest }[command];
 // What is wrong in the line that was typed, in words. '' when only the help can answer.
 function wrong() {
   const known = ['open', 'connect', 'waiting', 'next', 'disconnect', 'demo', 'notify', 'refresh', 'add', 'remove', 'report', 'ask'];
@@ -367,7 +375,7 @@ else if (wrong() !== undefined) {
 } else if (['connect', 'disconnect'].includes(command) && borrowed()) {
   console.error('Nothing was changed. Run this without sudo: your settings would belong to the administrator, and your tools could no longer read them.');
   process.exitCode = 1;
-} else if (command !== 'demo' && barred()) {
+} else if ((command !== 'demo' || trying) && barred()) {
   console.error(barred());
   if (rest.includes('--short')) console.log('Pelote: cannot read');
   process.exitCode = 1;
@@ -375,20 +383,25 @@ else if (wrong() !== undefined) {
   console.error(moved);
   if (rest.includes('--short')) console.log('Pelote: cannot read');
   process.exitCode = 1;
-} else if (command !== 'demo' && statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
+} else if ((command !== 'demo' || trying) && statSync(peloteHome(), { throwIfNoEntry: false })?.isDirectory() === false) {
   console.error(`This is not a folder, so Pelote cannot keep its notes there: ${peloteHome()}\nCorrect ${process.env.PELOTE_HOME ? 'PELOTE_HOME' : 'it'}, then try again.`);
   if (rest.includes('--short')) console.log('Pelote: cannot read');  // An empty status bar would look calm.
   process.exitCode = 1;
 } else if (command === 'connect') {
   process.exitCode = await connect({ yes: rest.includes('--yes'), showQuestions: rest.includes('--show-questions'),
     only: ids.filter(id => rest.includes('--' + id)) });
+} else if (trying) {
+  const { demoAsk } = await import('./demo-ask.mjs');
+  try { process.exitCode = await demoAsk({ home: peloteHome(), command: openLine(), line: jsonLine, browser: !rest.includes('--no-browser') }); } catch (error) {
+    console.error(`The choice could not be shown: ${plain(error.why ?? (error.code === 'ENOENT' && error.path ? `part of Pelote is missing, ${error.path}` : error.code ? `Pelote cannot write in ${peloteHome()} (${error.code})` : error.message))}.`);
+    process.exitCode = 1;
+  }
+  process.exit();
 } else if (command === 'demo') console.log(demo());
 else if (command === 'open') {
-  // The line that the page offers to copy keeps the folders of this terminal.
-  const kept = ['PELOTE_HOME', ...Object.values(folderVariable)].filter(name => process.env[name]).map(name => `${name}=${quote(resolve(process.env[name]))} `).join('');
   try {
     const { open } = await import('./open.mjs');
-    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: homeFirst(kept + (brief || anywhere)), update: () => renew(brief || anywhere) });
+    await open({ browser: !rest.includes('--no-browser'), ...rest.includes('--no-notify') && { notify: false }, port: openPort === undefined ? undefined : +openPort, command: openLine(), update: () => renew(brief || anywhere) });
     // A Pelote folder that cannot be read is said by the page, which is open by now.
     try { for (const line of updated()) console.log(line); } catch { /* said there */ }
   } catch (error) {
@@ -458,9 +471,13 @@ else if (command === 'open') {
     process.exitCode = 1;
   }
 } else if (command === 'ask') {
-  const home = peloteHome(), again = id => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ask --wait ${id}`);
-  // Written at once and whole: the answer is given only when it really went out. JSON leaves some signs as they are, and a terminal obeys them.
-  const give = note => print(JSON.stringify(note).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')));
+  const home = peloteHome(), same = words => homeFirst(`${process.env.PELOTE_HOME ? `PELOTE_HOME=${quote(home)} ` : ''}${me} ${words}`), again = id => same(`ask --wait ${id}`);
+  // What is known of the page, on standard error only. The agent that reads this must not open the page: it would hold the address, and could answer.
+  const unseen = { none: `No running Pelote was found, so nobody may see this question. Ask the person to run this in a terminal, and do not run it yourself: ${same('open')}`,
+    open: 'Pelote runs, but no page asked it anything for a minute: it may be closed. Ask the person to open the address that "pelote open" printed in its terminal.' };
+  const look = () => unseen[present(home) ?? 'none'];
+  // Written at once and whole: the answer is given only when it really went out.
+  const give = note => print(jsonLine(note));
   const print = line => {
     const text = Buffer.from(line + '\n');
     for (let sent = 0, tries = 0; sent < text.length;) try { sent += writeSync(1, text, sent); } catch (error) {
@@ -470,16 +487,25 @@ else if (command === 'open') {
   };
   try {
     if (asking.wait) {
-      const status = await waitAnswer(asking.wait, home, asking.seconds, give);
+      // After the first look: an answer that is there already needs no page.
+      let told;
+      const late = setTimeout(() => { told = look(); if (told) console.error(told); }, 200);
+      const status = await waitAnswer(asking.wait, home, asking.seconds, give).finally(() => clearTimeout(late));
       if (status !== 'answered') give({ status });
       process.exitCode = { answered: 0, waiting: 3, already_read: 4, unknown: 4 }[status];
       if (status === 'waiting') console.error(`No answer yet. This is not a yes. To go on waiting, run: ${again(asking.wait)}`);
+      const now = status === 'waiting' ? look() : told;
+      if (now !== told) console.error(now ?? 'A page of Pelote is open now.');
       if (status === 'already_read') console.error('An agent already read this answer, and it is given only once. It may have been stopped before it showed it: if you do not have the answer, ask again.');
       if (status === 'unknown') console.error('No question has this identifier. It may be over: a question stays for a day. This is not a yes.');
     } else {
-      const id = openAsk(asking, home, projectHere(), id => { try { print(id); } catch (error) { throw Object.assign(error, { untold: true }); } });
+      const first = !isUsed(home), id = openAsk(asking, home, projectHere(), id => { try { print(id); } catch (error) { throw Object.assign(error, { untold: true }); } });
       console.error(`The person answers on the page of "pelote open". To read the answer, run: ${again(id)}`);
       const old = (await import('./notify.mjs')).earlier(home);
+      // Before its first question, a Pelote that runs wrote nothing. It does within a second.
+      for (let i = 0; first && present(home) === undefined && i < 16; i++) await new Promise(done => setTimeout(done, 100));
+      const why = look();
+      if (why) console.error(why);
       if (old) console.error(`A Pelote of an earlier version still runs (process ${old}), and its page does not show choices. Ask the person to close it, and to start "pelote open" again.`);
     }
   } catch (error) {
@@ -531,8 +557,7 @@ else if (command === 'open') {
   if (results.some(r => r.left || ['elsewhere', 'failed', 'edited', 'lost', 'replaced', 'changed', 'linked', 'locked'].includes(r.state))) process.exitCode = 1;
 } else if (rest.includes('--json')) {
   try {
-    // JSON leaves these signs as they are, and a terminal obeys some of them.
-    console.log(JSON.stringify(liveSource()).replace(/[\p{Cc}\p{Cf}]/gu, sign => [...Array(sign.length).keys()].map(i => '\\u' + sign.charCodeAt(i).toString(16).padStart(4, '0')).join('')));
+    console.log(jsonLine(liveSource()));
     for (const line of silentClients()) console.error(line);
   // The words are those of the MCP server, which knows no installed command.
   } catch (error) { console.error(error.message.replaceAll('node pelote.mjs', () => me)); process.exitCode = 1; }

@@ -192,6 +192,9 @@ export function sweepAsks(home) {
   for (const name of names(home)) try { const folder = join(asksFolder(home), name); if (over(folder, day + 60_000)) erase(folder); } catch { /* erased meanwhile, or not readable: said elsewhere */ }
 }
 
+// What the page calls a question: its identifier is the right to read the answer, and never goes there.
+export const pageName = nameOf;
+
 // Gives the identifier. The images are copied now: what the person sees is what was there at this moment.
 // "tell" gets the identifier while the question is not there yet: nobody answers a question whose agent never knew its name.
 export function openAsk({ question, context, options }, home, { project, place }, tell = () => {}) {
@@ -309,6 +312,13 @@ export async function waitAnswer(id, home, seconds, give) {
     }
     await new Promise(done => setTimeout(done, Math.min(left, 300)));
   }
+}
+
+// Takes one question back, with its answer if it has one. Nothing of it stays, not even the folder that says "read".
+export function dropAsk(id, home) {
+  const folder = join(asksFolder(home), nameOf(id));
+  erase(folder);
+  erase(folder + '.read');
 }
 
 // Erases them all, for disconnect. False when there was none.

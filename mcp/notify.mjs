@@ -58,6 +58,13 @@ function runs(text, sure) {
 }
 // The number of the one that notifies, when it is of before.
 export const earlier = home => { const one = runs(noted(home)); return one?.old ? one.pid : undefined; };
+// Whether a Pelote that notifies runs. In a sandbox, its start time may be impossible to read: then it is taken for the one of the note.
+export function runningNote(home) {
+  const text = noted(home), one = runs(text, true);
+  if (!one) return false;
+  const began = startOf(one.pid);
+  return !began || began === JSON.parse(text).started;
+}
 // Erased only when it is a note of Pelote, even cut in the middle, or nothing at all: PELOTE_HOME may be a folder that holds other things.
 export function dropNote(home) {
   try { if (/^(\{"pid":\d+(,"started":"[^"]*"(,"level":\d+)?\}|[^}]*))?$/.test(readFileSync(noteOf(home), 'utf8'))) unlinkSync(noteOf(home)); } catch { /* none, or out of reach */ }

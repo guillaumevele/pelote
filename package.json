@@ -10,6 +10,6 @@
   "keywords": ["claude-code", "codex", "opencode", "mistral-vibe", "ai-agents", "coding-agents", "notifications", "cli", "local-first", "mcp"],
   "type": "module",
   "bin": { "pelote": "mcp/pelote.mjs" },
-  "files": ["mcp/*.mjs", "mcp/open-*.js", "mcp/open-*.css", "mcp/extras/*.sh", "!mcp/*.test.mjs", "!mcp/*.fixture.mjs", "docs/index.html", "ARTWORK.md", "CREDITS.md", "NOTICE"],
+  "files": ["mcp/*.mjs", "mcp/open-*.js", "mcp/open-*.css", "mcp/extras/*.sh", "mcp/demo/*.webp", "!mcp/*.test.mjs", "!mcp/*.fixture.mjs", "docs/index.html", "ARTWORK.md", "CREDITS.md", "NOTICE"],
   "engines": { "node": ">=20.19" }
 }

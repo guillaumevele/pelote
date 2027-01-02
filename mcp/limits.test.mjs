@@ -181,7 +181,7 @@ signal.signal(signal.SIGHUP, signal.SIG_IGN); signal.signal(signal.SIGTERM, sign
 f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); print('ready', flush=True); time.sleep(60)'''
 update = '''import os, signal, sys, time
 def told(*_):
-    with open(sys.argv[1], 'w') as f: f.write(str(time.monotonic() - float(sys.argv[2])))
+    with open(sys.argv[1], 'w') as f: f.write(str(time.time() - float(sys.argv[2])))
     os._exit(0)
 signal.signal(signal.SIGTERM, told); print('ready', flush=True); time.sleep(60)'''
 client = '''import json, os, subprocess, sys, time, tty
@@ -194,7 +194,7 @@ seen = b''
 while not seen.endswith(bytes([13])):
     k = os.read(0, 1); seen += k; os.write(1, k)
 # An update that needs a moment: cut, it could leave its work half done. It notes how long it had before it was told to stop.
-p = subprocess.Popen([sys.executable, '-c', UPDATE, os.environ['HOME'] + '/told', str(time.monotonic())], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, start_new_session=True)
+p = subprocess.Popen([sys.executable, '-c', UPDATE, os.environ['HOME'] + '/told', str(time.time())], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, start_new_session=True)
 p.stdout.readline()
 print('Weekly limit \\u2502 \\u2588\\u2591 33% \\u2502 Resets: December 30, 01:21', flush=True); os.read(0, 1)'''
 path = home + '/grok'
