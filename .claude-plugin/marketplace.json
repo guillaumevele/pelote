@@ -1,0 +1,15 @@
+{
+  "name": "pelote",
+  "description": "Pelote, by Guillaume Velé",
+  "owner": {
+    "name": "Guillaume Velé",
+    "url": "https://github.com/guillaumevele"
+  },
+  "plugins": [
+    {
+      "name": "pelote",
+      "source": "./plugins/pelote",
+      "description": "Your agent shows you 2 to 4 images or texts side by side on a page of your computer. You click one, and it gets your choice. Needs the pelote command, on macOS or Linux."
+    }
+  ]
+}

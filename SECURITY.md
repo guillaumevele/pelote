@@ -10,6 +10,8 @@ Only the latest version is corrected. [What changed](CHANGELOG.md) says when an 
 - **It writes** in `~/.pelote`, readable by you only. That includes the questions of `pelote ask`, a copy of their images, and the choice that you click: this click is the only thing that the page can write. `pelote connect` also adds its hooks to the settings of your tools, after it asks you, and `pelote disconnect` takes them out. `pelote setup` adds a skill for Claude Code and for Codex, and a rule for Codex, in files of their own, after it shows them and asks you: they let these agents run `ask` of this very copy of Pelote, and nothing else, without asking each time. For Codex, this is outside its sandbox. [What that allows](mcp/README.md#for-your-agents). The optional plan limits keep their results in `~/.cache/pelote`.
 - **It sends nothing by itself.** The page is served on `127.0.0.1` only, at an address with a key. Two options ask other services, through tools you already have: [GitHub issues](mcp/README.md#your-other-decisions-in-the-same-list) through `gh`, and [plan limits](mcp/README.md#plan-limits) through each client. With the MCP server, your client may pass what it reads to its model.
 
+[Privacy](PRIVACY.md) says the same in one page.
+
 `~/.pelote` can hold copies of your settings, with the keys written in them: do not share it. [What is kept](mcp/LIMITS.md#what-is-kept)
 
 ## What counts as a flaw

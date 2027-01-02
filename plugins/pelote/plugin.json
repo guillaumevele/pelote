@@ -1,0 +1,54 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pelote",
+  "version": "1.0.0",
+  "description": "Your agent shows you 2 to 4 images or texts side by side on a page of your computer. You click one, and it gets your choice. Needs the pelote command, on macOS or Linux.",
+  "author": {
+    "name": "Guillaume Velé",
+    "url": "https://github.com/guillaumevele"
+  },
+  "homepage": "https://github.com/guillaumevele/pelote#readme",
+  "repository": "https://github.com/guillaumevele/pelote",
+  "license": "Apache-2.0",
+  "keywords": [
+    "choose",
+    "compare",
+    "images",
+    "design",
+    "screenshots",
+    "variants",
+    "human-in-the-loop",
+    "local-first"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Pelote",
+        "shortDescription": "See the choices, then click",
+        "longDescription": "When your agent has made several covers, logos, screenshots, layouts, titles or first lines, Pelote lets you see them before you choose. The agent puts 2 to 4 images or texts side by side on a page of your own computer. You enlarge them, click the one you prefer, or none of them, and add a comment. The agent gets your answer and goes on.\n\nSilence is never taken for a yes, and only your click answers.\n\nFor people who work with an agent on their own computer. It needs the pelote command, which you install yourself, and Node.js 20.19 or later, on macOS or Linux. It does not work in cloud threads, nor on Windows. It is not made to approve a payment, a publication or a deletion.\n\nPelote sends nothing itself and has no account. The agent receives your choice and your comment, as it receives what you type.",
+        "developerName": "Guillaume Velé",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Show images or texts side by side",
+          "Return the choice that you click"
+        ],
+        "websiteURL": "https://github.com/guillaumevele/pelote",
+        "supportURL": "https://github.com/guillaumevele/pelote/issues",
+        "privacyPolicyURL": "https://github.com/guillaumevele/pelote/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/guillaumevele/pelote/blob/main/LICENSE",
+        "defaultPrompt": [
+          "Write three first lines for a short story about the sea, and let me choose one.",
+          "Make three versions of this icon and let me pick.",
+          "Show me these screenshots side by side, and ask which one to keep."
+        ],
+        "brandColor": "#145FEC",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "publication": {
+        "release_notes": "First version: show 2 to 4 images or texts, and get back the one that the person clicks."
+      }
+    }
+  }
+}

@@ -10,6 +10,8 @@ New:
 
 - `pelote demo --ask` opens a real choice between three covers, and shows your answer in the terminal.
 - `pelote setup` teaches Claude Code and Codex to show you choices with `pelote ask`. It shows each file that it adds and what it allows, asks first, and changes no file of yours. The rule that lets Codex run it outside its sandbox has a question of its own. `pelote disconnect` takes it out.
+- A plugin gives the same instructions to Claude Code, Codex and Antigravity, without any permission. [The plugin](plugins/pelote/README.md)
+- [Privacy](PRIVACY.md) says in one page what Pelote keeps, and who receives something.
 - `pelote ask` says when no Pelote runs, or when its page seems closed, and gives the command to open it. Its standard output, its JSON and its exit codes are the same.
 
 Changed:

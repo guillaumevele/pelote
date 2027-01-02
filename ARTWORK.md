@@ -5,7 +5,7 @@ Everything in this repository is under the [Apache License 2.0](LICENSE): the co
 Only what follows is not covered by it. It is © 2026 Guillaume Velé, all rights reserved:
 
 - The Pelote name.
-- The cat and the app icon, everywhere they appear.
+- The cat and the app icon, everywhere they appear, `plugins/pelote/assets/` included.
 - The landscapes, pictures and video inside `docs/index.html`.
 - The three covers of `mcp/demo/`, which `pelote demo --ask` shows.
 - The pictures of `assets/`, `docs/partage.png` and `docs/ic/`, the films in `docs/film/`, and the drawings shown by `docs/Icones.html` and `docs/Planche.html`.
