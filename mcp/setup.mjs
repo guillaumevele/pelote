@@ -48,7 +48,7 @@ export const skill = (command, more = '') => `---\nname: ${skillName}\ndescripti
 // What a person pastes to see a first choice. The README gives the same words.
 export const firstTry = 'Write three first lines for a short story about the sea, and let me choose one on the page of Pelote.';
 export const setupTools = ['claude', 'codex'];
-// The file for one settings folder of one tool. Codex gets no rule: with one, its shell starts outside the sandbox, and so does what its variables load, such as BASH_ENV.
+// The file for one settings folder of one tool. Codex gets no rule: with one, each "pelote ask" would start a shell outside the sandbox without a question, and that shell first loads the file of BASH_ENV, which an agent may be able to change.
 const fileOf = (id, folder) => join(id === 'claude' ? folder : join(homedir(), '.agents'), 'skills', skillName, 'SKILL.md');
 const textOf = (id, words) => skill(typed(words), id === 'claude' ? `allowed-tools:\n  - Bash(${typed(words)} *)\n` : '');
 

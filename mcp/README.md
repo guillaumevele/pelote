@@ -276,7 +276,7 @@ It teaches Claude Code and Codex to use `pelote ask`, in all your projects. It s
 | Tool | What it adds | What happens then |
 | --- | --- | --- |
 | Claude Code | A [skill](https://code.claude.com/docs/en/skills), `~/.claude/skills/let-user-choose-between-images-or-texts/SKILL.md` | Claude Code asks you whether it may use the skill. While Claude follows it, `pelote ask` runs without asking you |
-| Codex | The same [skill](https://developers.openai.com/codex/skills), in `~/.agents/skills` | Codex asks you before it runs `pelote ask`, which has to write outside its sandbox |
+| Codex | The same [skill](https://developers.openai.com/codex/skills), in `~/.agents/skills` | Codex asks you each time it runs `pelote ask`, which has to write outside its sandbox: once to show the choice, once to read your answer. It offers not to ask again |
 
 - **No file of yours is changed**: neither your settings, nor a `CLAUDE.md` or an `AGENTS.md`. A file of the same name that Pelote did not write, or that you changed, is never replaced nor erased.
 - **Nothing else is allowed.** Not `pelote open`, `connect` nor `setup`, nor a command that is joined to `pelote ask`. But `pelote ask` itself can show you any PNG, JPEG or WebP image that your account can read.

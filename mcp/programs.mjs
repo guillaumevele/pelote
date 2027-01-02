@@ -16,7 +16,9 @@ export const program = (name, path) => folders(path).map(folder => join(folder, 
 export function inProject(path) {
   const number = one => { try { const { dev, ino } = statSync(one, { bigint: true }); return `${dev} ${ino}`; } catch { /* not there yet */ } };
   const home = new Set();
-  for (let at = realpathSync(homedir()); ; at = dirname(at)) { home.add(number(at)); if (at === dirname(at)) break; }
+  let house = homedir();
+  try { house = realpathSync(house); } catch { /* not there yet */ }
+  for (let at = house; ; at = dirname(at)) { home.add(number(at)); if (at === dirname(at)) break; }
   let root;
   for (let at = realpathSync(process.cwd()); !home.has(number(at)); at = dirname(at)) if (!root || existsSync(join(at, '.git'))) root = number(at);
   const rest = resolve(path).split('/').slice(1);

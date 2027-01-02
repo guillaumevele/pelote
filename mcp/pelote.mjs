@@ -347,7 +347,11 @@ async function setup(options) {
     return 1;
   }
   const home = peloteHome(), node = lastingNode(), words = askWords({ node, file: import.meta.filename, state: process.env.PELOTE_HOME && home });
-  for (const [what, path, bad] of [['This Node.js', node, node.includes('/node_modules/')], ['This Pelote', import.meta.filename], ['The folder of PELOTE_HOME', home]]) if (bad || inProject(path)) {
+  if (node.includes('/node_modules/') && !/\/(lib|global(\/[^/]+)*)\/node_modules\//.test(node)) {
+    console.log(`npm installed this Node.js for one folder only, or for npx, so it may change or go away, and nothing was changed:\n  ${node}\nUse the Node.js of your computer, then run setup again.`);
+    return 1;
+  }
+  for (const [what, path] of [['This Node.js', node], ['This Pelote', import.meta.filename], ['The folder of PELOTE_HOME', home]]) if (inProject(path)) {
     console.log(`${what} is in the project of this folder, where an agent can write, so nothing was changed:\n  ${path}\nUse one that is outside your projects, then run setup again.`);
     return 1;
   }
@@ -371,7 +375,7 @@ async function setup(options) {
     console.log('\nEach file also gets a last line, so that "pelote disconnect" can recognize and remove it. No other file of these tools is changed.' +
       '\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n' +
       (todo.some(({ id }) => id === 'claude') ? '\nClaude Code will run "pelote ask" without asking you, only while it follows this skill.' : '') +
-      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you before it runs "pelote ask", which has to write outside its sandbox. Pelote adds no rule to skip this question.' : '') +
+      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you each time it runs "pelote ask", which has to write outside its sandbox. Pelote adds no rule to skip this question.' : '') +
       '\n"pelote ask" can show you any image that your account can read.\n');
     if (!options.yes && !await agreed()) return 1;
   }

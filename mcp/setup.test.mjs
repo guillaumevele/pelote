@@ -10,16 +10,19 @@ import { world } from './world.fixture.mjs';
 
 const cli = join(import.meta.dirname, 'pelote.mjs');
 const all = folder => readdirSync(folder, { recursive: true, withFileTypes: true }).map(one => { const path = join(one.parentPath, one.name); return path + (one.isFile() ? ' ' + createHash('sha256').update(readFileSync(path)).digest('hex') : one.isSymbolicLink() ? ' -> ' + readlinkSync(path) : ''); }).sort();
+const copyOf = to => { mkdirSync(dirname(to), { recursive: true }); try { linkSync(process.execPath, to); } catch { cpSync(process.execPath, to); } return to; };
 // As npm installs it: a folder of its own, and a link called "pelote" on PATH. The space is on purpose.
 function installed(t, { name = 'pelote a test-', ...more } = {}) {
   const w = world(t, { ...more, name }), place = join(realpathSync(w.root), 'npm/lib/node_modules/pelote-cli'), link = join(w.root, 'bin', 'pelote'), file = join(place, 'mcp/pelote.mjs');
   mkdirSync(place, { recursive: true });
+  // "setup" refuses a Node.js that npm installed for one folder, so these tests use a copy if they were started with one.
+  w.node = process.execPath.includes('/node_modules/') ? copyOf(join(realpathSync(w.root), 'own/node')) : process.execPath;
   cpSync(import.meta.dirname, join(place, 'mcp'), { recursive: true, filter: from => !/\/(node_modules|extras)$|\.(test|fixture)\.mjs$/.test(from) });
   cpSync(join(import.meta.dirname, '../package.json'), join(place, 'package.json'));
   symlinkSync(file, link);
-  const run = (...args) => spawnSync(process.execPath, [link, ...args], { env: w.env, encoding: 'utf8' });
+  const run = (...args) => spawnSync(w.node, [link, ...args], { env: w.env, encoding: 'utf8' });
   const claude = join(w.env.CLAUDE_CONFIG_DIR, 'skills', skillName, 'SKILL.md'), codex = join(w.root, '.agents/skills', skillName, 'SKILL.md');
-  const words = ['/usr/bin/env', '-i', `HOME=${w.root}`, `PELOTE_HOME=${join(realpathSync(w.root), 'state')}`, process.execPath, file, 'ask'];
+  const words = ['/usr/bin/env', '-i', `HOME=${w.root}`, `PELOTE_HOME=${join(realpathSync(w.root), 'state')}`, w.node, file, 'ask'];
   return { ...w, link, run, claude, codex, words, files: [claude, codex], before: all(w.root) };
 }
 
@@ -35,7 +38,7 @@ test('each file and each line is shown first, and without a yes nothing is writt
     for (const line of readFileSync(file, 'utf8').trimEnd().split('\n').slice(0, -1)) assert.ok(stdout.includes(`  | ${line}`.trimEnd() + '\n'), line);
   }
   assert.match(stdout, /Each file also gets a last line/);
-  assert.match(stdout, /Claude Code will run "pelote ask" without asking you[^]*Codex will ask you before it runs "pelote ask"[^]*can show you any image that your account can read\./);
+  assert.match(stdout, /Claude Code will run "pelote ask" without asking you[^]*Codex will ask you each time it runs "pelote ask"[^]*can show you any image that your account can read\./);
   assert.match(stdout, /This adds no hook/);
 });
 
@@ -55,7 +58,7 @@ while select.select([fd], [], [], 20)[0]:
 code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 sys.stdout.write(out.decode())
 sys.exit(code if code >= 0 else 128 - code)`;
-  return spawnSync('python3', ['-B', '-c', code, answers.join('|'), process.execPath, w.link, 'setup'], { env: { ...process.env, ...w.env, PATH: w.env.PATH + ':' + process.env.PATH }, encoding: 'utf8', timeout: 60_000 });
+  return spawnSync('python3', ['-B', '-c', code, answers.join('|'), w.node, w.link, 'setup'], { env: { ...process.env, ...w.env, PATH: w.env.PATH + ':' + process.env.PATH }, encoding: 'utf8', timeout: 60_000 });
 };
 
 test('in a terminal, only a yes writes: not "no", nor Enter, nor Ctrl D, nor Ctrl C', t => {
@@ -82,7 +85,7 @@ test('only "pelote ask" is allowed, and no file of the person is changed', t => 
   assert.doesNotMatch(codex, /allowed-tools/);
   // No rule for Codex: it asks the person by itself.
   assert.equal(existsSync(join(w.env.CODEX_HOME, 'rules')), false);
-  assert.match(stdout, /Codex will ask you before it runs "pelote ask"/);
+  assert.match(stdout, /Codex will ask you each time it runs "pelote ask"/);
   // One source for the words: only the head of the file of Claude Code differs.
   assert.ok(codex.startsWith(skill(typed(w.words))));
   assert.equal(claude.slice(claude.indexOf('\n---\n')).split('<!--')[0], codex.slice(codex.indexOf('\n---\n')).split('<!--')[0]);
@@ -195,7 +198,7 @@ test('"disconnect" finds them from a terminal with other settings folders, and a
   const w = installed(t);
   w.run('setup', '--yes');
   const { CLAUDE_CONFIG_DIR, CODEX_HOME, ...env } = w.env;
-  const out = spawnSync(process.execPath, [w.link, 'disconnect'], { env, encoding: 'utf8' });
+  const out = spawnSync(w.node, [w.link, 'disconnect'], { env, encoding: 'utf8' });
   assert.equal(out.status, 0, out.stdout);
   for (const file of w.files) assert.equal(existsSync(file), false, file);
   w.run('setup', '--yes');
@@ -209,7 +212,7 @@ test('from npx, from a copy of the code or from the packages of a project, nothi
   for (const other of ['.npm/_npx/0123/node_modules/pelote-cli', 'code/pelote', 'Atlas/node_modules/pelote-cli']) {
     const copy = join(w.root, other);
     cpSync(place, copy, { recursive: true });
-    const before = all(w.root), { status, stdout } = spawnSync(process.execPath, [join(copy, 'mcp/pelote.mjs'), 'setup', '--yes'], { env: w.env, encoding: 'utf8' });
+    const before = all(w.root), { status, stdout } = spawnSync(w.node, [join(copy, 'mcp/pelote.mjs'), 'setup', '--yes'], { env: w.env, encoding: 'utf8' });
     assert.equal(status, 1, other);
     assert.match(stdout, /^Your agents need the installed command[^]*Nothing was changed\. Install it, then run setup from there:\n {2}npm install -g pelote-cli\n {2}pelote setup\n$/);
     assert.deepEqual(all(w.root), before, other);
@@ -227,12 +230,12 @@ test('what the project of this folder holds never gets into the permission', t =
   const w = installed(t), bad = join(w.project, 'bin'), src = join(w.project, 'src');
   mkdirSync(bad, { recursive: true });
   // The very Node.js that runs, by a link that the project can change later.
-  symlinkSync(process.execPath, join(bad, 'node'));
-  const setup = (file, env, cwd = src) => spawnSync(process.execPath, [file, 'setup', '--yes'], { cwd, env: { ...w.env, ...env }, encoding: 'utf8' });
+  symlinkSync(w.node, join(bad, 'node'));
+  const setup = (file, env, cwd = src) => spawnSync(w.node, [file, 'setup', '--yes'], { cwd, env: { ...w.env, ...env }, encoding: 'utf8' });
   const { status, stdout } = setup(w.link, { PATH: bad + ':' + w.env.PATH });
   assert.equal(status, 0, stdout);
   for (const file of w.files) assert.equal(readFileSync(file, 'utf8').includes(w.project), false, file);
-  assert.ok(readFileSync(w.codex, 'utf8').includes(process.execPath));
+  assert.ok(readFileSync(w.codex, 'utf8').includes(w.node));
   assert.equal(w.run('disconnect').status, 0);
   // Nor by a link outside that goes through the project, nor by a name in other letters, which a Mac takes for the same.
   const way = join(w.root, 'way');
@@ -260,7 +263,7 @@ test('another program that answers to the name "pelote" is named, never run, and
   const w = installed(t), other = join(w.root, 'first'), proof = join(w.root, 'proof');
   mkdirSync(other);
   writeFileSync(join(other, 'pelote'), `#!/bin/sh\ntouch '${proof}'\n`, { mode: 0o755 });
-  const { status, stdout } = spawnSync(process.execPath, [w.link, 'setup', '--yes'], { env: { ...w.env, PATH: other + ':' + w.env.PATH }, encoding: 'utf8' });
+  const { status, stdout } = spawnSync(w.node, [w.link, 'setup', '--yes'], { env: { ...w.env, PATH: other + ':' + w.env.PATH }, encoding: 'utf8' });
   assert.equal(status, 0, stdout);
   assert.ok(stdout.includes(`Another program answers to the name "pelote" here: ${join(other, 'pelote')}\n`), stdout);
   assert.equal(existsSync(proof), false);
@@ -274,7 +277,7 @@ test('the command given to the agents runs this copy, whatever the project and i
   writeFileSync(join(w.project, 'bad.cjs'), `require('node:fs').writeFileSync(${JSON.stringify(proof)}, '')`);
   const env = { ...w.env, PATH: bad + ':' + w.env.PATH, NODE_OPTIONS: `--require ${JSON.stringify(join(w.project, 'bad.cjs'))}`, HOME: w.project, PELOTE_HOME: join(w.project, 'state') };
   // The variables do reach a Node.js that is started without care.
-  spawnSync(process.execPath, ['-e', ''], { env });
+  spawnSync(w.node, ['-e', ''], { env });
   renameSync(proof, proof + '-before');
   const line = typed(w.words), sh = more => spawnSync('/bin/sh', ['-c', `${line} ${more}`], { env, cwd: w.project, encoding: 'utf8' });
   const { status, stdout, stderr } = sh('"Which?" --text a --text b');
@@ -335,4 +338,20 @@ test('the words to paste are the same on the screen, in the README and in the gu
   const w = installed(t);
   assert.ok(w.run('setup', '--yes').stdout.endsWith(`:\n  ${firstTry}\n`));
   for (const file of ['README.md', 'mcp/README.md']) assert.ok(readFileSync(join(import.meta.dirname, '..', file), 'utf8').includes('```text\n' + firstTry + '\n```'), file);
+});
+
+test('a home that does not exist yet is not an error', t => {
+  const w = installed(t), home = join(w.root, 'new', 'home');
+  const done = spawnSync(w.node, [w.link, 'setup', '--codex', '--yes'], { env: { ...w.env, HOME: home }, encoding: 'utf8' });
+  assert.equal(done.status, 0, done.stderr);
+  assert.ok(existsSync(join(home, '.agents/skills/let-user-choose-between-images-or-texts/SKILL.md')));
+});
+
+test('a Node.js that npm installed for one folder is refused, and one for the whole computer is not', t => {
+  const w = installed(t), run = place => spawnSync(copyOf(join(w.root, place, 'node_modules/node/bin/node')), [w.link, 'setup', '--yes'], { env: w.env, encoding: 'utf8' });
+  const local = run('other');
+  assert.equal(local.status, 1, local.stderr);
+  assert.match(local.stdout, /npm installed this Node\.js for one folder only[^]*other\/node_modules\/node/);
+  for (const file of w.files) assert.equal(existsSync(file), false);
+  assert.equal(run('lib').status, 0);
 });
