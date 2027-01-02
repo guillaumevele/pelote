@@ -15,7 +15,7 @@ const about = 'Shows the person 2 to 4 images or texts side by side, and gives b
 // Here every word is fixed and no variable gets in, so the permission is for this copy of Pelote and for nothing else.
 export const askWords = ({ node, file, home = homedir(), state }) => ['/usr/bin/env', '-i', `HOME=${home}`, ...state ? [`PELOTE_HOME=${state}`] : [], node, file, 'ask'];
 export const typed = words => words.map(word => /^[\p{L}\p{N}_@+=,./-]+$/u.test(word) ? word : `'${word}'`).join(' ');
-// In a rule, any other sign could mean something else.
+// In a permission, any other sign could mean something else.
 export const plainWords = words => words.every(word => /^[\p{L}\p{N}_@+=,./ -]+$/u.test(word));
 
 // The same words for every tool. A copy that does not come from "pelote setup" keeps the short command.
@@ -28,7 +28,7 @@ Pelote shows the choices on a page of this computer, and the person clicks one. 
 ${command}
 \`\`\`
 
-Write it exactly like this each time, and alone: no variable, no \`$(...)\`, no \`&&\`, no pipe and no redirection. Any of these would need another permission.
+Write it exactly like this each time, and alone: no variable, no \`$(...)\`, no \`&&\`, no pipe and no redirection. Any of these would need another permission. In a sandbox, the command has to write outside: ask the person at once for the right to run it there.
 
 1. Ask, with 2 to 4 choices. After the command, write the question, then \`--image FILE\` for each PNG, JPEG or WebP file, or \`--text "WORDS"\`:
 
@@ -40,35 +40,22 @@ Write it exactly like this each time, and alone: no variable, no \`$(...)\`, no 
 4. \`"status":"waiting"\`: there is no answer yet. This is not a yes. Run the same line again. If you have to stop, give the person the identifier and leave the choice open.
 5. Anything else: you have no answer. Ask again, or ask the person here.
 
-If the command is not found, or prints no identifier, do not install nor repair anything. If your sandbox stopped it, you may ask the person for the right to run it outside. Otherwise tell them what it said, and that Pelote is at https://github.com/guillaumevele/pelote: they may have to install it, or to run its setup again. Then ask your question here.
+If the command is not found, or prints no identifier, do not install nor repair anything. Tell the person what it said, and that Pelote is at https://github.com/guillaumevele/pelote: they may have to install it, or to run its setup again. Then ask your question here.
 
 Do not run \`pelote open\`, do not open the page of Pelote, and do not touch its folder: only the person answers. To publish, to pay or to delete, ask in this tool, and not with Pelote.
 `;
 export const skill = (command, more = '') => `---\nname: ${skillName}\ndescription: ${about}\n${more}---\n${skillBody(command)}`;
-const rule = words => `# Lets Codex run "pelote ask" without asking each time, outside its sandbox. Nothing else of Pelote.
-prefix_rule(
-    pattern = ${JSON.stringify(words)},
-    decision = "allow",
-    justification = "Shows a choice to the person on a page of this computer, and gives back their answer.",
-    match = [${JSON.stringify(typed(words) + ' --wait 0123456789abcdef01234567')}],
-    not_match = ["pelote ask", ${JSON.stringify(typed([...words.slice(0, -1), 'open']))}],
-)
-`;
-
 // What a person pastes to see a first choice. The README gives the same words.
 export const firstTry = 'Write three first lines for a short story about the sea, and let me choose one on the page of Pelote.';
 export const setupTools = ['claude', 'codex'];
-// The files for one settings folder of one tool.
-const filesOf = (id, folder, words = []) => id === 'claude'
-  ? [{ id, what: 'a skill', file: join(folder, 'skills', skillName, 'SKILL.md'), text: skill(typed(words), `allowed-tools:\n  - Bash(${typed(words)} *)\n`), sign: html }]
-  : [{ id, what: 'a skill', file: join(homedir(), '.agents', 'skills', skillName, 'SKILL.md'), text: skill(typed(words)), sign: html },
-    { id, rule: true, what: 'a rule', file: join(folder, 'rules', 'pelote.rules'), text: rule(words), sign: hash }];
-const html = words => `\n<!-- ${words} -->\n`, hash = words => `\n# ${words}\n`;
+// The file for one settings folder of one tool. Codex gets no rule: with one, its shell starts outside the sandbox, and so does what its variables load, such as BASH_ENV.
+const fileOf = (id, folder) => join(id === 'claude' ? folder : join(homedir(), '.agents'), 'skills', skillName, 'SKILL.md');
+const textOf = (id, words) => skill(typed(words), id === 'claude' ? `allowed-tools:\n  - Bash(${typed(words)} *)\n` : '');
 
 // "made" counts the folders that were made for this file: they go with it, when nothing else is in them.
 const mark = (text, made) => createHash('sha256').update(`${made}\n${text}`).digest('hex').slice(0, 24);
-const signed = ({ text, sign }, made) => text + sign(`Written by "pelote setup" (${made}-${mark(text, made)}). "pelote disconnect" removes this file, unless you change it.`);
-const signature = /\n(?:<!--|#) Written by "pelote setup" \((\d)-([0-9a-f]{24})\)\. "pelote disconnect" removes this file, unless you change it\.(?: -->)?\n$/;
+const signed = (text, made) => `${text}\n<!-- Written by "pelote setup" (${made}-${mark(text, made)}). "pelote disconnect" removes this file, unless you change it. -->\n`;
+const signature = /\n<!-- Written by "pelote setup" \((\d)-([0-9a-f]{24})\)\. "pelote disconnect" removes this file, unless you change it\. -->\n$/;
 
 // 'absent', 'ours' with what it says, 'changed' when Pelote wrote it and someone changed it, or 'other'.
 function look(file) {
@@ -90,14 +77,12 @@ export function planSetup(only, words) {
     if (tool.state === 'unknown') return { ...step, state: 'refused', why: 'its version could not be read' };
     if (tool.state === 'too-old') return { ...step, state: 'refused', why: `version ${tool.version} is too old, ${versions[id].least} or later is needed` };
     try {
-      const files = filesOf(id, settingsFolder(id, settingsFile(id)), words).map(one => ({ ...one, now: look(one.file) }));
-      for (const { file, now } of files) {
-        if (now.state === 'changed') return { ...step, state: 'refused', file, why: 'you changed this file since Pelote wrote it, so it stays as it is. To start again, move it away, then run setup again' };
-        if (now.state === 'other') return { ...step, state: 'refused', file, why: 'Pelote did not write this file, so it stays as it is' };
-        // A skill of the person that is being written, for instance.
-        if (now.state === 'absent' && file.endsWith('SKILL.md') && existsSync(dirname(file)) && readdirSync(dirname(file)).length) return { ...step, state: 'refused', file: dirname(file), why: 'this folder already holds something else, so it stays as it is' };
-      }
-      return { ...step, files, state: files.every(({ now, text }) => now.state === 'ours' && now.text === text) ? 'already' : files.some(({ now }) => now.state === 'ours') ? 'update' : 'add' };
+      const file = fileOf(id, settingsFolder(id, settingsFile(id))), text = textOf(id, words), now = look(file), refused = (why, where = file) => ({ ...step, state: 'refused', file: where, why });
+      if (now.state === 'changed') return refused('you changed this file since Pelote wrote it, so it stays as it is. To start again, move it away, then run setup again');
+      if (now.state === 'other') return refused('Pelote did not write this file, so it stays as it is');
+      // A skill of the person that is being written, for instance.
+      if (now.state === 'absent' && existsSync(dirname(file)) && readdirSync(dirname(file)).length) return refused('this folder already holds something else, so it stays as it is', dirname(file));
+      return { ...step, file, text, now, state: now.state === 'absent' ? 'add' : now.text === text ? 'already' : 'update' };
     } catch (error) { return { ...step, state: 'refused', why: `its folder cannot be read (${error.code ?? error.message})` }; }
   });
 }
@@ -105,29 +90,24 @@ export function planSetup(only, words) {
 // Where the files went: the settings folder may be another one on the day of "disconnect".
 const listFile = home => join(home, 'setup.json');
 function listed(home) {
-  try { const { files } = JSON.parse(readFileSync(listFile(home), 'utf8')); return Array.isArray(files) ? files.filter(file => typeof file === 'string' && isAbsolute(file) && /\/(SKILL\.md|pelote\.rules)$/.test(file)) : []; } catch { return []; }
+  try { const { files } = JSON.parse(readFileSync(listFile(home), 'utf8')); return Array.isArray(files) ? files.filter(file => typeof file === 'string' && isAbsolute(file) && file.endsWith(`/${skillName}/SKILL.md`)) : []; } catch { return []; }
 }
 function save(file, text) {
   const draft = `${file}.pelote-${randomBytes(4).toString('hex')}`;
   try { writeFileSync(draft, text, { flag: 'wx' }); renameSync(draft, file); } catch (error) { try { unlinkSync(draft); } catch { /* not written */ } throw error; }
 }
 
-// Writes the files of one tool, all or none.
-export function applySetup({ files }, home) {
+// Writes the file of one tool: whole, or not at all.
+export function applySetup({ file, text, now }, home) {
   mkdirSync(home, { recursive: true, mode: 0o700 });
   // First: if this stops halfway, "disconnect" still knows where to look.
-  save(listFile(home), JSON.stringify({ files: [...new Set([...listed(home), ...files.map(({ file }) => file)])] }));
-  const written = [];
-  try {
-    for (const one of files) {
-      const now = look(one.file);
-      if (now.state !== one.now.state || now.text !== one.now.text) throw new Error('this file changed meanwhile');
-      let made = now.made ?? 0;
-      if (now.state === 'absent') for (let folder = dirname(one.file); !existsSync(folder); folder = dirname(folder)) made++;
-      mkdirSync(dirname(one.file), { recursive: true });
-      if (now.state === 'absent') { written.push(one.file); writeFileSync(one.file, signed(one, made), { flag: 'wx' }); } else save(one.file, signed(one, made));
-    }
-  } catch (error) { for (const file of written) try { take(file); } catch { /* said by the error */ } throw error; }
+  save(listFile(home), JSON.stringify({ files: [...new Set([...listed(home), file])] }));
+  const found = look(file);
+  if (found.state !== now.state || found.text !== now.text) throw new Error('this file changed meanwhile');
+  let made = found.made ?? 0;
+  if (found.state === 'absent') for (let folder = dirname(file); !existsSync(folder); folder = dirname(folder)) made++;
+  mkdirSync(dirname(file), { recursive: true });
+  save(file, signed(text, made));
 }
 
 // Removes one file of Pelote, and the folders that were made for it.
@@ -142,7 +122,7 @@ function take(file) {
 // For "disconnect". Looks where setup wrote, in the folders of this terminal, and in those that "connect" knows.
 export function undoSetup(home) {
   const folders = id => [settingsFolder(id, settingsFile(id)), join(homedir(), '.' + id), ...connections(home).filter(row => row.id === id).map(row => dirname(row.asked ?? row.file))];
-  const known = listed(home), files = [...new Set([...known, ...setupTools.flatMap(id => folders(id).flatMap(folder => filesOf(id, folder).map(({ file }) => file)))])];
+  const known = listed(home), files = [...new Set([...known, ...setupTools.flatMap(id => folders(id).map(folder => fileOf(id, folder)))])];
   const results = files.flatMap(file => {
     try { const state = take(file); return state === 'absent' || state === 'other' && !known.includes(file) ? [] : [{ file, state }]; } catch (error) { return [{ file, state: 'failed', why: error.code ?? error.message }]; }
   });

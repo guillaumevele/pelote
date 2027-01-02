@@ -271,16 +271,16 @@ With `npx`, the line starts from your home folder: give the full address of each
 pelote setup
 ```
 
-It teaches Claude Code and Codex to use `pelote ask`, in all your projects. It shows each file, line by line, and asks before it writes. Add `--claude` or `--codex` for one of them. Run it from the [installed command](#install-the-command): your agents get the address of that copy. The rule of Codex has a question of its own, and you can say no to it.
+It teaches Claude Code and Codex to use `pelote ask`, in all your projects. It shows each file, line by line, and asks before it writes. Add `--claude` or `--codex` for one of them. Run it from the [installed command](#install-the-command): your agents get the address of that copy.
 
-| Tool | What it adds | What that allows |
+| Tool | What it adds | What happens then |
 | --- | --- | --- |
-| Claude Code | A [skill](https://code.claude.com/docs/en/skills), `~/.claude/skills/let-user-choose-between-images-or-texts/SKILL.md` | `pelote ask` runs without asking you, while Claude follows this skill |
-| Codex | The same skill in `~/.agents/skills`, and a [rule](https://developers.openai.com/codex/rules), `~/.codex/rules/pelote.rules` | `pelote ask` runs without asking you, in every project and outside the sandbox. Without the rule, Codex asks you each time |
+| Claude Code | A [skill](https://code.claude.com/docs/en/skills), `~/.claude/skills/let-user-choose-between-images-or-texts/SKILL.md` | Claude Code asks you whether it may use the skill. While Claude follows it, `pelote ask` runs without asking you |
+| Codex | The same [skill](https://developers.openai.com/codex/skills), in `~/.agents/skills` | Codex asks you before it runs `pelote ask`, which has to write outside its sandbox |
 
 - **No file of yours is changed**: neither your settings, nor a `CLAUDE.md` or an `AGENTS.md`. A file of the same name that Pelote did not write, or that you changed, is never replaced nor erased.
-- **Nothing else is allowed.** Not `pelote open`, `connect` nor `setup`, and Codex keeps in its sandbox a command that is joined to `pelote ask`. But `pelote ask` itself can show you any PNG, JPEG or WebP image that your account can read.
-- **A project cannot take the place of Pelote.** What is allowed is one long command: the whole address of Node.js and of this Pelote, started without any variable. Another `pelote` or `node` in a project, its PATH or its `NODE_OPTIONS` change nothing. [Its limits](LIMITS.md#what-setup-adds)
+- **Nothing else is allowed.** Not `pelote open`, `connect` nor `setup`, nor a command that is joined to `pelote ask`. But `pelote ask` itself can show you any PNG, JPEG or WebP image that your account can read.
+- **Another `pelote` in a project is not used.** The skill holds one long command: the whole address of Node.js and of this Pelote, which starts without any variable of the project. [Its limits](LIMITS.md#what-setup-adds)
 - **It adds no hook.** To see who waits for you, there is [`pelote connect`](#connect-your-tools), apart.
 - **To take it out**, run `pelote disconnect`, even if you never ran `connect`. It also does what [Taking it out](#taking-it-out) says.
 

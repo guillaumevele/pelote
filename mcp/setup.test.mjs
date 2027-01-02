@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { program } from './programs.mjs';
 import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { firstTry, skill, skillName, typed } from './setup.mjs';
@@ -19,9 +18,9 @@ function installed(t, { name = 'pelote a test-', ...more } = {}) {
   cpSync(join(import.meta.dirname, '../package.json'), join(place, 'package.json'));
   symlinkSync(file, link);
   const run = (...args) => spawnSync(process.execPath, [link, ...args], { env: w.env, encoding: 'utf8' });
-  const claude = join(w.env.CLAUDE_CONFIG_DIR, 'skills', skillName, 'SKILL.md'), codex = join(w.root, '.agents/skills', skillName, 'SKILL.md'), rules = join(w.env.CODEX_HOME, 'rules/pelote.rules');
+  const claude = join(w.env.CLAUDE_CONFIG_DIR, 'skills', skillName, 'SKILL.md'), codex = join(w.root, '.agents/skills', skillName, 'SKILL.md');
   const words = ['/usr/bin/env', '-i', `HOME=${w.root}`, `PELOTE_HOME=${join(realpathSync(w.root), 'state')}`, process.execPath, file, 'ask'];
-  return { ...w, link, run, claude, codex, rules, words, files: [claude, codex, rules], before: all(w.root) };
+  return { ...w, link, run, claude, codex, words, files: [claude, codex], before: all(w.root) };
 }
 
 test('each file and each line is shown first, and without a yes nothing is written', t => {
@@ -36,7 +35,7 @@ test('each file and each line is shown first, and without a yes nothing is writt
     for (const line of readFileSync(file, 'utf8').trimEnd().split('\n').slice(0, -1)) assert.ok(stdout.includes(`  | ${line}`.trimEnd() + '\n'), line);
   }
   assert.match(stdout, /Each file also gets a last line/);
-  assert.match(stdout, /Codex will run "pelote ask" without asking you, in all your projects, outside its sandbox\. It can show you any image that your account can read\./);
+  assert.match(stdout, /Claude Code will run "pelote ask" without asking you[^]*Codex will ask you before it runs "pelote ask"[^]*can show you any image that your account can read\./);
   assert.match(stdout, /This adds no hook/);
 });
 
@@ -67,23 +66,9 @@ test('in a terminal, only a yes writes: not "no", nor Enter, nor Ctrl D, nor Ctr
     assert.notEqual(status, 0, JSON.stringify(answer));
     assert.deepEqual(all(w.root), w.before, JSON.stringify(answer));
   }
-  const { status, stdout } = typing(w, 'y\r', 'y\r');
+  const { status, stdout } = typing(w, 'y\r');
   assert.equal(status, 0, stdout);
   for (const file of w.files) assert.equal(existsSync(file), true);
-});
-
-test('the rule of Codex has its own question: without it, the rest works, and it can be added later', t => {
-  const w = installed(t), { status, stdout } = typing(w, 'y\r', 'n\r');
-  assert.equal(status, 0, stdout);
-  assert.match(stdout, /Add the rule of Codex\? \[y\/N\][^]*The rule was not added\.[^]*Codex: done\./);
-  assert.deepEqual(w.files.map(file => existsSync(file)), [true, true, false]);
-  // Only the rule is left to ask about.
-  const later = typing(w, 'y\r');
-  assert.equal(later.status, 0, later.stdout);
-  assert.doesNotMatch(later.stdout, /Go ahead/);
-  assert.equal(existsSync(w.rules), true);
-  assert.equal(w.run('disconnect').status, 0);
-  assert.deepEqual(all(w.root), w.before);
 });
 
 test('only "pelote ask" is allowed, and no file of the person is changed', t => {
@@ -92,11 +77,12 @@ test('only "pelote ask" is allowed, and no file of the person is changed', t => 
   const { status, stdout } = w.run('setup', '--yes');
   assert.equal(status, 0, stdout);
   for (const [file, text] of Object.entries(mine)) assert.equal(readFileSync(file, 'utf8'), text);
-  const claude = readFileSync(w.claude, 'utf8'), codex = readFileSync(w.codex, 'utf8'), rules = readFileSync(w.rules, 'utf8');
+  const claude = readFileSync(w.claude, 'utf8'), codex = readFileSync(w.codex, 'utf8');
   assert.equal(claude.match(/^allowed-tools:\n((?: {2}- .*\n)*)/m)[1], `  - Bash(${typed(w.words)} *)\n`);
   assert.doesNotMatch(codex, /allowed-tools/);
-  assert.equal(rules.match(/prefix_rule\(/g).length, 1);
-  assert.ok(rules.includes(`    pattern = ${JSON.stringify(w.words)},\n    decision = "allow",\n`), rules);
+  // No rule for Codex: it asks the person by itself.
+  assert.equal(existsSync(join(w.env.CODEX_HOME, 'rules')), false);
+  assert.match(stdout, /Codex will ask you before it runs "pelote ask"/);
   // One source for the words: only the head of the file of Claude Code differs.
   assert.ok(codex.startsWith(skill(typed(w.words))));
   assert.equal(claude.slice(claude.indexOf('\n---\n')).split('<!--')[0], codex.slice(codex.indexOf('\n---\n')).split('<!--')[0]);
@@ -120,7 +106,7 @@ test('twice is the same as once, and "disconnect" leaves the home as it was', t 
   assert.deepEqual(all(w.root), once);
   const out = w.run('disconnect');
   assert.equal(out.status, 0, out.stdout);
-  assert.equal(out.stdout.match(/Setup: removed\./g).length, 3);
+  assert.equal(out.stdout.match(/Setup: removed\./g).length, 2);
   assert.deepEqual(all(w.root), w.before);
 });
 
@@ -150,15 +136,13 @@ test('folders that were there stay, and so does what was put beside', t => {
 });
 
 test('a file that Pelote did not write is never replaced nor erased', t => {
-  for (const which of ['claude', 'codex', 'rules']) {
+  for (const which of ['claude', 'codex']) {
     const w = installed(t), file = w[which];
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, 'mine');
     const { stdout } = w.run('setup', '--yes');
     assert.match(stdout, /not set up, Pelote did not write this file, so it stays as it is\./);
     assert.equal(readFileSync(file, 'utf8'), 'mine');
-    // Nothing by halves: without its rule, the skill of Codex would only fail.
-    if (which !== 'claude') assert.deepEqual([existsSync(w.codex) && which !== 'codex', existsSync(w.rules) && which !== 'rules'], [false, false]);
     w.run('disconnect');
     assert.equal(readFileSync(file, 'utf8'), 'mine');
   }
@@ -177,7 +161,7 @@ test('a folder of that name that holds something else, and a link, are left alon
 });
 
 test('a file that was changed by hand is never replaced nor erased, and it is said', t => {
-  for (const which of ['claude', 'codex', 'rules']) for (const change of [text => text.replace('pelote', 'Pelotes'), text => text + '\nMy own line.\n', text => 'Mine first.\n' + text, text => text.replace(/\((\d)-/, (_, made) => `(${+made + 1}-`)]) {
+  for (const which of ['claude', 'codex']) for (const change of [text => text.replace('pelote', 'Pelotes'), text => text + '\nMy own line.\n', text => 'Mine first.\n' + text, text => text.replace(/\((\d)-/, (_, made) => `(${+made + 1}-`)]) {
     const w = installed(t), file = w[which];
     w.run('setup', '--yes');
     const changed = change(readFileSync(file, 'utf8'));
@@ -232,7 +216,7 @@ test('from npx, from a copy of the code or from the packages of a project, nothi
   }
 });
 
-test('an address with a sign that means something in a rule is refused', t => {
+test('an address with a sign that means something in a permission is refused', t => {
   const w = installed(t, { name: "pelote it's a test-" }), { status, stdout } = w.run('setup', '--yes');
   assert.equal(status, 1);
   assert.match(stdout, /An address here holds a sign that could change what a permission means, so nothing was changed/);
@@ -248,8 +232,18 @@ test('what the project of this folder holds never gets into the permission', t =
   const { status, stdout } = setup(w.link, { PATH: bad + ':' + w.env.PATH });
   assert.equal(status, 0, stdout);
   for (const file of w.files) assert.equal(readFileSync(file, 'utf8').includes(w.project), false, file);
-  assert.ok(readFileSync(w.rules, 'utf8').includes(JSON.stringify(process.execPath)));
+  assert.ok(readFileSync(w.codex, 'utf8').includes(process.execPath));
   assert.equal(w.run('disconnect').status, 0);
+  // Nor by a link outside that goes through the project, nor by a name in other letters, which a Mac takes for the same.
+  const way = join(w.root, 'way');
+  mkdirSync(way);
+  symlinkSync(join(bad, 'node'), join(way, 'node'));
+  const loud = w.project.toUpperCase();
+  for (const folder of [way, ...existsSync(loud) ? [join(loud, 'bin')] : []]) {
+    assert.equal(setup(w.link, { PATH: folder + ':' + w.env.PATH }).status, 0);
+    assert.equal(readFileSync(w.codex, 'utf8').includes(folder), false, folder);
+    assert.equal(w.run('disconnect').status, 0);
+  }
   // A Node.js, a Pelote or a folder of Pelote that is in the project: nothing is written.
   const copy = join(w.project, 'lib/node_modules/pelote-cli');
   cpSync(join(w.root, 'npm/lib/node_modules/pelote-cli'), copy, { recursive: true });
@@ -296,13 +290,13 @@ test('the command given to the agents runs this copy, whatever the project and i
 test('only one tool, a missing one, an old one', t => {
   const one = installed(t);
   assert.equal(one.run('setup', '--yes', '--codex').status, 0);
-  assert.deepEqual(one.files.map(file => existsSync(file)), [false, true, true]);
+  assert.deepEqual(one.files.map(file => existsSync(file)), [false, true]);
   const alone = installed(t, { codex: undefined });
   rmCodex(alone);
   const { status, stdout } = alone.run('setup', '--yes');
   assert.equal(status, 0);
   assert.match(stdout, /Codex: not on your PATH/);
-  assert.deepEqual(alone.files.map(file => existsSync(file)), [true, false, false]);
+  assert.deepEqual(alone.files.map(file => existsSync(file)), [true, false]);
   const old = installed(t, { claude: '2.0.0 (Claude Code)' });
   assert.match(old.run('setup', '--yes', '--claude').stdout, /version 2\.0\.0 is too old/);
   assert.deepEqual(all(old.root), old.before);
@@ -312,22 +306,22 @@ function rmCodex(w) { const file = join(w.root, 'bin/codex'); if (existsSync(fil
 
 test('a folder that cannot be written: nothing by halves, and it is said', { skip: process.getuid?.() === 0 && 'rights do not stop root' }, t => {
   const w = installed(t);
-  mkdirSync(join(w.env.CODEX_HOME, 'rules'), { recursive: true });
-  chmodSync(join(w.env.CODEX_HOME, 'rules'), 0o500);
+  mkdirSync(join(w.root, '.agents/skills'), { recursive: true });
+  chmodSync(join(w.root, '.agents/skills'), 0o500);
   const { status, stdout } = w.run('setup', '--yes');
-  chmodSync(join(w.env.CODEX_HOME, 'rules'), 0o700);
+  chmodSync(join(w.root, '.agents/skills'), 0o700);
   assert.equal(status, 1);
   assert.match(stdout, /Codex: not set up, this file cannot be written/);
-  assert.deepEqual(w.files.map(file => existsSync(file)), [true, false, false]);
+  assert.deepEqual(w.files.map(file => existsSync(file)), [true, false]);
 });
 
 test('a second name of a file of Pelote is not followed', t => {
   const w = installed(t);
   w.run('setup', '--yes');
-  linkSync(w.rules, join(w.root, 'second'));
+  linkSync(w.codex, join(w.root, 'second'));
   const { stdout } = w.run('disconnect');
   assert.match(stdout, /was left there/);
-  assert.equal(existsSync(w.rules), true);
+  assert.equal(existsSync(w.codex), true);
   // Nor a link that leads to one, in a folder of dotfiles for instance.
   const other = installed(t), kept = join(other.root, 'dotfiles.md');
   other.run('setup', '--yes');
@@ -341,16 +335,4 @@ test('the words to paste are the same on the screen, in the README and in the gu
   const w = installed(t);
   assert.ok(w.run('setup', '--yes').stdout.endsWith(`:\n  ${firstTry}\n`));
   for (const file of ['README.md', 'mcp/README.md']) assert.ok(readFileSync(join(import.meta.dirname, '..', file), 'utf8').includes('```text\n' + firstTry + '\n```'), file);
-});
-
-// Codex reads the rule itself, without an account and without a model.
-const codex = program('codex');
-test('the real Codex allows "pelote ask" with this rule, and nothing else', { skip: !codex && 'needs codex' }, t => {
-  const w = installed(t);
-  w.run('setup', '--yes');
-  const decision = words => JSON.parse(spawnSync(codex, ['execpolicy', 'check', '--rules', w.rules, '--', ...words], { env: { ...w.env, PATH: process.env.PATH }, encoding: 'utf8' }).stdout).decision;
-  assert.equal(decision([...w.words, 'Which?', '--text', 'a', '--text', 'b']), 'allow');
-  assert.equal(decision([...w.words, '--wait', '0123456789abcdef01234567']), 'allow');
-  const other = (i, word) => w.words.with(i, word);
-  for (const words of [['pelote', 'ask', 'x'], ['node', ...w.words.slice(5)], w.words.slice(4), other(1, '-S'), other(2, 'HOME=/tmp'), other(4, 'node'), other(5, './pelote.mjs'), ...['open', 'connect', 'setup', 'disconnect'].map(name => other(6, name))]) assert.equal(decision(words), undefined, words.join(' '));
 });

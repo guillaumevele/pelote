@@ -227,13 +227,13 @@ function chat(steps) {
 }
 
 // Nothing is written without a yes, typed in a terminal.
-async function agreed(question = 'Go ahead? [y/N] ', no = 'Nothing was changed.') {
+async function agreed() {
   if (!process.stdin.isTTY) { console.log('Nothing was changed. Run it in a terminal to review and confirm.'); return false; }
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await prompt.question(question).catch(() => '');
+  const answer = await prompt.question('Go ahead? [y/N] ').catch(() => '');
   prompt.close();
   const yes = /^y(es)?$/i.test(answer.trim());
-  if (!yes) console.log(no);
+  if (!yes) console.log('Nothing was changed.');
   return yes;
 }
 
@@ -341,7 +341,7 @@ async function connect(options) {
 
 // Everything is shown before the question: each file, each line, and what it lets an agent do.
 async function setup(options) {
-  // The agents get the address of this very copy, and may run it outside their sandbox: it must last, and be out of the projects where they write.
+  // The agents get the address of this very copy, and may run it without asking: it must last, and be out of the projects where they write.
   if (!/\/(lib|global(\/[^/]+)*)\/node_modules\/pelote-cli\/mcp\/pelote\.mjs$/.test(import.meta.filename)) {
     console.log(`Your agents need the installed command, and this is ${fetched ? 'the copy of npx, which goes away' : 'another copy'}:\n  ${import.meta.filename}\nNothing was changed. Install it, then run setup from there:\n  npm install -g pelote-cli\n  pelote setup`);
     return 1;
@@ -363,23 +363,17 @@ async function setup(options) {
     if (state === 'refused') console.log(`${name}: not set up, ${why}.${file ? `\n  ${file}` : ''}`);
     if (state === 'already') console.log(`${name}: already set up.`);
   }
-  let todo = steps.filter(({ state }) => ['add', 'update'].includes(state));
+  const todo = steps.filter(({ state }) => ['add', 'update'].includes(state));
   const ready = steps.filter(({ state }) => state === 'already');
   if (!todo.length && !ready.length) return 1;
   if (todo.length) {
-    const wanted = todo.flatMap(({ name, files }) => files.filter(({ now, text }) => now.text !== text).map(one => ({ name, ...one })));
-    for (const { name, what, file, text, now } of wanted) console.log(`\n${name}: will ${now.state === 'ours' ? 'update' : 'add'} ${what}, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
+    for (const { name, file, text, state } of todo) console.log(`\n${name}: will ${state} a skill, ${file}\n${text.trimEnd().split('\n').map(line => `  | ${line}`.trimEnd()).join('\n')}`);
     console.log('\nEach file also gets a last line, so that "pelote disconnect" can recognize and remove it. No other file of these tools is changed.' +
-      '\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n');
-    if (wanted.some(({ id }) => id === 'claude')) console.log('Claude Code will run "pelote ask" without asking you, only while it follows this skill. It can show you any image that your account can read.');
-    const rule = wanted.some(one => one.rule);
-    if (rule) console.log('With its rule, Codex will run "pelote ask" without asking you, in all your projects, outside its sandbox. It can show you any image that your account can read. You can leave this rule out: Codex then asks you each time.');
-    console.log('');
-    if (!options.yes && wanted.some(one => !one.rule) && !await agreed()) return 1;
-    if (rule && !options.yes && !await agreed('Add the rule of Codex? [y/N] ', 'The rule was not added.')) {
-      todo = todo.map(step => ({ ...step, files: step.files.filter(one => !one.rule) }));
-      if (!todo.some(({ files }) => files.length) || !process.stdin.isTTY) return 1;
-    }
+      '\nThis adds no hook: to see which agent waits for you, there is "pelote connect", apart.\n' +
+      (todo.some(({ id }) => id === 'claude') ? '\nClaude Code will run "pelote ask" without asking you, only while it follows this skill.' : '') +
+      (todo.some(({ id }) => id === 'codex') ? '\nCodex will ask you before it runs "pelote ask", which has to write outside its sandbox. Pelote adds no rule to skip this question.' : '') +
+      '\n"pelote ask" can show you any image that your account can read.\n');
+    if (!options.yes && !await agreed()) return 1;
   }
   let failed = 0;
   for (const step of todo) try { applySetup(step, home); ready.push(step); console.log(`${step.name}: done.`); } catch (error) {
