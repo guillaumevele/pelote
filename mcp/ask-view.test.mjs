@@ -327,8 +327,11 @@ test('"demo --ask" opens on its question, and its page does not end on an alarm'
   const view = await screen({ ...state([images, later]), only: id });
   assert.match(view.html, /<h1 id="po-demande"/);
   await view.pick('B');
+  view.now = { ...state([later]), only: id };
   await view.send();
-  assert.match(view.text, /Answer saved: B/);
+  assert.match(view.text, /Answer saved: B Your terminal shows it\. You can close this page\./);
+  // Its menu would lead to a state of before, and no agent waits.
+  assert.doesNotMatch(view.html, /<button/);
   // The command has ended, and its page server with it.
   view.gone = true;
   await view.look(view.now);

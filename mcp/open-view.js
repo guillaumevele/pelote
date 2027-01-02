@@ -110,6 +110,7 @@
     askNoneSend: ['Envoyer « aucune »', 'Send “none”', '「どれも合わない」を送信', '“없음” 보내기', '发送“都不合适”', '傳送「都不適合」', 'Enviar «ninguna»', 'Invia «nessuna»'],
     askNoneSaved: ['Réponse enregistrée : aucune', 'Answer saved: none', '回答を保存しました：どれも合わない', '답변 저장됨: 없음', '已保存回答：都不合适', '已儲存回答：都不適合', 'Respuesta guardada: ninguna', 'Risposta salvata: nessuna'],
     askNoneOnce: ['Dis dans le commentaire ce que tu cherches. L’agent recevra ta réponse une seule fois, et elle ne change plus.', 'Say in the comment what you are looking for. The agent will get your answer only once, and it cannot change.', 'どんなものがよいかをコメントに書いてください。エージェントが回答を受け取るのは一度だけで、変更はできません。', '원하는 것을 의견에 적어 주세요. 에이전트는 답변을 한 번만 받으며, 바꿀 수 없습니다.', '请在备注中写下你想要的。代理只会收到一次你的回答，之后无法更改。', '請在備註中寫下你想要的。代理只會收到一次你的回答，之後無法更改。', 'Di en el comentario qué buscas. El agente recibirá tu respuesta una sola vez y no se podrá cambiar.', 'Scrivi nel commento che cosa cerchi. L’agente riceverà la risposta una sola volta e non si potrà cambiare.'],
+    askDemoWhy: ['Ton terminal l’affiche. Tu peux fermer cette page.', 'Your terminal shows it. You can close this page.', 'ターミナルに表示されています。このページは閉じてかまいません。', '터미널에 표시됩니다. 이 페이지는 닫아도 됩니다.', '终端会显示它。你可以关闭此页面。', '終端機會顯示它。你可以關閉此頁面。', 'Tu terminal la muestra. Puedes cerrar esta página.', 'Il terminale la mostra. Puoi chiudere questa pagina.'],
     askSavedWhy: ['L’agent qui attend va la lire. S’il s’est arrêté, elle l’attend pendant un jour.', 'The agent that is waiting will read it. If it stopped, the answer waits for it for a day.', '待っているエージェントが読み取ります。停止している場合も、回答は1日残ります。', '기다리는 에이전트가 읽습니다. 에이전트가 멈췄다면 답변은 하루 동안 남아 있습니다.', '正在等待的代理会读取它。如果代理已停止，回答会保留一天。', '正在等待的代理會讀取它。如果代理已停止，回答會保留一天。', 'El agente que espera la leerá. Si se detuvo, la respuesta lo espera durante un día.', 'L’agente in attesa la leggerà. Se si è fermato, la risposta lo aspetta per un giorno.'],
     askTaken: ['Une réponse était déjà enregistrée pour cette question. Celle-ci n’a rien changé.', 'An answer was already saved for this question. This one changed nothing.', 'この質問にはすでに回答が保存されています。今回の送信では何も変わっていません。', '이 질문에는 이미 저장된 답변이 있습니다. 이번 답변으로 바뀐 것은 없습니다.', '此问题已有保存的回答，这次发送没有改变任何内容。', '此問題已有儲存的回答，這次傳送沒有改變任何內容。', 'Ya había una respuesta guardada para esta pregunta. Esta no cambió nada.', 'Per questa domanda c’era già una risposta salvata. Questa non ha cambiato nulla.'],
     askChanged: ['Pelote a redémarré ou la question a changé. Regarde de nouveau les propositions, puis envoie ton choix.', 'Pelote started again or the question changed. Look at the choices again, then send yours.', 'Pelote が再起動したか、質問が変わりました。候補をもう一度確認して送信してください。', 'Pelote가 다시 시작되었거나 질문이 바뀌었습니다. 제안을 다시 보고 선택을 보내세요.', 'Pelote 已重新启动或问题已更改。请重新查看选项后再发送。', 'Pelote 已重新啟動或問題已變更。請重新查看選項後再傳送。', 'Pelote se reinició o la pregunta cambió. Vuelve a mirar las propuestas y envía tu elección.', 'Pelote è stato riavviato o la domanda è cambiata. Guarda di nuovo le proposte, poi invia la tua scelta.'],
@@ -326,8 +327,8 @@
   const home = `<button type="button" class="b" data-p="">`;
   const askView = name => {
     const one = asked(name), mine = drafts.get(name.slice(4));
-    if (mine?.status === 'saved') return `${head(mine.option === 'none' ? say('askNoneSaved') : say('askSaved', { t: mine.option }), say('askSavedWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p class="po-note">${safe(mine.one.question)}</p>
-      ${mine.option === 'none' ? '' : `<div class="po-pris">${face(mine.one, letters.indexOf(mine.option), true)}</div>`}${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}<p>${home}${say('home')}</button></p></div>`;
+    if (mine?.status === 'saved') return `${head(mine.option === 'none' ? say('askNoneSaved') : say('askSaved', { t: mine.option }), say(S.only === mine.one.id ? 'askDemoWhy' : 'askSavedWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p class="po-note">${safe(mine.one.question)}</p>
+      ${mine.option === 'none' ? '' : `<div class="po-pris">${face(mine.one, letters.indexOf(mine.option), true)}</div>`}${mine.comment.trim() ? `<p class="po-texte">${safe(mine.comment.trim())}</p>` : ''}${S.only === mine.one.id ? '' : `<p>${home}${say('home')}</button></p>`}</div>`;
     if (!one || ['answered', 'over'].includes(mine?.status)) return `${head(say('askOver'), say(mine?.status === 'answered' ? 'askTaken' : 'askOverWhy'))}<div class="po-demande" data-brut data-k="po-fin"><p>${home}${say('home')}</button></p></div>`;
     const now = draft(one), sending = now.status === 'sending', high = one.options.every((option, i) => picture(one, i)?.high), words = one.options.every(option => option.image === undefined);
     one.options.forEach((option, i) => { if (option.image !== undefined) load(one, i); });
@@ -499,8 +500,8 @@
   // A selection is kept while only the times change. It never hides a wait that came, or one that is over.
   const calls = () => JSON.stringify([stopped, sure(), waiting().map(one => [one.id, one.quiet]), S.asks?.map(one => one.token), S.hooks]);
   let timer, drawn;
-  // "demo --ask" ends with its answer: on the page that says it was saved, there is nothing more to ask.
-  const ended = () => S?.only && page === 'ask-' + S.only && drafts.get(S.only)?.status === 'saved';
+  // "demo --ask" ends with its answer: once the page heard that nothing waits any more, there is nothing more to ask.
+  const ended = () => S?.only && page === 'ask-' + S.only && drafts.get(S.only)?.status === 'saved' && !asked(page);
   const ask = async () => {
     clearTimeout(timer);
     if (ended()) { timer = setTimeout(ask, 1000); return; }

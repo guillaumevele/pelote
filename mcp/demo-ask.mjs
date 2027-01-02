@@ -10,7 +10,7 @@ import { lastPage, present } from './presence.mjs';
 const pictures = [new URL('./demo/dawn.webp', import.meta.url), new URL('./demo/night.webp', import.meta.url), new URL('./demo/wave.webp', import.meta.url)];
 const asking = {
   question: 'Which cover for “Le large”?',
-  context: 'This is a try of Pelote, with a made-up film and three covers. Your choice goes to the terminal where you started it, and changes nothing else.',
+  context: 'This is a demo, with a made-up film. Your choice goes back to the terminal where you started it, and changes nothing else.',
   options: pictures.map(picture => ({ image: fileURLToPath(picture) }))
 };
 // A project that does not exist: the choice must not look like one of yours.
@@ -40,8 +40,8 @@ export async function demoAsk({ home, command, line, browser = true, seconds = 6
       say(note.option === 'none' ? '\nYou chose none of these. That is an answer too: an agent must then apply none of them.' : `\nYou chose ${note.option}, ${plain(note.image)}.`);
       if (note.comment) say(`Your comment: ${plain(note.comment)}`);
       say(`An agent would get this line, once:\n  ${line(note)}`);
-      // The page still has to hear that the answer was saved.
-      if (app) await rest(500);
+      // The page still has to hear that the answer was saved, and that nothing waits any more.
+      if (app) await rest(1000);
       return 0;
     }
     say(status === 'stopped' ? '\nStopped before a choice. The question was taken back.'
